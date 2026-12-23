@@ -3,7 +3,7 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["jest","react"],
+    "types": ["jest", "react"],
     "jsx": "react-jsx"
   },
   "include": ["**/*.tsx", "**/*.ts"]
