@@ -1,0 +1,16 @@
+{
+  "globalDependencies": ["tsconfig.base.json", "eslint.config.js"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "@matka/web#build": {
+      "dependsOn": ["^build", "typecheck", "lint"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "lint": { "dependsOn": ["^build"] },
+    "typecheck": { "dependsOn": ["^build"] },
+    "test": { "dependsOn": ["^build"] },
+    "@matka/cli#test": { "dependsOn": ["build"] },
+    "dev": { "cache": false, "persistent": true },
+    "@matka/server#test": { "dependsOn": ["build"] }
+  }
+}

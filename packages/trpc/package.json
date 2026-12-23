@@ -1,0 +1,24 @@
+{
+  "name": "@matka/trpc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^24"
+  },
+  "exports": {
+    "./server": "./dist/server.js",
+    "./client": "./dist/client.js"
+  },
+  "dependencies": {
+    "@matka/services": "workspace:*",
+    "@trpc/server": "^11",
+    "@trpc/client": "^11"
+  }
+}

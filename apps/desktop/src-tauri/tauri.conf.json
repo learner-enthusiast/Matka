@@ -1,0 +1,17 @@
+{
+  "productName": "Matka",
+  "identifier": "dev.matka.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm frontend",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "title": "Matka", "width": 780, "height": 540 }],
+    "security": {
+      "capabilities": [],
+      "csp": "default-src \u0027self\u0027; style-src \u0027self\u0027 \u0027unsafe-inline\u0027"
+    }
+  }
+}

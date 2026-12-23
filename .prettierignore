@@ -1,0 +1,10 @@
+Matka-Codex-*.md
+pnpm-lock.yaml
+**/next-env.d.ts
+**/src-tauri/gen/
+**/target/
+**/.expo/
+**/.next/
+**/dist/
+**/.turbo/
+**/coverage/

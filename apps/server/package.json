@@ -1,0 +1,27 @@
+{
+  "name": "@matka/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "node src/main.ts"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^24",
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "@matka/logger": "workspace:*",
+    "@matka/services": "workspace:*",
+    "@matka/trpc": "workspace:*",
+    "@trpc/server": "^11",
+    "@hono/node-server": "^1.19.0",
+    "hono": "^4",
+    "zod": "^4"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@matka/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "matka": "dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/main.js',0o755)\"",
+    "dev": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.0",
+    "typescript": "~5.9.3",
+    "@types/node": "^24"
+  }
+}

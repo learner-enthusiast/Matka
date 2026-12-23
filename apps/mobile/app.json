@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Matka",
+    "slug": "matka",
+    "platforms": ["android", "ios"],
+    "userInterfaceStyle": "light"
+  }
+}

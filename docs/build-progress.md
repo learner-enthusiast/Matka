@@ -1,0 +1,26 @@
+# Matka build progress
+
+## 01 · Clients
+
+- Empty workspace apart from two prompts, renamed throughout by request. Git metadata inaccessible. Node 24.10.0, pnpm 10.20.0. Initial pnpm install used a temporary writable store after read-only cache errors. pnpm -r list --depth -1, build and test passed for apps/cli (three compiled cases outside the project).
+- Clean temporary pnpm install --offline --frozen-lockfile, pnpm -r typecheck and pnpm -r list --depth -1 passed for @matka/{cli,desktop,mobile,web}. Vite 8.4.5 produced src-tauri/../dist/index.html. Next 16.5.3 built a static page offline from the API.
+- Expo compatibility initially flagged patch versions. An iOS export overlapped dependency replacement and failed. After install, mobile compat, expo-modules-autolinking verify and mobile build passed (Android and iOS Hermes exports). React DOM pinned locally for the Expo CLI peer. Cargo.lock generated. Native checks follow in 02, launches in 03.
+
+## 02 · Quality
+
+- Added shared TS and ESLint configs, Prettier, scripts/workspaces.mjs, Turbo tasks, CLI and welcome tests and AGENTS.md. Fixed a JSON import attribute and serialized Next build after type checking and lint to avoid a generated types race.
+- pnpm check passed twice (16/16 each), then independently rejected disposable desktop, mobile and web files with TS2322. Removed probes and passed twice again. No persistent servers.
+- Ubuntu 24.04, WebKitGTK 2.52.6. Installed Rust 1.86 below dependency minimum, used temporary Rust 1.100.1. pnpm check:desktop:native and cargo build --locked passed. Next 03.
+
+## 03 · Health and independent launches
+
+- Added apps/server and packages/{logger,services,trpc}. pnpm exec turbo run lint typecheck test build passed 30/30 including malformed configuration, log filtering, real typed client and HTTP equality, port conflict, SIGINT and SIGTERM on compiled ephemeral listeners.
+- pnpm dev:cli --help and --version worked. pnpm dev:web in Chrome at 360px displayed the welcome page and offline result without the API. pnpm dev:server, curl /health and the same button then returned ok and online. Stopped test processes.
+- Ubuntu 24.04 X11, unsigned pnpm --filter @matka/desktop compile passed after setting CI=true instead of numeric 1. Verified the release window twice by process ID and OCR with API stopped. Both showed Welcome to Matka and the pairing text.
+- pnpm dev:mobile --offline started Metro. adb devices empty, emulator -accel-check missing /dev/kvm and no iOS simulator on Linux. Device launch and restart unverified. Run pnpm dev:mobile on a compatible device and repeat offline from the API. Next 04.
+
+## 04 · CI and handoff
+
+- Added independent Workspace, Desktop and Mobile exports jobs, README, docs/architecture/overview.md and optional local Compose profile. actionlint 1.7.12, docker compose --env-file .env.example --profile local config -q (Compose 2.32.4), pnpm install --frozen-lockfile and pnpm check passed (30/30). No Postgres started.
+- Repeated desktop build, pnpm check:desktop:native, unsigned compile, mobile compat and both platform exports successfully. No mobile native binary built. Device checks remain open as in 03.
+- User authorized push after initial inspection. Initialized main and verified empty origin. Hosted CI pending push, check with gh run list --workflow checks.yml. Next planned task 05 remains outside this foundation.
