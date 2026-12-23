@@ -32,7 +32,10 @@ export default [
     },
   },
   {
-    files: ["apps/{desktop,web,mobile}/**/*.{ts,tsx}"],
+    files: [
+      "apps/{desktop,web,mobile}/**/*.{ts,tsx}",
+      "packages/{welcome,design-tokens}/src/**/*.{ts,tsx}",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",

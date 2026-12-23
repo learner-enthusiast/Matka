@@ -24,3 +24,10 @@
 - Added independent Workspace, Desktop and Mobile exports jobs, README, docs/architecture/overview.md and optional local Compose profile. actionlint 1.7.12, docker compose --env-file .env.example --profile local config -q (Compose 2.32.4), pnpm install --frozen-lockfile and pnpm check passed (30/30). No Postgres started.
 - Repeated desktop build, pnpm check:desktop:native, unsigned compile, mobile compat and both platform exports successfully. No mobile native binary built. Device checks remain open as in 03.
 - User authorized push after initial inspection. Initialized main and verified empty origin. Hosted CI pending push, check with gh run list --workflow checks.yml. Next planned task 05 remains outside this foundation.
+- Fresh temporary checkout equivalent passed all 30 tasks without cache. After authorization, pushed foundation 6b9d5fc with the supplied 04A brief. All three [GitHub jobs](https://github.com/learner-enthusiast/Matka/actions/runs/51262935657) passed.
+
+## 04A · Dark interface
+
+- Added packages/design-tokens, packages/welcome and dark startup settings for all three clients. Tailwind 4.3.5 on DOM, NativeWind 4.2.7 and Tailwind 3.4.19 on mobile. Fixed isolated Metro resolution by declaring the interop runtime. Fixed Jest JSX selection and compiled native utilities in the component test.
+- Frozen install, pnpm check (37/37), actionlint, Expo compat, both exports, pnpm check:desktop:native and unsigned Tauri compile passed locally. Hosted results above cover 01–04 only. The separate local commit 8cdd8a8 appeared during editing and contains only part of 04A. Remaining changes stay local.
+- [Screenshots and platform checks](design-system.md) include real Ubuntu X11 Tauri launches at 380×480 and 1024×700 with light and dark GTK themes. Chrome at 390×844 and 1440×900 verified production styles, simulated preferences, reduced motion, keyboard, pressed, checking, network error, retry, 404 and back, and 200% text. Verified dark pre-hydration CSS with JavaScript off. OS startup flash and mobile launch, resume and splash remain unverified for the reasons in 03. Stopped before 05.

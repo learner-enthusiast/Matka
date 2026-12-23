@@ -22,11 +22,20 @@ export default function Health() {
     }
   }
   return (
-    <section aria-label="Local server">
-      <button disabled={pending} onClick={() => void check()}>
+    <section className="mt-6" aria-label="Local server">
+      <button
+        className="min-h-10 w-full cursor-pointer rounded-control bg-primary px-4 py-2 text-body font-medium text-primary-foreground transition-colors duration-(--duration-controls) enabled:hover:bg-primary-hover enabled:active:bg-primary-pressed focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:bg-input disabled:text-foreground motion-reduce:transition-none forced-colors:border"
+        disabled={pending}
+        onClick={() => void check()}
+      >
         Check server
       </button>
-      <p role="status">{message}</p>
+      <p
+        className="text-body leading-5 text-muted-foreground [&:not(:empty)]:mt-3"
+        role="status"
+      >
+        {message}
+      </p>
     </section>
   );
 }

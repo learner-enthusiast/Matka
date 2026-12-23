@@ -3,6 +3,13 @@
     "name": "Matka",
     "slug": "matka",
     "platforms": ["android", "ios"],
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#17171B",
+    "plugins": [["expo-splash-screen", { "backgroundColor": "#17171B" }]],
+    "androidStatusBar": { "barStyle": "light-content" },
+    "androidNavigationBar": {
+      "barStyle": "light-content",
+      "backgroundColor": "#17171B"
+    }
   }
 }

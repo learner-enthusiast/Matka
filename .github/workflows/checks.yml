@@ -58,7 +58,7 @@ jobs:
             ~/.cargo/git
             apps/desktop/src-tauri/target
           key: cargo-${{ runner.os }}-1.100.1-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
-      - run: pnpm --filter @matka/desktop build
+      - run: pnpm exec turbo run build --filter=@matka/desktop
       - run: pnpm check:desktop:native
       - run: pnpm --filter @matka/desktop compile
 
@@ -77,6 +77,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @matka/design-tokens build
       - run: pnpm --filter @matka/mobile compat
       - name: Android JavaScript and asset export
         run: pnpm --filter @matka/mobile android

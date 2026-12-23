@@ -8,7 +8,15 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Matka", "width": 780, "height": 540 }],
+    "windows": [
+      {
+        "theme": "Dark",
+        "backgroundColor": "#17171B",
+        "title": "Matka",
+        "width": 780,
+        "height": 540
+      }
+    ],
     "security": {
       "capabilities": [],
       "csp": "default-src \u0027self\u0027; style-src \u0027self\u0027 \u0027unsafe-inline\u0027"

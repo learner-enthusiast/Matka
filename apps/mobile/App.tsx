@@ -1,71 +1,56 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+/** @jsxImportSource nativewind */
+import { ScrollView, StatusBar, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { colors, unit } from "@matka/design-tokens";
 
 export function Welcome() {
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.pot} accessible={false}>
-        <View style={styles.rim} />
-        <Text
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          allowFontScaling={false}
-          style={styles.mark}
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 4 * unit,
+      }}
+    >
+      <View
+        testID="welcome-panel"
+        className="w-full max-w-panel items-center rounded-panel border border-border bg-card p-6"
+      >
+        <View
+          accessible={false}
+          className="mb-4 h-10 w-10 items-center justify-center rounded-full bg-foreground"
         >
-          {">_"}
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            allowFontScaling={false}
+            className="text-heading font-bold text-primary-foreground"
+          >
+            {">_"}
+          </Text>
+        </View>
+        <Text
+          accessibilityRole="header"
+          className="text-center text-heading font-semibold text-foreground"
+        >
+          Welcome to Matka
+        </Text>
+        <Text className="mt-2 text-center text-body text-muted-foreground">
+          After pairing your computer, your tracked sessions will appear here.
         </Text>
       </View>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Welcome to Matka
-      </Text>
-      <Text style={styles.copy}>
-        After pairing your computer, your tracked sessions will appear here.
-      </Text>
     </ScrollView>
   );
 }
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
+    <SafeAreaProvider style={{ backgroundColor: colors.background }}>
+      <StatusBar barStyle="light-content" />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <Welcome />
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#edf7f4" },
-  content: {
-    flexGrow: 1,
-    padding: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-  },
-  pot: {
-    backgroundColor: "#15534c",
-    borderRadius: 44,
-    width: 96,
-    height: 80,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  rim: {
-    position: "absolute",
-    top: -4,
-    width: 62,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#ea8655",
-  },
-  mark: { fontSize: 32, fontWeight: "700", color: "#fff1ce" },
-  heading: {
-    fontSize: 34,
-    fontWeight: "700",
-    color: "#123d38",
-    letterSpacing: -1,
-    textAlign: "center",
-  },
-  copy: { maxWidth: 340, fontSize: 18, color: "#385953", textAlign: "center" },
-});
