@@ -23,6 +23,8 @@
     "vitest": "^4.0.0"
   },
   "dependencies": {
+    "@matka/adapters": "workspace:*",
+    "@matka/core": "workspace:*",
     "@matka/protocol": "workspace:*",
     "ink": "8.0.0",
     "react": "19.3.1",

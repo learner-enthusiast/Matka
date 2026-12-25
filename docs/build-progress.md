@@ -84,5 +84,18 @@
 - A waiting PermissionRequest hook leaves the prompt visible in Claude Code but holds it back in Codex. Exit code 2 denies in Codex only. Matka's hook must answer at once and stay neutral.
 - UserPromptSubmit cannot prove that a person typed the text. A prompt scheduled by the model looked identical in Claude Code. The capability document has the resulting activation rules.
 - Remote permission replies and idle wake-up stay disabled. Metadata monitoring needs neither.
+- The final uncached `pnpm check` passed (55/55 tasks), as did `pnpm install --frozen-lockfile --offline`. `pnpm check:desktop:native` still needs a newer Rust compiler.
 - The live run found a defect that the first fixtures would have hidden: the probe rejected every real payload because a Zod 4 schema treated an absent field as an error. Fixed, and the fixtures now come from captured payloads.
 - Unverified: everything that exists only in the terminal interfaces, the block on sockets by Claude Code's sandbox (it could not start on this machine), macOS and Windows. The [terminal checklist](agent-capabilities.md#terminal-checklist) has the manual steps. No real agent settings were changed and nothing was installed. Stopped before 10.
+
+## 10–16 · Local daemon and per-session tracking
+
+- 10–12: Local schemas in @matka/protocol, new package @matka/adapters, and pure tracking rules in `@matka/core/tracking`. The database, server and authentication are unchanged.
+- 13–14: `matka daemon`, `matka hook`, `sessions`, `track`, `untrack`, `events`, and the daemon in `status`. Interactive mode has a session picker in which nothing is preselected. `track --current` was left out: the only reliable source for the current session is the hook, and an ID in an agent's shell would let the model opt in.
+- 15: `setup`, `uninstall` and `doctor`. **Not run against the real home directory**, only in disposable ones.
+- 16, **automated without agents:** CLI tests in temporary homes, including the compiled CLI with a separate daemon and captured payloads of both agents. Two sessions shared a directory, and only the activated one was tracked. The interactive picker was also driven once in a real pseudo-terminal.
+- 16, **live on Linux:** the same scenario with the real Claude Code 2.1.358 and codex-cli 0.180.0, headless, with a scripted model and no account. The default lab was repeated (33 experiments each, none failed), but not its slow and direct experiments. Codex skips the hooks that setup writes until a person reviews them, so its tracking scenario used the same commands as managed policy in the namespace.
+- The live run also confirmed Claude Code's PostToolUseFailure and StopFailure, which were only documented before.
+- The protocol tests found that a sequence check threw on malformed text instead of rejecting it. Fixed. The first full check failed because a test that starts ten processes hit Vitest's 5-second limit on a busy machine. It now starts some of them together and has a 20-second limit.
+- Unverified: the agents' terminal interfaces, tracking after a real `/hooks` review in Codex, and macOS. Windows is not supported yet. The [manual steps](local-monitoring.md#by-hand) cover the first two. Stopped before 17.
+- The final uncached `pnpm check` passed (59/59 tasks, 344 tests, with PostgreSQL reachable), as did `pnpm install --frozen-lockfile --offline`. `pnpm check:desktop:native` was not run. It still needs a newer Rust compiler.

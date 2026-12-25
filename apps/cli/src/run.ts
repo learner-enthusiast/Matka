@@ -25,11 +25,13 @@ export function run(
   version: string,
   signal?: AbortSignal,
 ) {
+  const notify = (line: string) => {
+    console.error(line);
+  };
   return execute(args, {
     ...localContext(version, "direct", signal),
-    onPairing: pairingPrinter((line) => {
-      console.error(line);
-    }),
+    notify,
+    onPairing: pairingPrinter(notify),
   });
 }
 

@@ -1,0 +1,111 @@
+import { adapters } from "@matka/adapters";
+import { agentKindSchema } from "@matka/protocol";
+import { access } from "node:fs/promises";
+import { z } from "zod";
+import { DaemonError, type DaemonClient } from "../local/client.ts";
+import { endpoint } from "../local/transport.ts";
+import { detect, type SetupEnvironment, type Support } from "./agents.ts";
+import { readCurrent } from "./changes.ts";
+import { countInstalled, parseSettings } from "./settings.ts";
+import { readManifest } from "./setup.ts";
+
+type Check = { ok: boolean; text: string };
+const good = (text: string): Check => ({ ok: true, text });
+const bad = (text: string): Check => ({ ok: false, text });
+
+const versionNote = (support: Support, verified: string) => {
+  switch (support.state) {
+    case "missing":
+      return "not found on PATH";
+    case "unsupported":
+      return `${support.version ?? "unknown version"}, too old. ${verified} or later is needed`;
+    case "newer":
+      return `${support.version}, newer than the tested ${verified}`;
+    case "verified":
+      return `${support.version}, tested`;
+  }
+};
+
+export async function daemonLine(client: DaemonClient, signal?: AbortSignal) {
+  try {
+    const { sessions, tracked } = await client.request(
+      ...(["status", {}, { ...(signal ? { signal } : {}) }] as const),
+    );
+    return good(
+      `Daemon: running, ${String(sessions)} open ${sessions === 1 ? "session" : "sessions"} seen, ${String(tracked)} tracked.`,
+    );
+  } catch (error) {
+    if (!(error instanceof DaemonError)) throw error;
+    return error.code === "not_running"
+      ? good("Daemon: not running. Run matka daemon in another terminal.")
+      : bad(
+          "Daemon: something holds its socket but does not answer. Restart matka daemon.",
+        );
+  }
+}
+
+/** Read-only. Reports what is set up, never what a session contains. */
+export async function diagnose(
+  environment: SetupEnvironment,
+  client: DaemonClient,
+  signal: AbortSignal,
+): Promise<{ ok: boolean; lines: string[] }> {
+  const checks: Check[] = [
+    good(`Node ${process.versions.node}`),
+    await daemonLine(client, signal),
+    good(`Socket: ${endpoint(environment.matkaHome).socket}`),
+  ];
+  const { manifest } = await readManifest(environment);
+  for (const agent of agentKindSchema.options) {
+    const adapter = adapters[agent];
+    const support = await detect(adapter, environment);
+    checks.push(
+      good(`${adapter.name}: ${versionNote(support, adapter.verifiedVersion)}`),
+    );
+    const record = manifest.agents[agent];
+    if (!record) {
+      if (support.state !== "missing")
+        checks.push(good("  Not set up. Preview with matka setup --dry-run."));
+      continue;
+    }
+    const { text } = await readCurrent(record.settings);
+    const { root, hooks } = parseSettings(text, record.settings);
+    const installed = countInstalled(hooks, record.hooks);
+    const count = `${String(installed)} of ${String(record.hooks.length)} hooks in ${record.settings}`;
+    checks.push(
+      installed === record.hooks.length
+        ? good(`  ${count}`)
+        : bad(`  ${count}. Some were edited or removed. Run setup to repair.`),
+    );
+    if (z.object({ disableAllHooks: z.literal(true) }).safeParse(root).success)
+      checks.push(bad("  disableAllHooks is on, so no hook runs."));
+    const words = JSON.stringify(record.hooks);
+    const usable = await Promise.all(
+      [environment.node, environment.entry].map((path) =>
+        access(path).then(
+          () => words.includes(JSON.stringify(path).slice(1, -1)),
+          () => false,
+        ),
+      ),
+    );
+    if (usable.includes(false))
+      checks.push(
+        bad(
+          "  The hooks use a different Node or Matka than this one. Run setup to update them.",
+        ),
+      );
+    const skill = await readCurrent(`${record.skill}/SKILL.md`);
+    checks.push(
+      skill.text === undefined
+        ? bad(`  Skill missing from ${record.skill}. Run setup to repair.`)
+        : good(`  Skill in ${record.skill}`),
+    );
+    checks.push(...adapter.limitations.map((text_) => good(`  ${text_}`)));
+  }
+  return {
+    ok: checks.every(({ ok }) => ok),
+    lines: checks.map(({ ok, text }) =>
+      ok ? text : text + "  ← needs attention",
+    ),
+  };
+}

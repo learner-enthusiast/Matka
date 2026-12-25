@@ -64,6 +64,37 @@
       "sessionIdIsThreadId": true,
       "distinctTurnIds": 2
     },
+    "matkaSetupNeedsReview": {
+      "hooks": 10,
+      "trust": ["untrusted"],
+      "sessions": "No sessions seen yet. Sessions appear when their next hook runs."
+    },
+    "matkaTracksOnlyA": {
+      "discovered": ["idle, not tracked", "idle, not tracked"],
+      "activationModelCalls": 0,
+      "activationSaid": true,
+      "afterActivation": "idle, tracked, 0 events",
+      "eventsOfA": [
+        "prompt.submitted",
+        "tool.started Bash",
+        "tool.finished Bash",
+        "turn.completed",
+        "prompt.submitted",
+        "tool.started Bash",
+        "tool.finished Bash",
+        "turn.completed",
+        "prompt.submitted",
+        "turn.interrupted"
+      ],
+      "eventsOfB": ["That session is not tracked."],
+      "listedB": "idle, not tracked",
+      "afterStop": ["That session is not tracked."],
+      "afterExit": "ended, was tracked, 1 event",
+      "afterResume": "idle, not tracked",
+      "daemonExit": 0,
+      "withoutDaemon": "completed",
+      "uninstall": 0
+    },
     "modeNever": {
       "hookAlive": false,
       "permissionHookRan": false,
@@ -169,8 +200,8 @@
         "at": "2000-01-01T00:00:00.000Z",
         "agent": "codex",
         "event": "Stop",
-        "session": "4e33bb240b103169",
-        "turn": "dd0cd9a2e3648abb",
+        "session": "65908ba3ce35bc48",
+        "turn": "10cc4c3b38f2434d",
         "transcriptPath": "present",
         "values": {
           "permission_mode": "default",
@@ -252,12 +283,12 @@
           "insideSubagent": false
         },
         {
-          "label": "PostToolUse",
-          "insideSubagent": false
-        },
-        {
           "label": "SubagentStart",
           "insideSubagent": true
+        },
+        {
+          "label": "PostToolUse",
+          "insideSubagent": false
         },
         {
           "label": "Stop",

@@ -9,6 +9,7 @@ import {
   type Context,
   type Result,
 } from "../src/commands/registry.ts";
+import { DaemonError } from "../src/local/client.ts";
 import { Editor } from "../src/ui/editor.ts";
 import { shouldLaunch } from "../src/run.ts";
 
@@ -23,6 +24,10 @@ const context: Context = {
     status: () => Promise.resolve({ code: 0, message: "Not paired." }),
     logout: () => Promise.resolve({ code: 0, message: "Logged out." }),
   },
+  // Never the developer's own daemon.
+  daemon: {
+    request: () => Promise.reject(new DaemonError("not_running")),
+  },
 };
 afterEach(cleanup);
 
@@ -33,6 +38,13 @@ test("registry, argument validation and safe errors are shared across entry poin
     "login",
     "status",
     "logout",
+    "sessions",
+    "track",
+    "untrack",
+    "events",
+    "setup",
+    "uninstall",
+    "doctor",
     "exit",
   ]);
   expect(suggestions("/Ve", context).map((item) => item.name)).toEqual([

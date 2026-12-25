@@ -28,8 +28,8 @@
         "UserPromptSubmit",
         "Stop",
         "UserPromptSubmit",
-        "UserPromptSubmit",
         "Interrupt",
+        "UserPromptSubmit",
         "Stop"
       ]
     },
@@ -129,6 +129,38 @@
       "sessionIds": 1,
       "promptIdPerTurn": true
     },
+    "matkaTracksOnlyA": {
+      "discovered": ["idle, not tracked", "idle, not tracked"],
+      "activationTurns": 0,
+      "activationSaid": true,
+      "afterActivation": "idle, tracked, 0 events",
+      "eventsOfA": [
+        "prompt.submitted",
+        "tool.started Bash",
+        "tool.finished Bash",
+        "turn.completed",
+        "prompt.submitted",
+        "tool.started Bash",
+        "tool.finished Bash failed",
+        "turn.completed",
+        "prompt.submitted",
+        "turn.failed",
+        "prompt.submitted",
+        "turn.completed",
+        "prompt.submitted",
+        "turn.interrupted"
+      ],
+      "afterApiError": "turn failed, tracked, 10 events",
+      "eventsOfB": ["That session is not tracked."],
+      "listedB": "idle, not tracked",
+      "afterStop": ["That session is not tracked."],
+      "afterExit": "ended, was tracked, 1 event",
+      "afterResume": "idle, not tracked",
+      "daemonExit": 0,
+      "withoutDaemon": "success",
+      "uninstall": 0,
+      "failureHooks": [true, true]
+    },
     "notificationWhileWaiting": {
       "type": "permission_prompt",
       "secondsAfterAsk": 6
@@ -193,9 +225,9 @@
       "underTenSeconds": true
     },
     "permissionHostAnswersWhileHookWaits": {
-      "hostAskedAfterHookStartMs": -86,
+      "hostAskedAfterHookStartMs": -80,
       "hookStillWaiting": true,
-      "finishedMsAfterHostAnswer": 368,
+      "finishedMsAfterHostAnswer": 243,
       "commandRan": true,
       "hookSignalsAfterwards": [],
       "hookLeftRunning": true
@@ -248,8 +280,8 @@
         "at": "2000-01-01T00:00:00.000Z",
         "agent": "claude_code",
         "event": "Stop",
-        "session": "849bd1dea1ee0bb7",
-        "turn": "d8c1c6ed1e9ce1d7",
+        "session": "e45d6b7f5b9d71ef",
+        "turn": "03ff5e5941537975",
         "transcriptPath": "present",
         "values": {
           "permission_mode": "default",
@@ -340,12 +372,12 @@
           "insideSubagent": true
         },
         {
-          "label": "Stop",
-          "insideSubagent": false
-        },
-        {
           "label": "PreToolUse",
           "insideSubagent": true
+        },
+        {
+          "label": "Stop",
+          "insideSubagent": false
         },
         {
           "label": "PostToolUse",

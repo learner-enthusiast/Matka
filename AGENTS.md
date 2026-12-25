@@ -15,6 +15,15 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Register commands in apps/cli/src/commands/registry.ts. Supply a name, usage, description, optional aliases and availability predicate. Validate arguments in the shared handler. Both direct invocation and the slash menu dispatch through the registry. Pass the context AbortSignal through to cancellable work.
 - Keep UI components under apps/cli/src/ui. Only return public, bounded display text from command handlers. Handle credentials and service errors within the command or service layer. Preserve stdin modes and stream/exit-code behavior. Test handlers independently and cover keyboard behavior with Ink tests.
 
+## Local monitoring
+
+- Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
+- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command. Never add an allow or deny decision, a network request or a wait to it. It is dispatched in main.ts and is not in the command registry.
+- Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a protocol field for prompts, commands, output, paths or transcripts.
+- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked.
+- Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
+- Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
+
 ## Backend architecture
 
 This structure is mandatory for all backend work. Read [backend architecture](docs/backend-architecture.md) before you add or change an endpoint.

@@ -8,13 +8,17 @@
       "skillIsUserOnly": true,
       "prompts": ["LAB:cron", "/matka start"],
       "fieldsOnlyInScheduled": [],
-      "expansionHookFired": false
+      "expansionHookFired": false,
+      "scheduledInvokedBy": [],
+      "sentInvokedBy": ["user"]
     },
     "slowScheduledPromptInvocableSkill": {
       "skillIsUserOnly": false,
       "prompts": ["LAB:cron", "/matka start"],
       "fieldsOnlyInScheduled": [],
-      "expansionHookFired": true
+      "expansionHookFired": true,
+      "scheduledInvokedBy": ["claude"],
+      "sentInvokedBy": ["user"]
     }
   }
 }

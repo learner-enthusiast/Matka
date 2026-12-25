@@ -1,5 +1,5 @@
 import { Box, Text } from "ink";
-import type { Command } from "../commands/registry.ts";
+import type { Choice, Command } from "../commands/registry.ts";
 import { graphemes, type Editor } from "./editor.ts";
 import { theme } from "./theme.ts";
 
@@ -93,6 +93,33 @@ export function CommandMenu({
       ) : (
         <Text dimColor>No matching commands</Text>
       )}
+    </Box>
+  );
+}
+/** Starts with nothing selected, so a stray Enter never picks a session. */
+export function ChoiceList({
+  choice,
+  selected,
+  rows,
+}: {
+  choice: Choice;
+  selected: number;
+  rows: number;
+}) {
+  const size = Math.max(1, rows);
+  const start = Math.max(0, selected - size + 1);
+  const visible = choice.options.slice(start, start + size);
+  const hidden = choice.options.length - visible.length;
+  return (
+    <Box flexDirection="column">
+      <Text bold>{choice.title}</Text>
+      {visible.map(({ label }, index) => (
+        <Text key={start + index} bold={selected === start + index}>
+          {selected === start + index ? "› " : "  "}
+          {label}
+        </Text>
+      ))}
+      {hidden > 0 && <Text dimColor> {hidden} more</Text>}
     </Box>
   );
 }

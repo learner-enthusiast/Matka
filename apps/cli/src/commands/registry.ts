@@ -1,6 +1,8 @@
 import { hostname, type } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import type { AuthService, Pairing } from "../auth/service.ts";
+import type { DaemonClient } from "../local/client.ts";
+import type { SetupEnvironment } from "../setup/agents.ts";
 
 export type Mode = "direct" | "interactive";
 export interface Context {
@@ -12,6 +14,12 @@ export interface Context {
   /** Injected by tests. Otherwise loaded on first use. */
   auth?: AuthService;
   onPairing?: (pairing: Pairing) => void;
+  /** Shows progress of a command that keeps running. */
+  notify?: (line: string) => void;
+  /** Injected by tests. Otherwise the real daemon, environment and paths. */
+  daemon?: DaemonClient;
+  env?: NodeJS.ProcessEnv;
+  setup?: SetupEnvironment;
 }
 export function localContext(
   version: string,
@@ -36,6 +44,14 @@ export interface Result {
   message: string;
   kind?: "info" | "success" | "warning" | "result";
   exit?: boolean;
+  /** A signal ended the command as intended, so it is not a failure. */
+  stopped?: boolean;
+  /** Interactive mode lets the person pick one, then runs its arguments. */
+  choose?: Choice;
+}
+export interface Choice {
+  title: string;
+  options: readonly { label: string; args: readonly string[] }[];
 }
 export interface Command {
   name: string;
@@ -60,7 +76,7 @@ function noArgs(
 export function machineStatus(context: Context) {
   return [context.machine, context.os].filter(Boolean).join(" · ");
 }
-// Loaded lazily so --help, --version and future hooks stay fast.
+// Loaded lazily so --help and --version stay fast.
 async function authService(context: Context): Promise<AuthService> {
   if (context.auth) return context.auth;
   const { createAuthService } = await import("../auth/service.ts");
@@ -81,6 +97,10 @@ function parseLogin(args: readonly string[]) {
   }
   return options;
 }
+
+const DAEMON_USAGE = "daemon [--project-names]";
+const SETUP_USAGE = "setup [--agent claude|codex] [--dry-run]";
+const UNINSTALL_USAGE = "uninstall [--agent claude|codex]";
 
 const commands: readonly Command[] = [
   {
@@ -132,13 +152,26 @@ const commands: readonly Command[] = [
   },
   {
     name: "status",
-    description: "Show this machine and its pairing",
+    description: "Show this machine, its pairing and the daemon",
     usage: "status",
     execute: noArgs("status", async (context) => {
-      const result = await (await authService(context)).status(context.signal);
+      const [{ daemonLine }, { daemonClient }, auth] = await Promise.all([
+        import("../setup/doctor.ts"),
+        import("./sessions.ts"),
+        authService(context),
+      ]);
+      // Independent answers: either may fail without hiding the other.
+      const [result, daemon] = await Promise.all([
+        auth.status(context.signal),
+        daemonLine(daemonClient(context), context.signal).catch(() => ({
+          text: "Daemon: its state could not be determined.",
+        })),
+      ]);
       return {
         ...result,
-        message: machineStatus(context) + "\n" + result.message,
+        message: [machineStatus(context), result.message, daemon.text].join(
+          "\n",
+        ),
       };
     }),
   },
@@ -148,6 +181,71 @@ const commands: readonly Command[] = [
     usage: "logout",
     execute: noArgs("logout", async (context) =>
       (await authService(context)).logout(),
+    ),
+  },
+  {
+    name: "daemon",
+    description: "Receive agent events on this machine until stopped",
+    usage: DAEMON_USAGE,
+    available: (context) => context.mode === "direct",
+    async execute(args, context) {
+      const names = args[0] === "--project-names";
+      if (args.length > Number(names))
+        return { code: 1, message: "Usage: " + DAEMON_USAGE };
+      return (await import("./local.ts")).runDaemon(names, context);
+    },
+  },
+  {
+    name: "sessions",
+    description: "List agent sessions on this machine",
+    usage: "sessions",
+    execute: noArgs("sessions", async (context) =>
+      (await import("./sessions.ts")).listSessions(context),
+    ),
+  },
+  ...(
+    [
+      ["track", "Track one session, metadata only"],
+      ["untrack", "Stop tracking a session and delete its events"],
+      ["events", "Show the events of a tracked session"],
+    ] as const
+  ).map(([name, description]) => ({
+    name,
+    description,
+    usage: `${name} <session>`,
+    execute: async (args: readonly string[], context: Context) =>
+      (await import("./sessions.ts")).sessionCommand(name, args, context),
+  })),
+  {
+    name: "setup",
+    description: "Install Matka's hooks and skills for your agents",
+    usage: SETUP_USAGE,
+    async execute(args, context) {
+      const { parseSetup, setup } = await import("./local.ts");
+      const options = parseSetup(args, true);
+      return options
+        ? setup(options, context)
+        : { code: 1, message: "Usage: " + SETUP_USAGE };
+    },
+  },
+  {
+    name: "uninstall",
+    description: "Remove Matka's hooks and skills",
+    usage: UNINSTALL_USAGE,
+    async execute(args, context) {
+      const { parseSetup, uninstall } = await import("./local.ts");
+      const options = parseSetup(args, false);
+      return options
+        ? uninstall(options, context)
+        : { code: 1, message: "Usage: " + UNINSTALL_USAGE };
+    },
+  },
+  {
+    name: "doctor",
+    description: "Check agents, hooks and the daemon",
+    usage: "doctor",
+    execute: noArgs("doctor", async (context) =>
+      (await import("./local.ts")).doctor(context),
     ),
   },
   {

@@ -10,7 +10,12 @@ import {
   type Context,
 } from "../commands/registry.ts";
 import { Editor, graphemes } from "./editor.ts";
-import { ActivityLog, CommandInput, CommandMenu } from "./panels.tsx";
+import {
+  ActivityLog,
+  ChoiceList,
+  CommandInput,
+  CommandMenu,
+} from "./panels.tsx";
 import { PairingPanel } from "./pairing.tsx";
 import { useCommandActivity } from "./use-command-activity.ts";
 import { theme } from "./theme.ts";
@@ -25,11 +30,12 @@ export function App({
   clearScreen?: () => void;
 }) {
   const { exit } = useApp();
-  const { columns } = useWindowSize();
+  const { columns, rows } = useWindowSize();
+  const [picked, setPicked] = useState(-1);
   const [editor] = useState(() => new Editor());
   const [, redraw] = useReducer((frame: number) => frame + 1, 0);
   const activity = useCommandActivity(context, dispatch);
-  const { entry, pairing } = activity;
+  const { entry, pairing, choice } = activity;
   const menuOpen = () => !editor.dismissed && /^\/\S*$/u.test(editor.line);
   function submit(line: string) {
     const args = parseLine(line);
@@ -38,7 +44,7 @@ export function App({
     void activity.submit(args, known?.name);
   }
   usePaste((text) => {
-    if (activity.isBusy()) return;
+    if (activity.isBusy() || choice) return;
     editor.edit(text.replace(/[\r\n\t]+/gu, " "), "insert");
     redraw();
   });
@@ -57,9 +63,24 @@ export function App({
       }
       return;
     }
+    if (choice) {
+      const count = choice.options.length;
+      if (key.upArrow) setPicked(picked <= 0 ? count - 1 : picked - 1);
+      else if (key.downArrow) setPicked((picked + 1) % count);
+      else if (key.escape || interrupt) {
+        activity.dismissChoice();
+        setPicked(-1);
+      } else if (key.return) {
+        const option = choice.options[picked];
+        if (!option) return;
+        setPicked(-1);
+        void activity.submit(option.args, option.args[0]);
+      }
+      return;
+    }
     const options = suggestions(editor.line, context);
     const open = menuOpen();
-    const choice = options[editor.selected];
+    const command = options[editor.selected];
     if (interrupt) {
       if (!editor.line) {
         exit();
@@ -76,13 +97,13 @@ export function App({
         editor.selected =
           (editor.selected + step + options.length) % options.length;
     } else if (key.tab) {
-      if (open && choice) {
-        editor.replace("/" + choice.name);
+      if (open && command) {
+        editor.replace("/" + command.name);
         editor.dismissed = true;
       }
     } else if (key.return) {
       if (editor.line.trim())
-        submit(open && choice ? "/" + choice.name : editor.line);
+        submit(open && command ? "/" + command.name : editor.line);
     } else if (key.leftArrow) editor.cursor = Math.max(0, editor.cursor - 1);
     else if (key.rightArrow)
       editor.cursor = Math.min(
@@ -111,6 +132,9 @@ export function App({
       ) : (
         entry && <ActivityLog entry={entry} />
       )}
+      {choice && (
+        <ChoiceList choice={choice} selected={picked} rows={rows - 10} />
+      )}
       <Box flexDirection="column">
         <CommandInput
           editor={editor}
@@ -125,11 +149,13 @@ export function App({
           />
         )}
         <Text dimColor>
-          {pairing || entry?.kind === "loading"
-            ? "Esc or Ctrl+C cancel"
-            : open
-              ? "↑↓ select · Tab complete · Enter run · Esc close"
-              : "/ commands · ↑↓ history · Ctrl+L clear · Ctrl+C cancel/exit"}
+          {choice
+            ? "↑↓ select · Enter confirm · Esc cancel"
+            : pairing || entry?.kind === "loading"
+              ? "Esc or Ctrl+C cancel"
+              : open
+                ? "↑↓ select · Tab complete · Enter run · Esc close"
+                : "/ commands · ↑↓ history · Ctrl+L clear · Ctrl+C cancel/exit"}
         </Text>
       </Box>
     </Box>

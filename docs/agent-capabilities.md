@@ -22,9 +22,9 @@ Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](ht
 
 | Capability                                   | Claude Code                                         | Codex                                  | Matka         |
 | -------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ------------- |
-| Metadata from lifecycle hooks                | Live                                                | Live                                   | Can be built  |
-| Session ID that separates same-directory use | Live                                                | Live                                   | Can be built  |
-| Exact command consumed without a model       | Live                                                | Live                                   | Can be built  |
+| Metadata from lifecycle hooks                | Live                                                | Live                                   | Built         |
+| Session ID that separates same-directory use | Live                                                | Live                                   | Built         |
+| Exact command consumed without a model       | Live                                                | Live                                   | Built         |
 | Proof that a person typed the command        | Live for scheduled prompts, see [consent](#consent) | Unsupported                            | See consent   |
 | Remote allow or deny through a hook          | Live, headless only                                 | Live, headless only                    | Keep disabled |
 | Waking an idle session                       | Live, but framed as not from the user               | Live, only through a shared app-server | Keep disabled |
@@ -52,11 +52,11 @@ Two concurrent sessions in one directory had different IDs, and each hook report
 | Prompt                     | UserPromptSubmit (Live)                                  | UserPromptSubmit (Live)                                                |
 | Slash command expands      | UserPromptExpansion (Live)                               | Unsupported                                                            |
 | Tool starts, ends          | PreToolUse, PostToolUse (Live)                           | Same (Live)                                                            |
-| Tool fails                 | PostToolUseFailure (Documented)                          | No separate event documented                                           |
+| Tool fails                 | PostToolUseFailure (Live)                                | PostToolUse, with no sign of the failure that Matka reads (Live)       |
 | Approval needed            | PermissionRequest (Live)                                 | PermissionRequest (Live)                                               |
 | Prompt left waiting        | Notification `permission_prompt` after 6 s (Live)        | Unsupported                                                            |
 | Turn completes             | Stop (Live)                                              | Stop (Live)                                                            |
-| Turn fails on an API error | StopFailure (Documented)                                 | No separate event documented                                           |
+| Turn fails on an API error | StopFailure (Live)                                       | No separate event documented                                           |
 | User interrupts            | Interrupt, and no Stop (Live)                            | Same (Live)                                                            |
 | Session idle               | Notification `idle_prompt` after about 60 s (Documented) | Unsupported                                                            |
 | Session ends, or SIGTERM   | SessionEnd (Live)                                        | SessionEnd, reason always `other` (Live)                               |
@@ -131,7 +131,7 @@ What follows for Matka:
 
 The hook should therefore do the work, using the session ID in its own payload. The skill makes the command discoverable. Selecting it through Codex's `/skills`, and how either terminal shows the feedback, are Unverified.
 
-With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID, so activation can persist. A fork has a new ID and must be activated separately. This used the probe's parser on recorded payloads. No registry exists yet.
+With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID and a fork gets a new one. Matka starts both untracked. This experiment used the probe's parser on recorded payloads. [Matka itself](#matka-on-real-agents) was tested later.
 
 ### What must not activate
 
@@ -148,9 +148,11 @@ A bare `/matka start` pasted on its own is identical to a typed one.
 
 For Claude Code there is a better signal. With `disable-model-invocation: true` in the skill, the scheduled prompt did not fire UserPromptExpansion, while a prompt sent as user input did. Without that setting, it did fire (`slowScheduledPromptInvocableSkill`). Other automatic sources, such as cross-session messages, are Unverified.
 
+Claude Code also states the origin outright, but only to PreSkillShellCommand hooks, which run when a skill contains an injected shell command. Their `invoked_by` was `user` for a prompt sent as user input and `claude` for the scheduled one. The skill then still loads and calls the model, so this is a fallback, not the first choice. A host program that sends the text also counts as `user`.
+
 For Codex no equivalent exists. Any process running as the same user could submit the exact command.
 
-The rules for the next task:
+The rules that Matka follows:
 
 1. Claude Code: activate on UserPromptExpansion with `command_name` `matka` and an exact argument, never on UserPromptSubmit alone. Ship the skill with `disable-model-invocation: true`.
 2. Codex: activate on the exact UserPromptSubmit text. Accept the remaining risk only because activation shares metadata and grants no control, and show it to the user when it happens.
@@ -185,9 +187,26 @@ Codex's own async hooks did not wake an idle session (`asyncStopHookDoesNotWake`
 
 **Decision: idle wake-up stays disabled for both.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply or an approval. Codex works only for people who already run their sessions through a shared app-server, and the terminal attached to one is Unverified. Starting a new conversation is not a substitute.
 
-## Installation for the next task
+## Matka on real agents
 
-Proposed only. Nothing has been installed.
+Tasks 10–16 built the product on these findings. The lab then ran `matka setup`, a daemon and two sessions of each real agent in one directory (`matkaTracksOnlyA`).
+
+|                                                           | Claude Code 2.1.358                   | Codex 0.180.0                                                               |
+| --------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| Both sessions discovered, neither tracked                 | Live                                  | Live                                                                        |
+| Exact command tracked A without a model call              | Live                                  | Live                                                                        |
+| Mentions and extra words in B did not                     | Live                                  | Live                                                                        |
+| Only A had events, and none after stop                    | Live                                  | Live                                                                        |
+| Interrupt and session end seen, resumed session untracked | Live                                  | Live                                                                        |
+| Agent unaffected after the daemon stopped                 | Live                                  | Live                                                                        |
+| How the hooks were installed for this                     | As setup wrote them, in user settings | The commands that setup wrote, but as managed policy in the lab's namespace |
+| Hooks as setup installs them                              | Live                                  | Listed as untrusted and skipped until reviewed (`matkaSetupNeedsReview`)    |
+
+The review in Codex's `/hooks`, and tracking after it, are Unverified, because only a person can do it.
+
+## Installation
+
+What `matka setup` writes. [Local monitoring](local-monitoring.md) describes its use.
 
 |          | Claude Code                                                                                           | Codex                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -195,11 +214,11 @@ Proposed only. Nothing has been installed.
 | Skill    | `~/.claude/skills/matka/SKILL.md`, with `disable-model-invocation: true`                              | `~/.agents/skills/matka/SKILL.md`, and `agents/openai.yaml` with `policy.allow_implicit_invocation: false`  |
 | Moved by | `CLAUDE_CONFIG_DIR`                                                                                   | `CODEX_HOME` for hooks. Skills stay in the home directory                                                   |
 | Trust    | The user accepts workspace trust. Until then, interactive sessions run no settings hooks (Documented) | The user reviews each hook in `/hooks`. Untrusted hooks are listed and skipped (`untrustedHooksAreSkipped`) |
-| Update   | Takes effect without review                                                                           | A changed command needs another review (Documented), so keep the command text stable                        |
+| Update   | Takes effect without review                                                                           | A changed command needs another review (Documented), so the command text stays stable                       |
 
-- Merge into existing files and keep a way to remove only Matka's entries. Many people already have hooks there.
-- Register SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, SubagentStart, SubagentStop, Stop, Interrupt and SessionEnd for both. Add UserPromptExpansion, PostToolUseFailure, StopFailure and Notification for Claude Code.
-- Never write Codex trust records, use its trust bypass flag, or install Matka as managed policy to avoid the review. The lab used managed policy only inside a disposable namespace.
+- Both get SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, SubagentStart, SubagentStop, Stop, Interrupt and SessionEnd. Claude Code also gets PostToolUseFailure, StopFailure, and UserPromptExpansion for the `matka` command only.
+- Notification is not used. `permission_prompt` adds nothing to PermissionRequest, and `idle_prompt` is only Documented.
+- Never write Codex trust records, use its trust bypass flag, or install Matka as managed policy to avoid the review. The lab uses managed policy only inside a disposable namespace.
 
 ## Terminal checklist
 
@@ -214,4 +233,4 @@ Prepare it with `node scripts/agent-probe/lab/manual.ts ~/matka-manual 20` and s
 7. Exit with Ctrl+D, and look for SessionEnd.
 8. Clean up with the printed `rm -r` command.
 
-How a consumed `/matka start` looks on screen, and `/skills` selection in Codex, can be checked when the next task provides the real hook and skill.
+For the finished product, follow the [steps in local monitoring](local-monitoring.md#by-hand). They also show how a consumed `/matka start` looks on screen.

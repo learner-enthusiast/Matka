@@ -21,7 +21,11 @@
       "dependsOn": ["^build"]
     },
     "@matka/cli#test": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/agent-probe/fixtures/**"
+      ]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -40,6 +44,13 @@
       "dependsOn": ["build"],
       "cache": false,
       "passThroughEnv": ["DATABASE_URL", "MATKA_TEST_DATABASE_URL"]
+    },
+    "@matka/adapters#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/agent-probe/fixtures/**"
+      ]
     }
   }
 }

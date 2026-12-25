@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp, useStdout } from "ink";
-import { execute, type Context } from "../commands/registry.ts";
+import { execute, type Choice, type Context } from "../commands/registry.ts";
 import type { Pairing } from "../auth/service.ts";
 import { activityText, type Activity } from "./panels.tsx";
 
@@ -9,6 +9,7 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
   const { write } = useStdout();
   const [entry, setEntry] = useState<Activity>();
   const [pairing, setPairing] = useState<Pairing>();
+  const [choice, setChoice] = useState<Choice>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(
     () => () => {
@@ -28,6 +29,7 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
         setEntry({ kind: "loading", text: name ? "/" + name : "Command" });
     }, 100);
     setEntry(undefined);
+    setChoice(undefined);
     try {
       const result = await dispatch(args, {
         ...context,
@@ -38,7 +40,11 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
       });
       if (controller.signal.aborted) return;
       if (result.exit) exit();
-      else
+      else if (result.choose) {
+        clearTimeout(timer);
+        setEntry(undefined);
+        setChoice(result.choose);
+      } else
         setEntry({
           kind: result.kind ?? (result.code ? "error" : "result"),
           text: result.message.slice(0, 16384),
@@ -61,6 +67,8 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
     setEntry({ kind: "warning", text: "Cancelled." });
   }
   return {
+    choice,
+    dismissChoice: () => setChoice(undefined),
     entry,
     pairing,
     submit,

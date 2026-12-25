@@ -1,10 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { chmod, lstat, mkdir, open, rename, rm } from "node:fs/promises";
-import { homedir } from "node:os";
+import { open, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { deviceTokenSchema, parseTrustedOrigin } from "@matka/protocol";
 import { z } from "zod";
+import {
+  assertPrivate,
+  checkPrivateDirectory,
+  defaultDirectory,
+  ensurePrivateDirectory,
+  errorCode,
+  StorageError,
+  windows,
+} from "../local/files.ts";
 
 const origin = z
   .string()
@@ -27,20 +35,7 @@ const credentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof credentialsSchema>;
 
-/** Its message is written by us and safe to display. */
-export class StorageError extends Error {}
-
-const windows = process.platform === "win32";
-
-export function defaultDirectory(env: NodeJS.ProcessEnv = process.env) {
-  if (env["MATKA_HOME"]) return env["MATKA_HOME"];
-  return windows && env["LOCALAPPDATA"]
-    ? join(env["LOCALAPPDATA"], "Matka")
-    : join(homedir(), ".matka");
-}
-
-const errorCode = (error: unknown) =>
-  error instanceof Error && "code" in error ? error.code : undefined;
+export { defaultDirectory, StorageError };
 
 export class Store {
   readonly directory: string;
@@ -52,32 +47,10 @@ export class Store {
     return join(this.directory, name);
   }
 
-  // Windows has no Unix mode bits. There, the per-user profile ACL applies.
-  private assertPrivate(
-    stats: { uid: number; mode: number },
-    path: string,
-    mode: string,
-  ) {
-    if (windows) return;
-    if (stats.uid !== process.getuid?.())
-      throw new StorageError(`${path} belongs to another user.`);
-    if (stats.mode & 0o077)
-      throw new StorageError(
-        `${path} can be accessed by other users. Run: chmod ${mode} "${path}"`,
-      );
-  }
-
-  private async checkDirectory() {
-    const stats = await lstat(this.directory);
-    if (!stats.isDirectory())
-      throw new StorageError(`${this.directory} is not a real directory.`);
-    this.assertPrivate(stats, this.directory, "700");
-  }
-
   private async read<T>(name: string, schema: z.ZodType<T>) {
     const path = this.path(name);
     try {
-      await this.checkDirectory();
+      await checkPrivateDirectory(this.directory);
       // Checking the open handle avoids a gap between the check and the read.
       const file = await open(
         path,
@@ -87,7 +60,7 @@ export class Store {
         const stats = await file.stat();
         if (!stats.isFile() || stats.size > 16_384)
           throw new StorageError(`${path} is not a valid Matka file.`);
-        this.assertPrivate(stats, path, "600");
+        assertPrivate(stats, path, "600");
         return schema.parse(JSON.parse(await file.readFile("utf8")));
       } finally {
         await file.close();
@@ -106,12 +79,7 @@ export class Store {
     const path = this.path(name);
     const temporary = this.path(`.${name}.${randomUUID()}`);
     try {
-      const created = await mkdir(this.directory, {
-        recursive: true,
-        mode: 0o700,
-      });
-      if (created && !windows) await chmod(this.directory, 0o700);
-      await this.checkDirectory();
+      await ensurePrivateDirectory(this.directory);
       try {
         const file = await open(temporary, "wx", 0o600);
         try {

@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev:cli": "pnpm --silent --filter @matka/protocol build && pnpm --filter @matka/cli dev",
+    "dev:cli": "pnpm --silent --filter @matka/cli^... build && pnpm --filter @matka/cli dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "turbo run lint",

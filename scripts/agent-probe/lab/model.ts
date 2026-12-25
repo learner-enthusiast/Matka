@@ -5,7 +5,9 @@ import { once } from "node:events";
 export type Step =
   | { text: string }
   | { tool: string; input: Record<string, unknown>; namespace?: string }
-  | { hang: true };
+  | { hang: true }
+  /** The API refuses the request. */
+  | { error: true };
 export type ModelRequest = {
   at: number;
   api: "messages" | "responses";
@@ -74,6 +76,13 @@ export async function startModel(script: (request: ModelRequest) => Step) {
       };
       requests.push(seen);
       const step = script(seen);
+      if ("error" in step) {
+        response.writeHead(400, { "content-type": "application/json" });
+        response.end(
+          '{"type":"error","error":{"type":"invalid_request_error","message":"lab"}}',
+        );
+        return;
+      }
       const id = `lab_${String(++serial)}`;
       response.writeHead(200, { "content-type": "text/event-stream" });
       if (api === "messages") {

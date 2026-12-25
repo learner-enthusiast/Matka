@@ -41,8 +41,8 @@ export default [
   },
   {
     files: [
-      "packages/{db,logger,trpc}/test/**/*.ts",
-      "apps/server/test/**/*.ts",
+      "packages/{adapters,db,logger,trpc}/test/**/*.ts",
+      "apps/{cli,server}/test/**/*.{ts,tsx}",
       "scripts/agent-probe/{lab,test}/**/*.ts",
     ],
     rules: {
@@ -60,7 +60,9 @@ export default [
         {
           paths: [
             ...builtinModules,
+            "@matka/adapters",
             "@matka/core",
+            "@matka/core/tracking",
             "@matka/logger",
             "@matka/services",
             "@matka/services/auth",
@@ -77,13 +79,29 @@ export default [
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: ["@matka/*", "!@matka/protocol"] },
+        {
+          paths: [
+            { name: "@matka/core", message: "Use @matka/core/tracking." },
+          ],
+          patterns: [
+            "@matka/*",
+            ...["!@matka/protocol", "!@matka/adapters", "!@matka/core"],
+          ],
+        },
       ],
     },
   },
   layer(
-    ["packages/{protocol,core}/src/**/*.ts"],
+    ["packages/protocol/src/**/*.ts"],
     ["node:*", "@matka/*", ...transport, ...database],
+    [...builtinModules],
+  ),
+  layer(
+    ["packages/{core,adapters}/src/**/*.ts"],
+    [
+      ...["node:*", "@matka/*", "!@matka/protocol"],
+      ...[...transport, ...database],
+    ],
     [...builtinModules],
   ),
   layer(

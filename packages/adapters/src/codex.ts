@@ -1,0 +1,73 @@
+import {
+  controlActionSchema,
+  startSourceSchema,
+  type LifecycleEvent,
+} from "@matka/protocol";
+import { z } from "zod";
+import {
+  blockPrompt,
+  createNormalizer,
+  read,
+  toolEvent,
+  type Adapter,
+  type Payload,
+} from "./adapter.ts";
+
+/** Turn events always carry `turn_id`, which Claude Code never sends. */
+const inTurn = (toEvent: (payload: Payload) => LifecycleEvent) => {
+  return (payload: Payload) => {
+    read(z.string().min(1), payload["turn_id"]);
+    return { event: toEvent(payload) };
+  };
+};
+
+export const codex: Adapter = {
+  agent: "codex",
+  name: "Codex",
+  command: "$matka",
+  verifiedVersion: "0.180.0",
+  hooks: [
+    ...[
+      ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
+      ...["PermissionRequest", "SubagentStart", "SubagentStop", "Stop"],
+    ].map((event) => ({ event, timeoutSeconds: 5 })),
+    // Codex allows at most three seconds for these two.
+    { event: "Interrupt", timeoutSeconds: 3 },
+    { event: "SessionEnd", timeoutSeconds: 3 },
+  ],
+  limitations: [
+    "Hooks run only after you review them with /hooks in Codex.",
+    "Any program running as you can submit the exact $matka command.",
+    "Remote approvals and waking an idle session are disabled.",
+  ],
+  controlReply: blockPrompt,
+  normalize: createNormalizer("codex", {
+    SessionStart: (payload) => ({
+      event: {
+        type: "session.started",
+        source: read(startSourceSchema, payload["source"]),
+      },
+    }),
+    UserPromptSubmit: (payload) => {
+      read(z.string().min(1), payload["turn_id"]);
+      const prompt = read(z.string(), payload["prompt"]);
+      // The entire prompt has to be the command. Anything around it, such as
+      // a quotation or pasted text, makes it an ordinary prompt.
+      const word = /^\$matka (\S+)\s*$/u.exec(prompt)?.[1];
+      const action = controlActionSchema.safeParse(word);
+      return action.success
+        ? { control: action.data }
+        : { event: { type: "prompt.submitted" } };
+    },
+    PreToolUse: inTurn((payload) => toolEvent("tool.started", payload)),
+    PostToolUse: inTurn((payload) => toolEvent("tool.finished", payload)),
+    PermissionRequest: inTurn((payload) =>
+      toolEvent("permission.requested", payload),
+    ),
+    SubagentStart: inTurn(() => ({ type: "subagent.started" })),
+    SubagentStop: inTurn(() => ({ type: "subagent.finished" })),
+    Stop: inTurn(() => ({ type: "turn.completed" })),
+    Interrupt: inTurn(() => ({ type: "turn.interrupted" })),
+    SessionEnd: () => ({ event: { type: "session.ended" } }),
+  }),
+};

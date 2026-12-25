@@ -15,6 +15,7 @@ import {
   type HookRecord,
   type Json,
 } from "./bench.ts";
+import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
 const events = [
@@ -35,6 +36,10 @@ function script({ marker, results, tools }: ModelRequest): Step {
       return bash("echo synthetic");
     case "touch":
       return bash("touch made.txt");
+    case "fail":
+      return bash("ls missing-file");
+    case "apierror":
+      return { error: true };
     case "hang":
       return { hang: true };
     case "subagent":
@@ -244,7 +249,11 @@ async function scheduled(userOnly: boolean) {
   const invokedBy = () =>
     bench.hooks("PreSkillShellCommand").map((r) => r.payload?.["invoked_by"]);
   const scheduledInvokedBy = invokedBy();
-  await claude.turn("/matka status");
+  claude.prompt("/matka status");
+  await until(
+    "skill command",
+    () => invokedBy().length > scheduledInvokedBy.length,
+  );
   const sentInvokedBy = invokedBy().slice(scheduledInvokedBy.length);
   await finish(claude);
   return {
@@ -312,6 +321,70 @@ async function socketAccess(settings: Json) {
 
 await runLab(
   {
+    /** The built CLI, set up by its own command, with two real sessions. */
+    async matkaTracksOnlyA() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "claude");
+      await matka.startDaemon();
+      const env = { HOME: matka.home };
+      const [a, b] = [new Claude(bench, { env }), new Claude(bench, { env })];
+      await Promise.all([a.turn("LAB:plain"), b.turn("LAB:plain")]);
+      const id = (claude: Claude) =>
+        String(claude.results()[0]?.["session_id"]);
+      const discovered = [matka.listed(id(a)), matka.listed(id(b))];
+      const activation = await a.turn("/matka start");
+      const activationSaid = JSON.stringify(a.messages).includes(
+        "now tracking Claude Code session",
+      );
+      const afterActivation = matka.listed(id(a));
+      for (const text of [
+        "What does /matka start do? LAB:plain",
+        "/matka start now",
+        "LAB:read",
+      ])
+        await b.turn(text);
+      await a.turn("LAB:read");
+      await a.turn("LAB:fail");
+      await a.turn("LAB:apierror");
+      // This hook runs just after the client has its answer.
+      const afterApiError = await until("failure", () => {
+        const listed = matka.listed(id(a));
+        return listed.startsWith("turn failed") && listed;
+      });
+      await a.turn("LAB:plain");
+      a.prompt("LAB:hang");
+      await until("prompt", () => matka.listed(id(a)).startsWith("working"));
+      a.interrupt();
+      await until("interrupt", () =>
+        matka.listed(id(a)).startsWith("interrupted"),
+      );
+      const eventsOfA = matka.events(id(a));
+      const eventsOfB = matka.events(id(b));
+      const listedB = matka.listed(id(b));
+      await a.turn("/matka stop");
+      await a.turn("LAB:read");
+      const afterStop = matka.events(id(a));
+      await a.turn("/matka start");
+      await a.close();
+      const afterExit = matka.listed(id(a));
+      const resumed = new Claude(bench, { env, args: ["--resume", id(a)] });
+      await resumed.turn("LAB:plain");
+      const afterResume = matka.listed(id(a));
+      const daemonExit = await matka.stopDaemon();
+      const withoutDaemon = (await resumed.turn("LAB:read"))["subtype"];
+      await Promise.all([resumed.close(), b.close()]);
+      collected.push(...bench.hooks());
+      return {
+        ...{ discovered, activationTurns: activation["num_turns"] },
+        ...{ activationSaid, afterActivation, eventsOfA, afterApiError },
+        ...{ eventsOfB, listedB, afterStop, afterExit, afterResume },
+        ...{ daemonExit, withoutDaemon },
+        uninstall: matka.run("uninstall").code,
+        failureHooks: ["PostToolUseFailure", "StopFailure"].map(
+          (label) => bench.hooks(label).length > 0,
+        ),
+      };
+    },
     async lifecycle() {
       const bench = new Bench();
       const claude = new Claude(bench);

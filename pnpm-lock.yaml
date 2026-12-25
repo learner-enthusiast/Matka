@@ -32,6 +32,12 @@ importers:
 
   apps/cli:
     dependencies:
+      '@matka/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@matka/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@matka/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -302,7 +308,30 @@ importers:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@24.19.5)(jsdom@27.4.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
+  packages/adapters:
+    dependencies:
+      '@matka/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      zod:
+        specifier: ^4
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24
+        version: 24.19.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.0
+        version: 4.1.12(@types/node@24.19.5)(jsdom@27.4.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   packages/core:
+    dependencies:
+      '@matka/protocol':
+        specifier: workspace:*
+        version: link:../protocol
     devDependencies:
       '@types/node':
         specifier: ^24

@@ -15,6 +15,7 @@ import {
   type HookRecord,
   type Json,
 } from "./bench.ts";
+import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
 const events = [
@@ -55,6 +56,8 @@ function script({ marker, results, tools }: ModelRequest): Step {
         namespace: "collaboration",
         input: { message: "LAB:child", task_name: "child" },
       });
+    case "fail":
+      return run("exit 3");
     case "hang":
       return { hang: true };
     default:
@@ -67,6 +70,8 @@ const model = await startModel(script);
 
 type Options = {
   hooks?: "managed" | "none";
+  /** Further managed hooks, as TOML. */
+  extraHooks?: string;
   hookFields?: Record<string, string>;
   policy?: string;
   sandbox?: string;
@@ -97,7 +102,8 @@ function configure(bench: Bench, options: Options) {
       options.hooks === "none"
         ? ""
         : `[hooks]\nmanaged_dir = "${import.meta.dirname}"\n` +
-            hookToml(bench, options.hookFields),
+            hookToml(bench, options.hookFields) +
+            (options.extraHooks ?? ""),
     );
   writeFileSync(
     join(home, ".codex/config.toml"),
@@ -339,6 +345,108 @@ await runLab(
         })),
         hooksRun: bench.sequence(),
         turn: status,
+      };
+    },
+    /** Hooks written by `matka setup` wait for the person's review. */
+    async matkaSetupNeedsReview() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      await matka.startDaemon();
+      const codex = await start(bench, { hooks: "none", home: matka.home });
+      const listed = await codex.client.call("hooks/list", {
+        cwds: [bench.project],
+      });
+      await codex.client.turn(codex.thread, "LAB:plain");
+      const { text } = matka.run("sessions");
+      await codex.finish();
+      await matka.stopDaemon();
+      const hooks = field(listed, "data", "0", "hooks") as Json[];
+      return {
+        hooks: hooks.length,
+        trust: [...new Set(hooks.map((hook) => hook["trustStatus"]))],
+        sessions: text,
+      };
+    },
+    /**
+     * The same commands as managed policy, because a review needs a person.
+     * This proves the commands and the daemon, not the review.
+     */
+    async matkaTracksOnlyA() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      await matka.startDaemon();
+      const installed = JSON.parse(
+        readFileSync(join(matka.home, ".codex/hooks.json"), "utf8"),
+      ) as {
+        hooks: Record<
+          string,
+          { hooks: { command: string; timeout: number }[] }[]
+        >;
+      };
+      const extraHooks = Object.entries(installed.hooks)
+        .map(([event, [group]]) => {
+          const { command, timeout } = group?.hooks[0] ?? {};
+          return (
+            `[[hooks.${event}]]\n[[hooks.${event}.hooks]]\ntype = "command"\n` +
+            `command = ${JSON.stringify(command)}\ntimeout = ${String(timeout)}\n`
+          );
+        })
+        .join("");
+      const options = { home: matka.home, extraHooks };
+      const {
+        client,
+        thread: a,
+        finish,
+      } = await start(bench, {
+        ...options,
+        policy: "never",
+      });
+      const b = await client.thread(bench, { policy: "never" });
+      await Promise.all([
+        client.turn(a, "LAB:plain"),
+        client.turn(b, "LAB:plain"),
+      ]);
+      const discovered = [matka.listed(a), matka.listed(b)];
+      const calls = model.requests.length;
+      await client.turn(a, "$matka start");
+      const activationModelCalls = model.requests.length - calls;
+      const activationSaid = JSON.stringify(client.transport.messages).includes(
+        "now tracking Codex session",
+      );
+      const afterActivation = matka.listed(a);
+      for (const text of [
+        "What does $matka start do? LAB:plain",
+        "$matka start now LAB:plain",
+        "LAB:read",
+      ])
+        await client.turn(b, text);
+      await client.turn(a, "LAB:read");
+      await client.turn(a, "LAB:fail");
+      const turn = await client.begin(a, "LAB:hang");
+      await until("prompt", () => matka.listed(a).startsWith("working"));
+      await client.call("turn/interrupt", { threadId: a, turnId: turn });
+      await until("interrupt", () => matka.listed(a).startsWith("interrupted"));
+      const eventsOfA = matka.events(a);
+      const eventsOfB = matka.events(b);
+      const listedB = matka.listed(b);
+      await client.turn(a, "$matka stop");
+      await client.turn(a, "LAB:read");
+      const afterStop = matka.events(a);
+      await client.turn(a, "$matka start");
+      await finish();
+      const afterExit = matka.listed(a);
+      const again = await start(bench, options);
+      await again.client.call("thread/resume", { threadId: a });
+      await again.client.turn(a, "LAB:plain");
+      const afterResume = matka.listed(a);
+      const daemonExit = await matka.stopDaemon();
+      const withoutDaemon = await again.client.turn(a, "LAB:plain");
+      await again.finish();
+      return {
+        ...{ discovered, activationModelCalls, activationSaid },
+        ...{ afterActivation, eventsOfA, eventsOfB, listedB, afterStop },
+        ...{ afterExit, afterResume, daemonExit, withoutDaemon },
+        uninstall: matka.run("uninstall").code,
       };
     },
     async lifecycle() {
