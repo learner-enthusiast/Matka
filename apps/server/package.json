@@ -8,7 +8,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dev": "node src/main.ts"
+    "dev": "node --env-file=../../.env src/main.ts"
   },
   "devDependencies": {
     "typescript": "~5.9.3",
@@ -16,6 +16,7 @@
     "vitest": "^4.0.0"
   },
   "dependencies": {
+    "@matka/db": "workspace:*",
     "@matka/logger": "workspace:*",
     "@matka/services": "workspace:*",
     "@matka/trpc": "workspace:*",

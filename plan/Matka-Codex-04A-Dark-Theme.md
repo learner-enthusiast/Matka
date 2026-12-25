@@ -4,7 +4,7 @@ Implement this task in the working Matka repository now. You are responsible for
 
 ## Scope
 
-Read applicable AGENTS.md files, Matka-Codex-Plan.md and docs/build-progress.md if available. The foundation is already working. Inspect the workspace and current Git changes first. Locate the existing Next.js frontend, Tauri React desktop client and Expo React Native app. Preserve work in progress and the existing toolchain. Do not rerun the scaffolding tasks. If an expected client is missing, report it and continue with the existing clients.
+Read applicable AGENTS.md files, plan/Matka-Codex-Plan.md and docs/build-progress.md if available. The foundation is already working. Inspect the workspace and current Git changes first. Locate the existing Next.js frontend, Tauri React desktop client and Expo React Native app. Preserve work in progress and the existing toolchain. Do not rerun the scaffolding tasks. If an expected client is missing, report it and continue with the existing clients.
 
 Make all three clients dark from first paint onward. Use Clerk's public **Dark** component theme as the visual reference. Keep the Matka identity, information architecture and working behavior. Preserve the existing health-check interaction if present. Do not add authentication, Clerk dependencies for styling, dashboards, demo sessions, invented statuses, app features or a theme switcher. Do not change the CLI, API, database or transport.
 

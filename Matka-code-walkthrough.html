@@ -1,0 +1,1229 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reading Matka · Source walkthrough</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#17171b;color:#fafafa}*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:18rem minmax(0,1fr)}nav{height:100vh;overflow:auto;position:sticky;top:0;padding:1rem;background:#212126}nav a,nav strong{display:block;padding:.32rem .5rem;overflow-wrap:anywhere}nav a{font:13px/1.5 monospace;text-decoration:none;color:#d3d3dc}a:hover,a:focus,nav a[aria-current]{background:#393943;color:#fff}strong{margin-top:1rem}input{width:100%;padding:.75rem;background:#17171b;color:white;border:1px solid #999;border-radius:6px}main{padding:1rem clamp(1rem,3vw,3rem);max-width:96rem}h1{font-size:2rem;letter-spacing:-.04em}h2{font-size:1.25rem;overflow-wrap:anywhere}article{padding:1rem 0 2rem;border-top:1px solid #555}article:target h2,i{color:#a0dabf}article>p,header{max-width:70ch;color:#dbdbe5}article div{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1.2rem;align-items:start;border-bottom:1px solid #333;padding:.65rem 0}pre{background:#212126;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;border-radius:8px;padding:1rem;margin:0;font:14px/1.6 ui-monospace,monospace}i{font-style:normal;user-select:none}div p{margin:.45rem 0}details{padding:.8rem;border:1px solid #555;border-radius:8px;margin:.5rem 0}summary{cursor:pointer}header{margin-bottom:2rem}a{color:#afe4d0}[hidden]{display:none}
+@media(max-width:950px){body,article div{display:block}nav{position:relative;height:14rem}div p{margin-bottom:1.2rem}}@media print{nav{display:none}body{display:block}article div{break-inside:avoid}}
+</style>
+<nav aria-label="Source index"><a href="#top">Matka / Reading guide</a><input aria-label="Find a file" placeholder="Find a file, e.g. App.tsx" type="search"><strong>1 · Finding the entry points</strong><a href="#pnpm-workspace.yaml">pnpm-workspace.yaml</a><a href="#package.json">package.json</a><a href="#turbo.json">turbo.json</a><a href="#tsconfig.base.json">tsconfig.base.json</a><strong>2 · Follow one command</strong><a href="#apps-cli-package.json">apps/cli/package.json</a><a href="#apps-cli-src-main.ts">apps/cli/src/main.ts</a><a href="#apps-cli-src-run.ts">apps/cli/src/run.ts</a><a href="#apps-cli-test-cli.test.ts">apps/cli/test/cli.test.ts</a><strong>3 · One service, two ways to reach it</strong><a href="#packages-services-src-index.ts">packages/services/src/index.ts</a><a href="#packages-trpc-src-server.ts">packages/trpc/src/server.ts</a><a href="#packages-trpc-src-client.ts">packages/trpc/src/client.ts</a><a href="#packages-trpc-package.json">packages/trpc/package.json</a><a href="#apps-server-src-config.ts">apps/server/src/config.ts</a><a href="#apps-server-src-app.ts">apps/server/src/app.ts</a><a href="#apps-server-src-main.ts">apps/server/src/main.ts</a><a href="#packages-logger-src-index.ts">packages/logger/src/index.ts</a><strong>4 · Follow a click</strong><a href="#apps-web-app-layout.tsx">apps/web/app/layout.tsx</a><a href="#apps-web-app-page.tsx">apps/web/app/page.tsx</a><a href="#packages-welcome-src-index.tsx">packages/welcome/src/index.tsx</a><a href="#apps-web-app-Health.tsx">apps/web/app/Health.tsx</a><strong>5 · Desktop, phone and design</strong><a href="#apps-desktop-src-tauri-tauri.conf.json">apps/desktop/src-tauri/tauri.conf.json</a><a href="#apps-desktop-src-tauri-src-main.rs">apps/desktop/src-tauri/src/main.rs</a><a href="#apps-desktop-index.html">apps/desktop/index.html</a><a href="#apps-desktop-src-main.tsx">apps/desktop/src/main.tsx</a><a href="#apps-mobile-index.ts">apps/mobile/index.ts</a><a href="#apps-mobile-App.tsx">apps/mobile/App.tsx</a><a href="#packages-design-tokens-src-index.ts">packages/design-tokens/src/index.ts</a><a href="#packages-design-tokens-generate.mjs">packages/design-tokens/generate.mjs</a><a href="#apps-web-app-style.css">apps/web/app/style.css</a><a href="#apps-desktop-src-style.css">apps/desktop/src/style.css</a><a href="#apps-mobile-metro.config.cjs">apps/mobile/metro.config.cjs</a><a href="#apps-mobile-tailwind.config.cjs">apps/mobile/tailwind.config.cjs</a><a href="#apps-mobile-app.json">apps/mobile/app.json</a><strong>6 · What counts as evidence?</strong><a href="#apps-server-test-health.test.ts">apps/server/test/health.test.ts</a><a href="#packages-logger-test-log.test.ts">packages/logger/test/log.test.ts</a><a href="#packages-design-tokens-test-theme.test.ts">packages/design-tokens/test/theme.test.ts</a><a href="#apps-mobile-jest.nativewind.cjs">apps/mobile/jest.nativewind.cjs</a><a href="#apps-mobile-App.test.tsx">apps/mobile/App.test.tsx</a><a href="#apps-web-app-welcome.test.tsx">apps/web/app/welcome.test.tsx</a><a href="#apps-desktop-src-welcome.test.tsx">apps/desktop/src/welcome.test.tsx</a><a href="#scripts-workspaces.mjs">scripts/workspaces.mjs</a><a href="#eslint.config.js">eslint.config.js</a><a href="#.github-workflows-checks.yml">.github/workflows/checks.yml</a><a href="#compose.yaml">compose.yaml</a><strong>7 · Remaining configuration and support files</strong><a href="#.editorconfig">.editorconfig</a><a href="#.env.example">.env.example</a><a href="#.gitignore">.gitignore</a><a href="#.prettierignore">.prettierignore</a><a href="#apps-cli-tsconfig.build.json">apps/cli/tsconfig.build.json</a><a href="#apps-cli-tsconfig.json">apps/cli/tsconfig.json</a><a href="#apps-desktop-package.json">apps/desktop/package.json</a><a href="#apps-desktop-src-tauri-Cargo.toml">apps/desktop/src-tauri/Cargo.toml</a><a href="#apps-desktop-src-tauri-build.rs">apps/desktop/src-tauri/build.rs</a><a href="#apps-desktop-tsconfig.json">apps/desktop/tsconfig.json</a><a href="#apps-desktop-vite.config.mjs">apps/desktop/vite.config.mjs</a><a href="#apps-mobile-babel.config.cjs">apps/mobile/babel.config.cjs</a><a href="#apps-mobile-global.css">apps/mobile/global.css</a><a href="#apps-mobile-nativewind-env.d.ts">apps/mobile/nativewind-env.d.ts</a><a href="#apps-mobile-package.json">apps/mobile/package.json</a><a href="#apps-mobile-tsconfig.json">apps/mobile/tsconfig.json</a><a href="#apps-server-package.json">apps/server/package.json</a><a href="#apps-server-tsconfig.build.json">apps/server/tsconfig.build.json</a><a href="#apps-server-tsconfig.json">apps/server/tsconfig.json</a><a href="#apps-web-app-error.tsx">apps/web/app/error.tsx</a><a href="#apps-web-app-global-error.tsx">apps/web/app/global-error.tsx</a><a href="#apps-web-app-not-found.tsx">apps/web/app/not-found.tsx</a><a href="#apps-web-package.json">apps/web/package.json</a><a href="#apps-web-postcss.config.mjs">apps/web/postcss.config.mjs</a><a href="#apps-web-tsconfig.json">apps/web/tsconfig.json</a><a href="#packages-design-tokens-package.json">packages/design-tokens/package.json</a><a href="#packages-design-tokens-tsconfig.build.json">packages/design-tokens/tsconfig.build.json</a><a href="#packages-design-tokens-tsconfig.json">packages/design-tokens/tsconfig.json</a><a href="#packages-logger-package.json">packages/logger/package.json</a><a href="#packages-logger-tsconfig.build.json">packages/logger/tsconfig.build.json</a><a href="#packages-logger-tsconfig.json">packages/logger/tsconfig.json</a><a href="#packages-services-package.json">packages/services/package.json</a><a href="#packages-services-tsconfig.build.json">packages/services/tsconfig.build.json</a><a href="#packages-services-tsconfig.json">packages/services/tsconfig.json</a><a href="#packages-trpc-tsconfig.build.json">packages/trpc/tsconfig.build.json</a><a href="#packages-trpc-tsconfig.json">packages/trpc/tsconfig.json</a><a href="#packages-welcome-package.json">packages/welcome/package.json</a><a href="#packages-welcome-tsconfig.build.json">packages/welcome/tsconfig.build.json</a><a href="#packages-welcome-tsconfig.json">packages/welcome/tsconfig.json</a></nav><main id="top"><header><h1>Reading Matka</h1><p>Source snapshot · 0d28e36 · 83 files · Works offline</p>
+<p>Start with the CLI. Read the code, predict its output, then look at the explanation. Each numbered group is a statement or a related set of lines. Use the file index to jump and browser Find to search the full text.</p>
+<p>Three paths worth tracing</p>
+<ol><li>Terminal → CLI entry → run → stdout or stderr</li><li>Web button → tRPC client → Hono → router → health → React state</li><li>Phone → Expo Go → Metro bundle → App → Welcome</li></ol>
+<p>The third path never reaches the Hono server. The word “pairing” is explanatory copy. No code here reads agent logs.</p>
+<details><summary>What happens if you run pnpm dev:cli --version extra?</summary>run receives two arguments, so neither one-argument branch matches. Expect a usage hint on stderr and a nonzero exit.</details>
+<details><summary>If the server is stopped, which parts still work?</summary>Start the web app and load the welcome panel. Only clicking Check server needs Hono. Mobile and desktop have no such control. Expo Go still needs Metro for development.</details>
+<details><summary>What happens if you rename health in the tRPC router only?</summary>Rebuild the router declarations. The client call no longer type-checks. The plain /health route still calls the unchanged service directly.</details>
+<p>Generated dependency lockfiles, images and Markdown instructions are outside this guide. pnpm-lock.yaml pins JavaScript dependency resolution. Cargo.lock serves that purpose for Rust. A frozen install checks that the manifests and lock agree.</p></header><article id="pnpm-workspace.yaml"><h2>pnpm-workspace.yaml</h2><p>A directory becomes a package when it matches a pattern and contains a package.json.</p><div><pre><i> 1</i>  packages: [&quot;apps/*&quot;, &quot;packages/*&quot;]</pre><p>Each * matches one directory name. This finds five apps and five libraries. The private root coordinates them.</p></div><div><pre><i> 2</i>  onlyBuiltDependencies: [esbuild, sharp]</pre><p>pnpm may run dependency install scripts for these two packages. This setting does not choose which apps get built.</p></div></article><article id="package.json"><h2>package.json</h2><p>Run commands from the repository root. pnpm finds their definitions here.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;matka&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,
+<i> 5</i>    &quot;packageManager&quot;: &quot;pnpm@10.20.0&quot;,
+<i> 6</i>    &quot;engines&quot;: {
+<i> 7</i>      &quot;node&quot;: &quot;24.x&quot;
+<i> 8</i>    },</pre><p>private prevents accidental npm publication. module makes ordinary .js files ES modules. Pinning pnpm selects one package manager version. 24.x means any Node 24 release.</p></div><div><pre><i> 9</i>    &quot;scripts&quot;: {
+<i>10</i>      &quot;dev:cli&quot;: &quot;pnpm --filter @matka/cli dev&quot;,</pre><p>pnpm dev:cli --version selects the package whose name is @matka/cli and forwards --version to its dev script.</p></div><div><pre><i>11</i>      &quot;format&quot;: &quot;prettier --write .&quot;,
+<i>12</i>      &quot;format:check&quot;: &quot;prettier --check .&quot;,
+<i>13</i>      &quot;lint&quot;: &quot;turbo run lint&quot;,
+<i>14</i>      &quot;lint:fix&quot;: &quot;pnpm -r lint:fix&quot;,
+<i>15</i>      &quot;typecheck&quot;: &quot;turbo run typecheck&quot;,
+<i>16</i>      &quot;test&quot;: &quot;turbo run test&quot;,
+<i>17</i>      &quot;build&quot;: &quot;turbo run build&quot;,</pre><p>Prettier handles formatting. lint checks code patterns. typecheck checks types. test executes assertions. build produces runnable artifacts. The write and fix variants can edit source.</p></div><div><pre><i>18</i>      &quot;check&quot;: &quot;node scripts/workspaces.mjs &amp;&amp; pnpm format:check &amp;&amp; turbo run lint typecheck test build --concurrency=4&quot;,</pre><p>&amp;&amp; only continues after success. The preflight checks workspace membership and strictness. Turbo can schedule up to four tasks concurrently, respecting dependencies.</p></div><div><pre><i>19</i>      &quot;check:desktop:native&quot;: &quot;cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check &amp;&amp; cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml&quot;,</pre><p>The native path uses Cargo directly. --check leaves formatting unchanged. --locked prevents Cargo from revising the lockfile.</p></div><div><pre><i>20</i>      &quot;dev:desktop&quot;: &quot;turbo run build --filter=@matka/desktop^... &amp;&amp; pnpm --filter @matka/desktop dev&quot;,
+<i>21</i>      &quot;dev:mobile&quot;: &quot;turbo run build --filter=@matka/mobile^... &amp;&amp; pnpm --filter @matka/mobile dev&quot;,
+<i>22</i>      &quot;dev:server&quot;: &quot;turbo run build --filter=@matka/server^... &amp;&amp; pnpm --filter @matka/server dev&quot;,
+<i>23</i>      &quot;dev:web&quot;: &quot;turbo run build --filter=@matka/web^... &amp;&amp; pnpm --filter @matka/web dev&quot;
+<i>24</i>    },</pre><p>The suffix ^... selects the named app’s dependencies, excluding the app itself. Once those builds succeed, pnpm starts only that app. Starting Expo does not start Hono.</p></div><div><pre><i>25</i>    &quot;devDependencies&quot;: {
+<i>26</i>      &quot;turbo&quot;: &quot;2.11.17&quot;,
+<i>27</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>28</i>      &quot;@types/node&quot;: &quot;^24&quot;,
+<i>29</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;,
+<i>30</i>      &quot;eslint&quot;: &quot;^10.17.0&quot;,
+<i>31</i>      &quot;typescript-eslint&quot;: &quot;^8.50.0&quot;,
+<i>32</i>      &quot;prettier&quot;: &quot;^3.7.0&quot;
+<i>33</i>    }
+<i>34</i>  }</pre><p>Shared development tools. A plain version is exact, ~ allows patches and ^ generally allows compatible minor and patch updates for these major versions. The lockfile records resolved versions.</p></div></article><article id="turbo.json"><h2>turbo.json</h2><p>Read each dependency from the viewpoint of the task about to run.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;globalDependencies&quot;: [&quot;tsconfig.base.json&quot;, &quot;eslint.config.js&quot;],
+<i> 3</i>    &quot;tasks&quot;: {
+<i> 4</i>      &quot;build&quot;: { &quot;dependsOn&quot;: [&quot;^build&quot;], &quot;outputs&quot;: [&quot;dist/**&quot;] },</pre><p>Changing shared TS or lint settings invalidates cached work. ^build means build the packages I depend on. dist/** names files Turbo can restore.</p></div><div><pre><i> 5</i>      &quot;@matka/web#build&quot;: {
+<i> 6</i>        &quot;dependsOn&quot;: [&quot;^build&quot;, &quot;typecheck&quot;, &quot;lint&quot;],
+<i> 7</i>        &quot;outputs&quot;: [&quot;.next/**&quot;, &quot;!.next/cache/**&quot;]
+<i> 8</i>      },</pre><p>Next also waits for its own typecheck and lint. Otherwise Next can replace generated route types while TypeScript reads them. Keep production output but skip the internal build cache.</p></div><div><pre><i> 9</i>      &quot;lint&quot;: { &quot;dependsOn&quot;: [&quot;^build&quot;] },
+<i>10</i>      &quot;typecheck&quot;: { &quot;dependsOn&quot;: [&quot;^build&quot;] },
+<i>11</i>      &quot;test&quot;: { &quot;dependsOn&quot;: [&quot;^build&quot;] },</pre><p>Even lint and tests may need declarations from imported workspace packages.</p></div><div><pre><i>12</i>      &quot;@matka/cli#test&quot;: { &quot;dependsOn&quot;: [&quot;build&quot;] },
+<i>13</i>      &quot;dev&quot;: { &quot;dependsOn&quot;: [&quot;^build&quot;], &quot;cache&quot;: false, &quot;persistent&quot;: true },
+<i>14</i>      &quot;@matka/server#test&quot;: { &quot;dependsOn&quot;: [&quot;build&quot;] },
+<i>15</i>      &quot;@matka/design-tokens#test&quot;: { &quot;dependsOn&quot;: [&quot;build&quot;] }
+<i>16</i>    }
+<i>17</i>  }</pre><p>Plain build means this package’s own build. CLI and server tests execute compiled files. Token tests inspect generated CSS. A development process keeps running, so its result is not cached.</p></div></article><article id="tsconfig.base.json"><h2>tsconfig.base.json</h2><p>This file controls compile-time checks. External inputs still need runtime validation.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;compilerOptions&quot;: {
+<i> 3</i>      &quot;strict&quot;: true,</pre><p>strict enables a family of checks including null checking and errors for implicit any.</p></div><div><pre><i> 4</i>      &quot;noUncheckedIndexedAccess&quot;: true,</pre><p>Indexing an array at an arbitrary position might yield undefined. An absent first CLI argument is a real example.</p></div><div><pre><i> 5</i>      &quot;exactOptionalPropertyTypes&quot;: true,</pre><p>An omitted optional property and an explicitly supplied undefined are distinct unless the type allows both.</p></div><div><pre><i> 6</i>      &quot;noImplicitOverride&quot;: true,
+<i> 7</i>      &quot;noImplicitReturns&quot;: true,
+<i> 8</i>      &quot;noFallthroughCasesInSwitch&quot;: true,</pre><p>Mark class overrides explicitly, return consistently on control paths, and avoid accidentally continuing into the next switch case.</p></div><div><pre><i> 9</i>      &quot;skipLibCheck&quot;: true,
+<i>10</i>      &quot;target&quot;: &quot;ES2022&quot;,
+<i>11</i>      &quot;module&quot;: &quot;NodeNext&quot;,
+<i>12</i>      &quot;resolveJsonModule&quot;: true,
+<i>13</i>      &quot;verbatimModuleSyntax&quot;: true
+<i>14</i>    }
+<i>15</i>  }</pre><p>Skip checking declaration-file internals. Target modern JS, use Node module rules by default, support JSON imports and preserve explicit value imports. import type disappears. Frameworks override resolution locally.</p></div></article><article id="apps-cli-package.json"><h2>apps/cli/package.json</h2><p>The executable is named matka even though its workspace name is @matka/cli.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/cli&quot;,
+<i> 3</i>    &quot;version&quot;: &quot;0.1.0&quot;,
+<i> 4</i>    &quot;private&quot;: true,
+<i> 5</i>    &quot;type&quot;: &quot;module&quot;,
+<i> 6</i>    &quot;bin&quot;: {
+<i> 7</i>      &quot;matka&quot;: &quot;dist/main.js&quot;
+<i> 8</i>    },</pre><p>The version is stored here once. bin tells a package manager which compiled file provides the command. A workspace build alone does not install a global command.</p></div><div><pre><i> 9</i>    &quot;scripts&quot;: {
+<i>10</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json &amp;&amp; node -e \&quot;require(&#x27;node:fs&#x27;).chmodSync(&#x27;dist/main.js&#x27;,0o755)\&quot;&quot;,</pre><p>Compile with the build config, then set Unix permissions to 0755 so the owner can edit and everyone can execute the file.</p></div><div><pre><i>11</i>      &quot;dev&quot;: &quot;node src/main.ts&quot;,
+<i>12</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i>13</i>      &quot;test&quot;: &quot;vitest run&quot;,
+<i>14</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i>15</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;</pre><p>Node 24 runs the erasable TypeScript source during development. tsc --noEmit checks it without generating JS. vitest run exits after the tests. ESLint treats warnings as failures.</p></div><div><pre><i>16</i>    },
+<i>17</i>    &quot;devDependencies&quot;: {
+<i>18</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;,
+<i>19</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>20</i>      &quot;@types/node&quot;: &quot;^24&quot;
+<i>21</i>    }
+<i>22</i>  }</pre><p>The test runner, compiler and Node type definitions are used during development.</p></div></article><article id="apps-cli-src-main.ts"><h2>apps/cli/src/main.ts</h2><p>This file owns the operating-system interaction.</p><div><pre><i> 1</i>  #!/usr/bin/env node</pre><p>When Unix executes this file directly, env finds node on PATH.</p></div><div><pre><i> 2</i>  import metadata from &quot;../package.json&quot; with { type: &quot;json&quot; };</pre><p>Read version metadata relative to this module. The import attribute declares JSON. Both src and dist are one directory below package.json.</p></div><div><pre><i> 3</i>  import { run } from &quot;./run.ts&quot;;</pre><p>Import the named run function. Compilation rewrites the relative .ts extension for Node.</p></div><div><pre><i> 4</i>  const result = run(process.argv.slice(2), metadata.version);</pre><p>For node src/main.ts --version the first two argv entries are the Node path and script path. slice(2) leaves [&quot;--version&quot;]. run returns an object.</p></div><div><pre><i> 5</i>  process.exitCode = result.code;</pre><p>Set the shell exit status without interrupting pending writes.</p></div><div><pre><i> 6</i>  if (result.code) console.error(result.message);</pre><p>A nonzero number is truthy. Errors go to stderr.</p></div><div><pre><i> 7</i>  else console.log(result.message);</pre><p>Zero is falsy, so successful results go to stdout. A shell can redirect the two streams separately.</p></div></article><article id="apps-cli-src-run.ts"><h2>apps/cli/src/run.ts</h2><p>Try predicting run([&quot;--help&quot;,&quot;extra&quot;],&quot;0.1.0&quot;) before reading the last branch.</p><div><pre><i> 1</i>  export function run(args: string[], version: string) {</pre><p>Export a function taking an array of strings and one version string. It needs no filesystem or process access.</p></div><div><pre><i> 2</i>    if (args.length === 1 &amp;&amp; args[0] === &quot;--version&quot;)</pre><p>&amp;&amp; requires both conditions. Exactly one argument must equal the literal flag. === compares without coercion.</p></div><div><pre><i> 3</i>      return { code: 0, message: version };</pre><p>return ends the function. The caller receives code 0 and the supplied version.</p></div><div><pre><i> 4</i>    if (!args.length || (args.length === 1 &amp;&amp; args[0] === &quot;--help&quot;))</pre><p>!0 is true, so an empty argument list shows help. The right side of || also accepts exactly one help argument.</p></div><div><pre><i> 5</i>      return {
+<i> 6</i>        code: 0,
+<i> 7</i>        message:
+<i> 8</i>          &quot;Usage: matka [--help | --version]\n  --help     Show usage\n  --version  Print version&quot;,
+<i> 9</i>      };</pre><p>The returned message uses newline escapes to separate usage from the two options. No console writes happen here.</p></div><div><pre><i>10</i>    return { code: 1, message: &quot;Unknown command. Run matka --help for usage.&quot; };
+<i>11</i>  }</pre><p>Every other input, including extra arguments, falls through to code 1. The error does not echo arbitrary input.</p></div></article><article id="apps-cli-test-cli.test.ts"><h2>apps/cli/test/cli.test.ts</h2><p>These tests can catch a broken build even when the argument function is correct.</p><div><pre><i> 1</i>  import { spawnSync } from &quot;node:child_process&quot;;
+<i> 2</i>  import { tmpdir } from &quot;node:os&quot;;
+<i> 3</i>  import { expect, test } from &quot;vitest&quot;;
+<i> 4</i>  import metadata from &quot;../package.json&quot; with { type: &quot;json&quot; };</pre><p>Import the child-process launcher, a temporary working directory, Vitest assertions and expected version.</p></div><div><pre><i> 5</i>  test.each([
+<i> 6</i>    [&quot;--help&quot;, 0, /Usage: matka.*--version/],
+<i> 7</i>    [&quot;--version&quot;, 0, metadata.version],
+<i> 8</i>    [&quot;unknown&quot;, 1, /Unknown command.*--help/],
+<i> 9</i>  ] as const)(&quot;compiled %s&quot;, (arg, status, expected) =&gt; {</pre><p>Each row supplies the argument, expected status and expected message. Regexes check important words. The string matcher for the version checks containment.</p></div><div><pre><i>10</i>    const child = spawnSync(
+<i>11</i>      process.execPath,
+<i>12</i>      [import.meta.dirname + &quot;/../dist/main.js&quot;, arg],
+<i>13</i>      { cwd: tmpdir(), encoding: &quot;utf8&quot; },
+<i>14</i>    );</pre><p>Run the current Node executable against the compiled entry using an absolute path. Starting in the OS temp directory exposes accidental reliance on the current folder.</p></div><div><pre><i>15</i>    expect(child.status).toBe(status);
+<i>16</i>    expect(status ? child.stdout : child.stderr).toBe(&quot;&quot;);
+<i>17</i>    expect((status ? child.stderr : child.stdout).trim()).toMatch(expected);
+<i>18</i>  });</pre><p>Check the exit code, ensure the opposite output stream is empty and compare trimmed text. This executes Node directly, so it does not test the shebang or Unix permissions.</p></div></article><article id="packages-services-src-index.ts"><h2>packages/services/src/index.ts</h2><p>This is the entire health service.</p><div><pre><i> 1</i>  export function health() {</pre><p>Named exports are imported with braces. This function accepts no arguments.</p></div><div><pre><i> 2</i>    return { status: &quot;ok&quot; } as const;</pre><p>The runtime value is an ordinary object. as const gives the property the literal type &quot;ok&quot; and makes it readonly to TypeScript. It does not freeze the runtime object.</p></div><div><pre><i> 3</i>  }</pre><p>The function ends here. It has made no database, agent or network checks.</p></div></article><article id="packages-trpc-src-server.ts"><h2>packages/trpc/src/server.ts</h2><p>The server declares what clients may call.</p><div><pre><i> 1</i>  import { initTRPC } from &quot;@trpc/server&quot;;</pre><p>Import the server-side tRPC factory.</p></div><div><pre><i> 2</i>  import { health } from &quot;@matka/services&quot;;</pre><p>Reuse the same service as plain HTTP.</p></div><div><pre><i> 3</i>  const t = initTRPC.create({ isDev: false });</pre><p>Create a tRPC instance with development behavior disabled.</p></div><div><pre><i> 4</i>  export const router = t.router({ health: t.procedure.query(health) });</pre><p>Register a read procedure under the key health. Passing health without parentheses hands over the function for later execution.</p></div><div><pre><i> 5</i>  export type AppRouter = typeof router;</pre><p>typeof in a type declaration derives the router shape at compile time. Adding a procedure would change this type automatically.</p></div></article><article id="packages-trpc-src-client.ts"><h2>packages/trpc/src/client.ts</h2><p>Notice what is absent from the emitted JavaScript.</p><div><pre><i> 1</i>  import { createTRPCClient, httpLink } from &quot;@trpc/client&quot;;</pre><p>Import runtime client code and the HTTP transport.</p></div><div><pre><i> 2</i>  import type { AppRouter } from &quot;./server.js&quot;;</pre><p>Use the router only as a type. This line is erased by the compiler.</p></div><div><pre><i> 3</i>  export type { AppRouter };</pre><p>Let other TypeScript consumers import the same type through the client entry point.</p></div><div><pre><i> 4</i>  export function createClient(url: string) {</pre><p>Accept a URL so the browser can use a fixed local address while tests supply a temporary port.</p></div><div><pre><i> 5</i>    return createTRPCClient&lt;AppRouter&gt;({ links: [httpLink({ url })] });
+<i> 6</i>  }</pre><p>The generic supplies method names and result types. httpLink handles the wire protocol. Constructing the client does not send a request.</p></div></article><article id="packages-trpc-package.json"><h2>packages/trpc/package.json</h2><p>The exports map is the public import contract.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/trpc&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,
+<i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;
+<i>10</i>    },
+<i>11</i>    &quot;devDependencies&quot;: {
+<i>12</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>13</i>      &quot;@types/node&quot;: &quot;^24&quot;
+<i>14</i>    },</pre><p>The app can compile this package independently. The compiler and Node definitions are development tools.</p></div><div><pre><i>15</i>    &quot;exports&quot;: {
+<i>16</i>      &quot;./server&quot;: &quot;./dist/server.js&quot;,
+<i>17</i>      &quot;./client&quot;: &quot;./dist/client.js&quot;
+<i>18</i>    },</pre><p>@matka/trpc/server and @matka/trpc/client resolve to different files. The root package has no default entry.</p></div><div><pre><i>19</i>    &quot;dependencies&quot;: {
+<i>20</i>      &quot;@matka/services&quot;: &quot;workspace:*&quot;,
+<i>21</i>      &quot;@trpc/server&quot;: &quot;^11&quot;,
+<i>22</i>      &quot;@trpc/client&quot;: &quot;^11&quot;
+<i>23</i>    }
+<i>24</i>  }</pre><p>workspace:* requires the local services package. @trpc/server and @trpc/client are external dependencies. The package dependency graph and the browser runtime import graph are different.</p></div></article><article id="apps-server-src-config.ts"><h2>apps/server/src/config.ts</h2><p>Environment values arrive as strings. A TypeScript annotation alone cannot validate them.</p><div><pre><i> 1</i>  import { z } from &quot;zod&quot;;</pre><p>Zod builds runtime parsers.</p></div><div><pre><i> 2</i>  const schema = z.object({
+<i> 3</i>    HOST: z.ipv4().default(&quot;127.0.0.1&quot;),</pre><p>An object schema selects the configuration keys. Missing HOST defaults to the loopback address. A supplied value must be IPv4.</p></div><div><pre><i> 4</i>    PORT: z
+<i> 5</i>      .string()
+<i> 6</i>      .regex(/^(0|[1-9]\d{0,4})$/)</pre><p>Anchor both ends. Accept exactly 0 or a nonzero digit followed by up to four digits. Reject whitespace, signs, scientific notation and leading zeros.</p></div><div><pre><i> 7</i>      .default(&quot;4000&quot;)
+<i> 8</i>      .transform(Number)
+<i> 9</i>      .pipe(z.int().max(65535)),</pre><p>A missing port becomes the string 4000. Convert to a number and enforce the upper bound. Port 0 asks the OS to allocate a port.</p></div><div><pre><i>10</i>  });
+<i>11</i>  export function parseConfig(env: unknown) {
+<i>12</i>    return schema.safeParse(env);
+<i>13</i>  }</pre><p>unknown makes no assumptions about the caller. safeParse returns a result with success and either data or error. The startup code branches on success.</p></div></article><article id="apps-server-src-app.ts"><h2>apps/server/src/app.ts</h2><p>Route registration is separate from opening a listening socket.</p><div><pre><i> 1</i>  import { Hono } from &quot;hono&quot;;
+<i> 2</i>  import { cors } from &quot;hono/cors&quot;;
+<i> 3</i>  import { fetchRequestHandler } from &quot;@trpc/server/adapters/fetch&quot;;
+<i> 4</i>  import { router } from &quot;@matka/trpc/server&quot;;
+<i> 5</i>  import { health } from &quot;@matka/services&quot;;
+<i> 6</i>  import { log } from &quot;@matka/logger&quot;;</pre><p>Hono handles routing, CORS supplies browser response headers, the fetch adapter connects tRPC, and the remaining imports are local packages.</p></div><div><pre><i> 7</i>  
+<i> 8</i>  export function createApp() {
+<i> 9</i>    const app = new Hono();</pre><p>Every call creates a fresh app, which lets tests register routes without binding a port.</p></div><div><pre><i>10</i>    app.onError((_error, c) =&gt; {
+<i>11</i>      log(&quot;request failed&quot;);
+<i>12</i>      return c.json({ error: &quot;Internal server error&quot; }, 500);
+<i>13</i>    });</pre><p>Handle uncaught route errors with a fixed log label and a generic 500 JSON response. _error is deliberately unused.</p></div><div><pre><i>14</i>    app.get(&quot;/health&quot;, (c) =&gt; c.json(health()));</pre><p>GET /health executes health() and lets Hono serialize the result as JSON. The default successful status is 200.</p></div><div><pre><i>15</i>    app.use(
+<i>16</i>      &quot;/trpc/*&quot;,
+<i>17</i>      cors({ origin: &quot;http://127.0.0.1:3000&quot;, allowMethods: [&quot;GET&quot;, &quot;OPTIONS&quot;] }),
+<i>18</i>    );</pre><p>CORS applies only to the tRPC path. The allowed browser origin includes the exact scheme, host and port. CORS does not authenticate a caller.</p></div><div><pre><i>19</i>    app.get(&quot;/trpc/*&quot;, (c) =&gt;
+<i>20</i>      fetchRequestHandler({
+<i>21</i>        endpoint: &quot;/trpc&quot;,</pre><p>Pass a matching GET request to tRPC. The adapter treats /trpc as its prefix.</p></div><div><pre><i>22</i>        req: c.req.raw,
+<i>23</i>        router,
+<i>24</i>        createContext: () =&gt; ({}),</pre><p>Use the raw Fetch Request and the registered router. Context is empty because no user or database exists here.</p></div><div><pre><i>25</i>      }),
+<i>26</i>    );
+<i>27</i>    return app;
+<i>28</i>  }</pre><p>Return the configured Hono instance. Importing this file alone starts no server.</p></div></article><article id="apps-server-src-main.ts"><h2>apps/server/src/main.ts</h2><p>Read startup first, then come back to the callbacks. A callback runs when its event happens.</p><div><pre><i> 1</i>  import { createAdaptorServer } from &quot;@hono/node-server&quot;;
+<i> 2</i>  import { log } from &quot;@matka/logger&quot;;
+<i> 3</i>  import { createApp } from &quot;./app.ts&quot;;
+<i> 4</i>  import { parseConfig } from &quot;./config.ts&quot;;</pre><p>Load the Node adapter, logger, app factory and parser.</p></div><div><pre><i> 5</i>  
+<i> 6</i>  function start() {
+<i> 7</i>    const config = parseConfig(process.env);
+<i> 8</i>    if (!config.success) {
+<i> 9</i>      log(&quot;invalid configuration&quot;);
+<i>10</i>      process.exitCode = 1;
+<i>11</i>      return;
+<i>12</i>    }</pre><p>Read environment values at the boundary. A failed parse logs a fixed message, marks failure and returns before binding a port.</p></div><div><pre><i>13</i>    const server = createAdaptorServer({ fetch: createApp().fetch });</pre><p>Wrap the Hono fetch function in a Node server. The socket is opened further down.</p></div><div><pre><i>14</i>    let stopping = false;
+<i>15</i>    function stop() {
+<i>16</i>      if (stopping) return;
+<i>17</i>      stopping = true;
+<i>18</i>      log(&quot;stopping&quot;);</pre><p>The stop function closes over a boolean. The first signal sets it. A second signal returns immediately.</p></div><div><pre><i>19</i>      const deadline = setTimeout(() =&gt; {
+<i>20</i>        log(&quot;shutdown failed&quot;);
+<i>21</i>        process.exit(1);
+<i>22</i>      }, 5000);
+<i>23</i>      deadline.unref();</pre><p>Schedule a forced failure after five seconds. unref lets Node exit sooner if everything else is already finished.</p></div><div><pre><i>24</i>      server.close((error) =&gt; {
+<i>25</i>        clearTimeout(deadline);
+<i>26</i>        if (error) {
+<i>27</i>          log(&quot;shutdown failed&quot;);
+<i>28</i>          process.exitCode = 1;
+<i>29</i>        }
+<i>30</i>      });
+<i>31</i>    }</pre><p>Stop accepting new connections. When close completes, cancel the timer. Record a nonzero exit code if close reports an error.</p></div><div><pre><i>32</i>    server.on(&quot;error&quot;, () =&gt; {
+<i>33</i>      log(&quot;listener failed&quot;);
+<i>34</i>      process.exitCode = 1;
+<i>35</i>      if (server.listening) stop();
+<i>36</i>    });</pre><p>A listener error such as a port conflict marks failure. If a listener did start, initiate cleanup.</p></div><div><pre><i>37</i>    server.listen(config.data.PORT, config.data.HOST, () =&gt; {
+<i>38</i>      const address = server.address();
+<i>39</i>      if (address &amp;&amp; typeof address !== &quot;string&quot;)
+<i>40</i>        log(&quot;listening&quot;, { port: address.port });
+<i>41</i>    });</pre><p>Listen using validated configuration. Once listening, read the actual bound port. The type guard excludes null and string socket addresses.</p></div><div><pre><i>42</i>    process.on(&quot;SIGINT&quot;, stop);
+<i>43</i>    process.on(&quot;SIGTERM&quot;, stop);
+<i>44</i>  }
+<i>45</i>  start();</pre><p>Ctrl+C generally sends SIGINT. Process managers often send SIGTERM. Both call the same stop function. The final start() is what actually begins execution.</p></div></article><article id="packages-logger-src-index.ts"><h2>packages/logger/src/index.ts</h2><p>The server logger reports process events. It has no integration with coding agents.</p><div><pre><i> 1</i>  type Event =
+<i> 2</i>    | &quot;listening&quot;
+<i> 3</i>    | &quot;invalid configuration&quot;
+<i> 4</i>    | &quot;listener failed&quot;
+<i> 5</i>    | &quot;request failed&quot;
+<i> 6</i>    | &quot;stopping&quot;
+<i> 7</i>    | &quot;shutdown failed&quot;;</pre><p>A string-literal union limits event labels at checked TypeScript call sites. It is not runtime validation of arbitrary event strings.</p></div><div><pre><i> 8</i>  export function log(event: Event, metadata: { port?: number } = {}) {
+<i> 9</i>    const { port } = metadata;</pre><p>Metadata is optional and defaults to an empty object. Only port is extracted. Additional metadata cannot be spread into the output.</p></div><div><pre><i>10</i>    const safePort =
+<i>11</i>      typeof port === &quot;number&quot; &amp;&amp;
+<i>12</i>      Number.isInteger(port) &amp;&amp;
+<i>13</i>      port &gt; 0 &amp;&amp;
+<i>14</i>      port &lt;= 65535
+<i>15</i>        ? port
+<i>16</i>        : undefined;</pre><p>Keep only an integer between 1 and 65535. Zero is useful before binding but is not a real listening port.</p></div><div><pre><i>17</i>    process.stdout.write(JSON.stringify({ event, port: safePort }) + &quot;\n&quot;);
+<i>18</i>  }</pre><p>JSON.stringify omits undefined object properties. A newline separates machine-readable events on stdout.</p></div></article><article id="apps-web-app-layout.tsx"><h2>apps/web/app/layout.tsx</h2><p>The App Router wraps each page with this document.</p><div><pre><i> 1</i>  import { colors } from &quot;@matka/design-tokens&quot;;
+<i> 2</i>  import &quot;./style.css&quot;;
+<i> 3</i>  </pre><p>Load typed colors and the stylesheet. The style import has a side effect, so it has no local variable.</p></div><div><pre><i> 4</i>  export const viewport = { colorScheme: &quot;dark&quot;, themeColor: colors.background };
+<i> 5</i>  export const metadata = { title: &quot;Matka&quot; };</pre><p>Next reads these named exports to set the dark browser scheme, toolbar color and title.</p></div><div><pre><i> 6</i>  export default function Layout({ children }: { children: React.ReactNode }) {
+<i> 7</i>    return (
+<i> 8</i>      &lt;html lang=&quot;en&quot; className=&quot;bg-background text-foreground scheme-dark&quot;&gt;
+<i> 9</i>        &lt;body&gt;{children}&lt;/body&gt;
+<i>10</i>      &lt;/html&gt;
+<i>11</i>    );
+<i>12</i>  }</pre><p>Destructure children from the incoming props object. ReactNode means content React can render. The root html gets dark utility classes before hydration. The body displays the current page.</p></div></article><article id="apps-web-app-page.tsx"><h2>apps/web/app/page.tsx</h2><p>This is the root URL. Read the JSX from outside to inside.</p><div><pre><i> 1</i>  import Welcome from &quot;@matka/welcome&quot;;
+<i> 2</i>  import Health from &quot;./Health&quot;;</pre><p>The shared panel is a workspace import. Health is local to the browser app.</p></div><div><pre><i> 3</i>  export default function Page() {
+<i> 4</i>    return (
+<i> 5</i>      &lt;Welcome&gt;
+<i> 6</i>        &lt;Health /&gt;
+<i> 7</i>      &lt;/Welcome&gt;
+<i> 8</i>    );
+<i> 9</i>  }</pre><p>Next renders the default export at /. Nesting Health inside Welcome passes a React element as the children prop. There is still no HTTP request to the API.</p></div></article><article id="packages-welcome-src-index.tsx"><h2>packages/welcome/src/index.tsx</h2><p>One component produces HTML for both desktop and web.</p><div><pre><i> 1</i>  import type { ReactNode } from &quot;react&quot;;
+<i> 2</i>  
+<i> 3</i>  export default function Welcome({ children }: { children?: ReactNode }) {</pre><p>A question mark makes children optional. Desktop can omit the entire action area.</p></div><div><pre><i> 4</i>    return (
+<i> 5</i>      &lt;main className=&quot;flex min-h-dvh items-center justify-center bg-background p-4 text-foreground&quot;&gt;</pre><p>main is a landmark. Flex centers both axes. min-h-dvh covers the current viewport but allows taller content. p-4 equals 16px at the default root size.</p></div><div><pre><i> 6</i>        &lt;div className=&quot;w-full max-w-panel rounded-panel border border-border bg-card p-6 text-center shadow-panel sm:p-8&quot;&gt;</pre><p>Use the available width up to 400px. The panel gets a 12px radius, a one-pixel edge, a shadow and 24px padding, rising to 32px at the sm breakpoint.</p></div><div><pre><i> 7</i>          &lt;svg
+<i> 8</i>            aria-hidden=&quot;true&quot;
+<i> 9</i>            className=&quot;mx-auto mb-4 h-10 w-10&quot;
+<i>10</i>            viewBox=&quot;0 0 48 48&quot;
+<i>11</i>          &gt;</pre><p>The decorative SVG is hidden from screen readers. It occupies a 40px square and draws on a 48 by 48 coordinate grid.</p></div><div><pre><i>12</i>            &lt;path
+<i>13</i>              className=&quot;fill-foreground&quot;
+<i>14</i>              d=&quot;M13 6a2 2 0 0 1 2-2h18a2 2 0 0 1 0 4H15a2 2 0 0 1-2-2Zm3 5h16c0 6 11 7 11 18 0 10-8 15-19 15S5 39 5 29c0-11 11-12 11-18Z&quot;
+<i>15</i>            /&gt;</pre><p>The first path fills the pot silhouette. M moves, a draws an arc, h draws horizontally, c and S produce curves and Z closes a contour.</p></div><div><pre><i>16</i>            &lt;path
+<i>17</i>              className=&quot;stroke-card&quot;
+<i>18</i>              fill=&quot;none&quot;
+<i>19</i>              strokeWidth=&quot;2.8&quot;
+<i>20</i>              strokeLinecap=&quot;round&quot;
+<i>21</i>              strokeLinejoin=&quot;round&quot;
+<i>22</i>              d=&quot;m16 23 5 5-5 5m9 0h7&quot;
+<i>23</i>            /&gt;
+<i>24</i>          &lt;/svg&gt;</pre><p>The second path draws the terminal mark with rounded strokes in the card color. It is a drawing and cannot execute a command.</p></div><div><pre><i>25</i>          &lt;h1 className=&quot;text-heading leading-6 font-semibold tracking-tight&quot;&gt;
+<i>26</i>            Welcome to Matka
+<i>27</i>          &lt;/h1&gt;</pre><p>Expose a level-one heading. The named heading token sets type size. leading-6 sets line height, font-semibold sets weight and tracking-tight adjusts letter spacing.</p></div><div><pre><i>28</i>          &lt;p className=&quot;mx-auto mt-2 max-w-[34ch] text-body leading-5 text-balance text-muted-foreground&quot;&gt;
+<i>29</i>            After pairing your computer, your tracked sessions will appear here.
+<i>30</i>          &lt;/p&gt;</pre><p>Balance the sentence and limit it to roughly 34 zero-character widths. The regular and muted text colors differ in opacity.</p></div><div><pre><i>31</i>          {children}
+<i>32</i>        &lt;/div&gt;
+<i>33</i>      &lt;/main&gt;
+<i>34</i>    );
+<i>35</i>  }</pre><p>Insert whatever the parent nested here. Removing children would remove the web button but leave the desktop screen looking unchanged.</p></div></article><article id="apps-web-app-Health.tsx"><h2>apps/web/app/Health.tsx</h2><p>Predict the UI for a slow request, a successful response, and a stopped API.</p><div><pre><i> 1</i>  &quot;use client&quot;;</pre><p>The client boundary permits interactive state and events. Next can still produce initial HTML for this component.</p></div><div><pre><i> 2</i>  import { useState } from &quot;react&quot;;
+<i> 3</i>  import { createClient } from &quot;@matka/trpc/client&quot;;</pre><p>useState comes from React. createClient comes from the browser-safe package entry.</p></div><div><pre><i> 4</i>  
+<i> 5</i>  const client = createClient(&quot;http://127.0.0.1:4000/trpc&quot;);</pre><p>Create one client for this module instance. 127.0.0.1 refers to the computer running the browser. A browser on a phone would target the phone.</p></div><div><pre><i> 6</i>  export default function Health() {
+<i> 7</i>    const [message, setMessage] = useState(&quot;&quot;);</pre><p>React remembers the message between renders. At first it is empty. setMessage requests another render.</p></div><div><pre><i> 8</i>    const pending = message === &quot;Checking…&quot;;</pre><p>pending is derived from the message. This works, but couples behavior to wording. Changing only one copy of the checking text could break the disabled state.</p></div><div><pre><i> 9</i>    async function check() {
+<i>10</i>      setMessage(&quot;Checking…&quot;);</pre><p>The async handler first requests the loading state. It returns a Promise.</p></div><div><pre><i>11</i>      try {
+<i>12</i>        const health = await client.health.query(undefined, {
+<i>13</i>          signal: AbortSignal.timeout(5000),
+<i>14</i>        });</pre><p>The procedure accepts no input. undefined leaves the first argument empty so the second can supply a cancellation signal. await suspends this handler while the UI remains responsive.</p></div><div><pre><i>15</i>        setMessage(
+<i>16</i>          health.status === &quot;ok&quot;
+<i>17</i>            ? &quot;Local server is online.&quot;
+<i>18</i>            : &quot;Unexpected server response.&quot;,
+<i>19</i>        );</pre><p>The ternary chooses one of two strings. The type predicts ok. TypeScript alone cannot prove a remote server actually returned that value.</p></div><div><pre><i>20</i>      } catch {
+<i>21</i>        setMessage(&quot;Cannot reach the local server. It may be offline.&quot;);
+<i>22</i>      }
+<i>23</i>    }</pre><p>Network failure, timeout and other thrown errors share the same message. The result says may be offline because the UI cannot identify the precise cause.</p></div><div><pre><i>24</i>    return (
+<i>25</i>      &lt;section className=&quot;mt-6&quot; aria-label=&quot;Local server&quot;&gt;
+<i>26</i>        &lt;button</pre><p>Group the control and result inside a named region for assistive technology.</p></div><div><pre><i>27</i>          className=&quot;min-h-10 w-full cursor-pointer rounded-control bg-primary px-4 py-2 text-body font-medium text-primary-foreground transition-colors duration-(--duration-controls) enabled:hover:bg-primary-hover enabled:active:bg-primary-pressed focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:bg-input disabled:text-foreground motion-reduce:transition-none forced-colors:border&quot;</pre><p>Full width, 40px minimum height, 6px corners, white background and dark text. enabled:hover and enabled:active apply only to usable buttons. focus-visible draws a keyboard ring. Disabled styling signals work in progress. Reduced motion suppresses transitions.</p></div><div><pre><i>28</i>          disabled={pending}</pre><p>The browser blocks clicks while pending is true.</p></div><div><pre><i>29</i>          onClick={() =&gt; void check()}</pre><p>Pass a function as the event handler. The arrow delays check until the click. void discards the Promise result. The try/catch inside check handles failures.</p></div><div><pre><i>30</i>        &gt;
+<i>31</i>          Check server
+<i>32</i>        &lt;/button&gt;</pre><p>The button’s visible text is also its accessible name.</p></div><div><pre><i>33</i>        &lt;p
+<i>34</i>          className=&quot;text-body leading-5 text-muted-foreground [&amp;:not(:empty)]:mt-3&quot;
+<i>35</i>          role=&quot;status&quot;
+<i>36</i>        &gt;
+<i>37</i>          {message}
+<i>38</i>        &lt;/p&gt;
+<i>39</i>      &lt;/section&gt;
+<i>40</i>    );
+<i>41</i>  }</pre><p>The status region stays mounted so updates can be announced. The selector adds top margin only once text exists. React inserts the message as text.</p></div></article><article id="apps-desktop-src-tauri-tauri.conf.json"><h2>apps/desktop/src-tauri/tauri.conf.json</h2><p>These settings are interpreted by the native host and build tools.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;productName&quot;: &quot;Matka&quot;,
+<i> 3</i>    &quot;identifier&quot;: &quot;dev.matka.desktop&quot;,</pre><p>The window belongs to the Matka product. dev.matka.desktop is a development identifier.</p></div><div><pre><i> 4</i>    &quot;build&quot;: {
+<i> 5</i>      &quot;beforeDevCommand&quot;: &quot;pnpm frontend&quot;,
+<i> 6</i>      &quot;devUrl&quot;: &quot;http://127.0.0.1:1420&quot;,
+<i> 7</i>      &quot;beforeBuildCommand&quot;: &quot;pnpm build&quot;,
+<i> 8</i>      &quot;frontendDist&quot;: &quot;../dist&quot;
+<i> 9</i>    },</pre><p>Development starts Vite on 1420. Release runs the frontend build and includes files from dist relative to src-tauri.</p></div><div><pre><i>10</i>    &quot;app&quot;: {
+<i>11</i>      &quot;windows&quot;: [
+<i>12</i>        {
+<i>13</i>          &quot;theme&quot;: &quot;Dark&quot;,
+<i>14</i>          &quot;backgroundColor&quot;: &quot;#17171B&quot;,
+<i>15</i>          &quot;title&quot;: &quot;Matka&quot;,
+<i>16</i>          &quot;width&quot;: 780,
+<i>17</i>          &quot;height&quot;: 540
+<i>18</i>        }
+<i>19</i>      ],</pre><p>Request dark window appearance and a matching initial background before React mounts. The OS controls some title bars. Width and height are starting values.</p></div><div><pre><i>20</i>      &quot;security&quot;: {
+<i>21</i>        &quot;capabilities&quot;: [],
+<i>22</i>        &quot;csp&quot;: &quot;default-src \u0027self\u0027; style-src \u0027self\u0027 \u0027unsafe-inline\u0027&quot;
+<i>23</i>      }
+<i>24</i>    }
+<i>25</i>  }</pre><p>No explicit privileged capability is granted. The content security policy defaults to local resources and permits inline styling. The escaped 0027 code is an apostrophe.</p></div></article><article id="apps-desktop-src-tauri-src-main.rs"><h2>apps/desktop/src-tauri/src/main.rs</h2><p>This is the entire Rust entry point.</p><div><pre><i> 1</i>  #![cfg_attr(not(debug_assertions), windows_subsystem = &quot;windows&quot;)]</pre><p>On Windows release builds use the graphical subsystem to avoid an extra console.</p></div><div><pre><i> 2</i>  
+<i> 3</i>  fn main() {
+<i> 4</i>      tauri::Builder::default()</pre><p>fn declares a Rust function. The operating system enters main. Start the default Tauri builder.</p></div><div><pre><i> 5</i>          .run(tauri::generate_context!())</pre><p>The macro generates app context from configuration. run starts the native event loop.</p></div><div><pre><i> 6</i>          .expect(&quot;Matka failed to start&quot;);
+<i> 7</i>  }</pre><p>expect ends startup with a specific message if the result is an error.</p></div></article><article id="apps-desktop-index.html"><h2>apps/desktop/index.html</h2><p>Vite turns the entry document into a release page.</p><div><pre><i> 1</i>  &lt;!doctype html&gt;
+<i> 2</i>  &lt;html lang=&quot;en&quot;&gt;
+<i> 3</i>    &lt;head&gt;
+<i> 4</i>      &lt;meta charset=&quot;UTF-8&quot; /&gt;
+<i> 5</i>      &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+<i> 6</i>      &lt;meta name=&quot;color-scheme&quot; content=&quot;dark&quot; /&gt;</pre><p>Use modern HTML, English, UTF-8 and a viewport that follows window size. Request a dark color scheme immediately.</p></div><div><pre><i> 7</i>      &lt;link rel=&quot;stylesheet&quot; href=&quot;/src/style.css&quot; /&gt;
+<i> 8</i>      &lt;title&gt;Matka&lt;/title&gt;
+<i> 9</i>    &lt;/head&gt;</pre><p>Load the stylesheet in the document head before mounting React. The title labels the document.</p></div><div><pre><i>10</i>    &lt;body&gt;
+<i>11</i>      &lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+<i>12</i>      &lt;script type=&quot;module&quot; src=&quot;/src/main.tsx&quot;&gt;&lt;/script&gt;
+<i>13</i>    &lt;/body&gt;
+<i>14</i>  &lt;/html&gt;</pre><p>An initially empty div is the mount point. The module script starts the frontend.</p></div></article><article id="apps-desktop-src-main.tsx"><h2>apps/desktop/src/main.tsx</h2><p>Read this next to the web page file.</p><div><pre><i> 1</i>  import { createRoot } from &quot;react-dom/client&quot;;
+<i> 2</i>  import Welcome from &quot;@matka/welcome&quot;;</pre><p>React DOM supplies the mount function. The component is exactly the same export used on web.</p></div><div><pre><i> 3</i>  const root = document.getElementById(&quot;root&quot;);
+<i> 4</i>  if (!root) throw new Error(&quot;Missing application root&quot;);</pre><p>getElementById may return null. Throwing here prevents an unclear later failure and narrows the TypeScript type.</p></div><div><pre><i> 5</i>  createRoot(root).render(&lt;Welcome /&gt;);</pre><p>Mount Welcome without children. There is no Health component in this tree.</p></div></article><article id="apps-mobile-index.ts"><h2>apps/mobile/index.ts</h2><p>Expo reads the main entry specified in the mobile manifest.</p><div><pre><i> 1</i>  import &quot;./global.css&quot;;</pre><p>Metro processes the global utility stylesheet. This import registers styles and returns no value.</p></div><div><pre><i> 2</i>  import { registerRootComponent } from &quot;expo&quot;;
+<i> 3</i>  import App from &quot;./App&quot;;</pre><p>Import Expo’s startup helper and the default App component.</p></div><div><pre><i> 4</i>  registerRootComponent(App);</pre><p>Pass the function itself. Expo registers it with the native runtime, which determines when to render it.</p></div></article><article id="apps-mobile-App.tsx"><h2>apps/mobile/App.tsx</h2><p>React component syntax is shared with web. These elements become native views.</p><div><pre><i> 1</i>  /** @jsxImportSource nativewind */</pre><p>Select NativeWind’s JSX runtime so className is interpreted in tests and native rendering.</p></div><div><pre><i> 2</i>  import { ScrollView, StatusBar, Text, View } from &quot;react-native&quot;;
+<i> 3</i>  import { SafeAreaProvider, SafeAreaView } from &quot;react-native-safe-area-context&quot;;
+<i> 4</i>  import { colors, unit } from &quot;@matka/design-tokens&quot;;</pre><p>React Native provides platform components. The safe-area package accounts for cutouts and system bars. The tokens package supplies plain values.</p></div><div><pre><i> 5</i>  
+<i> 6</i>  export function Welcome() {
+<i> 7</i>    return (
+<i> 8</i>      &lt;ScrollView
+<i> 9</i>        className=&quot;flex-1 bg-background&quot;</pre><p>This named component is directly testable. ScrollView allows large text and short screens to scroll.</p></div><div><pre><i>10</i>        contentContainerStyle={{
+<i>11</i>          flexGrow: 1,
+<i>12</i>          justifyContent: &quot;center&quot;,
+<i>13</i>          alignItems: &quot;center&quot;,
+<i>14</i>          padding: 4 * unit,
+<i>15</i>        }}
+<i>16</i>      &gt;</pre><p>flexGrow fills spare space inside the scroll view. Center along both axes and use 4 times the 4-unit spacing token as outer padding. The double braces mean a JS object inside JSX.</p></div><div><pre><i>17</i>        &lt;View
+<i>18</i>          testID=&quot;welcome-panel&quot;
+<i>19</i>          className=&quot;w-full max-w-panel items-center rounded-panel border border-border bg-card p-6&quot;
+<i>20</i>        &gt;</pre><p>View is the panel. testID gives tests a stable handle. Use full width capped at 400, center the contents and apply native color, padding and radius tokens.</p></div><div><pre><i>21</i>          &lt;View
+<i>22</i>            accessible={false}
+<i>23</i>            className=&quot;mb-4 h-10 w-10 items-center justify-center rounded-full bg-foreground&quot;
+<i>24</i>          &gt;</pre><p>Draw a circular contrasting mark and keep the wrapper out of the accessibility reading order.</p></div><div><pre><i>25</i>            &lt;Text
+<i>26</i>              accessibilityElementsHidden
+<i>27</i>              importantForAccessibility=&quot;no&quot;
+<i>28</i>              allowFontScaling={false}
+<i>29</i>              className=&quot;text-heading font-bold text-primary-foreground&quot;
+<i>30</i>            &gt;
+<i>31</i>              {&quot;&gt;_&quot;}
+<i>32</i>            &lt;/Text&gt;
+<i>33</i>          &lt;/View&gt;</pre><p>The terminal symbol is decorative. Hide it from both platforms’ screen readers. Only this symbol disables font scaling. Braces contain a literal string with a greater-than sign.</p></div><div><pre><i>34</i>          &lt;Text
+<i>35</i>            accessibilityRole=&quot;header&quot;
+<i>36</i>            className=&quot;text-center text-heading font-semibold text-foreground&quot;
+<i>37</i>          &gt;
+<i>38</i>            Welcome to Matka
+<i>39</i>          &lt;/Text&gt;</pre><p>Text with a header accessibility role lets assistive technology find the heading. Native heading size is 20 logical units.</p></div><div><pre><i>40</i>          &lt;Text className=&quot;mt-2 text-center text-body text-muted-foreground&quot;&gt;
+<i>41</i>            After pairing your computer, your tracked sessions will appear here.
+<i>42</i>          &lt;/Text&gt;
+<i>43</i>        &lt;/View&gt;
+<i>44</i>      &lt;/ScrollView&gt;
+<i>45</i>    );
+<i>46</i>  }</pre><p>Body copy scales with user settings. The 2 spacing step supplies 8 units above it. Closing tags finish the panel and scroll container.</p></div><div><pre><i>47</i>  export default function App() {
+<i>48</i>    return (
+<i>49</i>      &lt;SafeAreaProvider style={{ backgroundColor: colors.background }}&gt;
+<i>50</i>        &lt;StatusBar barStyle=&quot;light-content&quot; /&gt;</pre><p>App is the default root. The provider measures safe area insets and supplies a dark background. Light status-bar content is readable over it.</p></div><div><pre><i>51</i>        &lt;SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}&gt;
+<i>52</i>          &lt;Welcome /&gt;
+<i>53</i>        &lt;/SafeAreaView&gt;
+<i>54</i>      &lt;/SafeAreaProvider&gt;
+<i>55</i>    );
+<i>56</i>  }</pre><p>Keep the content inside safe boundaries and render the Welcome component. No permission request, network call or account check occurs.</p></div></article><article id="packages-design-tokens-src-index.ts"><h2>packages/design-tokens/src/index.ts</h2><p>One plain module supplies the visual vocabulary.</p><div><pre><i> 1</i>  export const colors = {
+<i> 2</i>    background: &quot;#17171B&quot;,
+<i> 3</i>    card: &quot;#212126&quot;,
+<i> 4</i>    input: &quot;#26262B&quot;,
+<i> 5</i>    foreground: &quot;#FFFFFF&quot;,
+<i> 6</i>    primary: &quot;#FFFFFF&quot;,
+<i> 7</i>    &quot;primary-foreground&quot;: &quot;#000000&quot;,</pre><p>These are semantic roles. Primary means the main action fill. Foreground means text. Their current values can match while their purposes differ.</p></div><div><pre><i> 8</i>    &quot;muted-foreground&quot;: &quot;rgba(255,255,255,0.65)&quot;,
+<i> 9</i>    border: &quot;rgba(255,255,255,0.11)&quot;,
+<i>10</i>    hover: &quot;rgba(255,255,255,0.07)&quot;,
+<i>11</i>    ring: &quot;#FFFFFF&quot;,
+<i>12</i>    &quot;primary-hover&quot;: &quot;#EAEAEA&quot;,
+<i>13</i>    &quot;primary-pressed&quot;: &quot;#D4D4D4&quot;,
+<i>14</i>  } as const;</pre><p>Secondary text and borders use alpha. White at 65% looks different on each background. Separate hover, pressed and keyboard ring roles describe interaction states.</p></div><div><pre><i>15</i>  export const radii = { small: 4, control: 6, field: 8, panel: 12 } as const;
+<i>16</i>  export const typeSize = {
+<i>17</i>    micro: 11,
+<i>18</i>    caption: 12,
+<i>19</i>    body: 13,
+<i>20</i>    heading: 17,
+<i>21</i>    title: 24,
+<i>22</i>  } as const;</pre><p>The radius scale ranges from 4 to 12. The DOM type scale ranges from 11 to 24. as const preserves the precise values for consumers.</p></div><div><pre><i>23</i>  export const motion = { controls: 100, quick: 120, focus: 200 } as const;
+<i>24</i>  export const unit = 4;
+<i>25</i>  export const panelWidth = 400;</pre><p>Transition durations are in milliseconds. Geometry starts with a 4-unit step and 400-unit maximum panel width.</p></div><div><pre><i>26</i>  export const nativeTheme = {
+<i>27</i>    colors,
+<i>28</i>    borderRadius: { ...radii, full: 9999 },
+<i>29</i>    fontSize: { ...typeSize, body: 16, heading: 20 },</pre><p>Reuse colors. Spread copies the original maps, then adds the circular radius and overrides body and heading sizes for native text.</p></div><div><pre><i>30</i>    spacing: {
+<i>31</i>      2: 2 * unit,
+<i>32</i>      3: 3 * unit,
+<i>33</i>      4: 4 * unit,
+<i>34</i>      6: 6 * unit,
+<i>35</i>      10: 10 * unit,
+<i>36</i>    },
+<i>37</i>    maxWidth: { panel: panelWidth },
+<i>38</i>  } as const;</pre><p>The numeric spacing keys become the utility suffixes. For instance p-6 maps to 6 × 4 = 24. max-w-panel picks up the shared cap.</p></div></article><article id="packages-design-tokens-generate.mjs"><h2>packages/design-tokens/generate.mjs</h2><p>This code runs during a build, away from the app runtimes.</p><div><pre><i> 1</i>  import { writeFileSync } from &quot;node:fs&quot;;
+<i> 2</i>  import {
+<i> 3</i>    colors,
+<i> 4</i>    radii,
+<i> 5</i>    typeSize,
+<i> 6</i>    motion,
+<i> 7</i>    unit,
+<i> 8</i>    panelWidth,
+<i> 9</i>  } from &quot;./dist/index.js&quot;;</pre><p>Import a Node file writer and the already compiled data module.</p></div><div><pre><i>10</i>  const rem = (value) =&gt; value / 16 + &quot;rem&quot;;</pre><p>At a 16px root, 13 divided by 16 gives 0.8125rem. Relative units respond to user settings.</p></div><div><pre><i>11</i>  function declarations(group, values, format = String) {
+<i>12</i>    return Object.entries(values)
+<i>13</i>      .map(
+<i>14</i>        ([name, value]) =&gt;
+<i>15</i>          &quot;  --&quot; + group + &quot;-&quot; + name + &quot;: &quot; + format(value) + &quot;;&quot;,
+<i>16</i>      )
+<i>17</i>      .join(&quot;\n&quot;);
+<i>18</i>  }</pre><p>Turn each object entry into a custom property name and formatted value. map creates one string per entry and join combines them.</p></div><div><pre><i>19</i>  writeFileSync(
+<i>20</i>    &quot;dist/theme.css&quot;,
+<i>21</i>    `@theme static {
+<i>22</i>  ${declarations(&quot;color&quot;, colors)}
+<i>23</i>  ${declarations(&quot;radius&quot;, radii, rem)}
+<i>24</i>  ${declarations(&quot;text&quot;, typeSize, rem)}
+<i>25</i>  ${declarations(&quot;duration&quot;, motion, (value) =&gt; value + &quot;ms&quot;)}
+<i>26</i>  --spacing: ${rem(unit)};
+<i>27</i>  --container-panel: ${rem(panelWidth)};
+<i>28</i>  --shadow-panel: 0 2px 4px rgb(0 0 0 / 15%), 0 6px 16px rgb(0 0 0 / 12%);</pre><p>Emit the Tailwind theme into dist. Color, radius, typography, durations, spacing, panel width and depth use different CSS units.</p></div><div><pre><i>29</i>  }
+<i>30</i>  @layer base {
+<i>31</i>  :root {color-scheme:dark;background-color:var(--color-background);color:var(--color-foreground);font-family:system-ui,sans-serif}
+<i>32</i>  body {background-color:var(--color-background);overscroll-behavior:none}
+<i>33</i>  @media (prefers-contrast:more) {
+<i>34</i>  :root {--color-muted-foreground:var(--color-foreground);--color-border:var(--color-foreground)}
+<i>35</i>  }
+<i>36</i>  }
+<i>37</i>  `,
+<i>38</i>  );</pre><p>Base styles define dark browser behavior, canvas and overscroll. Higher contrast preferences increase text and line opacity. Edit the source or generator rather than the generated file.</p></div></article><article id="apps-web-app-style.css"><h2>apps/web/app/style.css</h2><p>This is the DOM end of the token pipeline.</p><div><pre><i> 1</i>  @import &quot;tailwindcss&quot;;</pre><p>Import Tailwind 4.</p></div><div><pre><i> 2</i>  @import &quot;@matka/design-tokens/theme.css&quot;;</pre><p>Load the generated theme through the package export.</p></div><div><pre><i> 3</i>  @source &quot;../../../packages/welcome/src&quot;;</pre><p>Scan the shared welcome source too. Otherwise utilities used only in that package might be absent in production.</p></div></article><article id="apps-desktop-src-style.css"><h2>apps/desktop/src/style.css</h2><p>This is the DOM end of the token pipeline.</p><div><pre><i> 1</i>  @import &quot;tailwindcss&quot;;</pre><p>Import Tailwind 4.</p></div><div><pre><i> 2</i>  @import &quot;@matka/design-tokens/theme.css&quot;;</pre><p>Load the generated theme through the package export.</p></div><div><pre><i> 3</i>  @source &quot;../../../packages/welcome/src&quot;;</pre><p>Scan the shared welcome source too. Otherwise utilities used only in that package might be absent in production.</p></div></article><article id="apps-mobile-metro.config.cjs"><h2>apps/mobile/metro.config.cjs</h2><p>Metro builds the JavaScript bundle served to Expo Go.</p><div><pre><i> 1</i>  const { getDefaultConfig } = require(&quot;expo/metro-config&quot;);
+<i> 2</i>  const { withNativeWind } = require(&quot;nativewind/metro&quot;);</pre><p>The .cjs extension keeps CommonJS require syntax for tooling inside an ES module workspace.</p></div><div><pre><i> 3</i>  module.exports = withNativeWind(getDefaultConfig(__dirname), {</pre><p>Wrap the default Expo resolver to preserve workspace support.</p></div><div><pre><i> 4</i>    input: &quot;./global.css&quot;,
+<i> 5</i>    configPath: &quot;./tailwind.config.cjs&quot;,</pre><p>Supply the native stylesheet and the explicit Tailwind configuration path.</p></div><div><pre><i> 6</i>    inlineRem: 16,
+<i> 7</i>    disableTypeScriptGeneration: true,
+<i> 8</i>  });</pre><p>Use 16 logical units per rem and keep the declaration file under source control instead of generating it on startup.</p></div></article><article id="apps-mobile-tailwind.config.cjs"><h2>apps/mobile/tailwind.config.cjs</h2><p>Mobile uses Tailwind 3 with NativeWind 4.</p><div><pre><i> 1</i>  const { nativeTheme } = require(&quot;@matka/design-tokens&quot;);</pre><p>Read the compiled platform-neutral theme.</p></div><div><pre><i> 2</i>  module.exports = {
+<i> 3</i>    content: [&quot;./App.tsx&quot;],</pre><p>Scan App.tsx for complete utility names. Add new source locations here when splitting this file.</p></div><div><pre><i> 4</i>    presets: [require(&quot;nativewind/preset&quot;)],
+<i> 5</i>    theme: nativeTheme,
+<i> 6</i>  };</pre><p>NativeWind supplies native transforms. The theme maps the names to numeric sizes and colors.</p></div></article><article id="apps-mobile-app.json"><h2>apps/mobile/app.json</h2><p>A launch setting belongs to the native app configuration.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;expo&quot;: {
+<i> 3</i>      &quot;name&quot;: &quot;Matka&quot;,
+<i> 4</i>      &quot;slug&quot;: &quot;matka&quot;,
+<i> 5</i>      &quot;platforms&quot;: [&quot;android&quot;, &quot;ios&quot;],</pre><p>The name is displayed to users. The slug identifies the Expo project. Only Android and iOS are targeted.</p></div><div><pre><i> 6</i>      &quot;userInterfaceStyle&quot;: &quot;dark&quot;,
+<i> 7</i>      &quot;backgroundColor&quot;: &quot;#17171B&quot;,
+<i> 8</i>      &quot;plugins&quot;: [[&quot;expo-splash-screen&quot;, { &quot;backgroundColor&quot;: &quot;#17171B&quot; }]],</pre><p>Request dark mode and match the root and splash background. Native splash changes require a new native build.</p></div><div><pre><i> 9</i>      &quot;androidStatusBar&quot;: { &quot;barStyle&quot;: &quot;light-content&quot; },
+<i>10</i>      &quot;androidNavigationBar&quot;: {
+<i>11</i>        &quot;barStyle&quot;: &quot;light-content&quot;,
+<i>12</i>        &quot;backgroundColor&quot;: &quot;#17171B&quot;
+<i>13</i>      }
+<i>14</i>    }
+<i>15</i>  }</pre><p>Ask for light system-bar content against a dark background. What Expo Go shows depends on its own installed shell and the phone OS.</p></div></article><article id="apps-server-test-health.test.ts"><h2>apps/server/test/health.test.ts</h2><p>In-process tests check the route. Child processes check sockets and process lifetime.</p><div><pre><i> 1</i>  import { spawn, spawnSync } from &quot;node:child_process&quot;;
+<i> 2</i>  import { createInterface } from &quot;node:readline&quot;;
+<i> 3</i>  import { once } from &quot;node:events&quot;;
+<i> 4</i>  import { expect, test } from &quot;vitest&quot;;
+<i> 5</i>  import { createClient } from &quot;@matka/trpc/client&quot;;
+<i> 6</i>  import { createApp } from &quot;../src/app.ts&quot;;
+<i> 7</i>  import { parseConfig } from &quot;../src/config.ts&quot;;</pre><p>Import asynchronous and blocking process helpers, line reading, event promises, assertions and the actual modules being tested.</p></div><div><pre><i> 8</i>  
+<i> 9</i>  const main = import.meta.dirname + &quot;/../dist/main.js&quot;;
+<i>10</i>  const host = &quot;127.0.0.1&quot;;</pre><p>Locate compiled code relative to this test. Restrict traffic to loopback.</p></div><div><pre><i>11</i>  test(&quot;health works in process&quot;, async () =&gt; {
+<i>12</i>    const response = await createApp().request(&quot;/health&quot;);
+<i>13</i>    expect(response.status).toBe(200);
+<i>14</i>    expect(response.headers.get(&quot;content-type&quot;)).toContain(&quot;application/json&quot;);
+<i>15</i>    expect(await response.json()).toEqual({ status: &quot;ok&quot; });
+<i>16</i>  });</pre><p>Call Hono’s request helper without opening a port. Check status, media type and parsed JSON.</p></div><div><pre><i>17</i>  test.each([
+<i>18</i>    { PORT: &quot;-1&quot; },
+<i>19</i>    { PORT: &quot;65536&quot; },
+<i>20</i>    { HOST: &quot;invalid&quot; },
+<i>21</i>    { PORT: &quot;1e2&quot; },
+<i>22</i>    { PORT: &quot;&quot; },
+<i>23</i>  ])(&quot;rejects malformed config %j&quot;, (env) =&gt; {
+<i>24</i>    expect(parseConfig(env).success).toBe(false);
+<i>25</i>  });</pre><p>Each row tests a distinct bad input. Scientific notation would convert to a number if the regex were removed.</p></div><div><pre><i>26</i>  function failedStart(port: string) {
+<i>27</i>    const result = spawnSync(process.execPath, [main], {
+<i>28</i>      env: { PORT: port, HOST: host },
+<i>29</i>      encoding: &quot;utf8&quot;,
+<i>30</i>      timeout: 3000,
+<i>31</i>    });</pre><p>Start the compiled script with a minimal environment. Block for up to three seconds because failure should be immediate.</p></div><div><pre><i>32</i>    expect(result.status).toBe(1);
+<i>33</i>    expect(result.stderr).toBe(&quot;&quot;);
+<i>34</i>    return result.stdout;
+<i>35</i>  }</pre><p>Expect exit 1 and no stderr. Return stdout so the caller can verify the structured log.</p></div><div><pre><i>36</i>  test(&quot;invalid configuration stays private&quot;, () =&gt; {
+<i>37</i>    expect(failedStart(&quot;private-value&quot;)).toBe(
+<i>38</i>      &#x27;{&quot;event&quot;:&quot;invalid configuration&quot;}\n&#x27;,
+<i>39</i>    );
+<i>40</i>  });</pre><p>Exact equality catches leaking the supplied private value into a diagnostic.</p></div><div><pre><i>41</i>  test.each([&quot;SIGTERM&quot;, &quot;SIGINT&quot;] as const)(
+<i>42</i>    &quot;serves both endpoints and releases its port on %s&quot;,
+<i>43</i>    async (signal) =&gt; {
+<i>44</i>      const child = spawn(process.execPath, [main], {
+<i>45</i>        env: { PORT: &quot;0&quot;, HOST: host },
+<i>46</i>      });</pre><p>For each signal start a real server on an OS-assigned port. This avoids collisions between concurrent test runs.</p></div><div><pre><i>47</i>      const exited = once(child, &quot;exit&quot;);
+<i>48</i>      const timeout = setTimeout(() =&gt; child.kill(&quot;SIGKILL&quot;), 8000);
+<i>49</i>      const lines = createInterface({ input: child.stdout });</pre><p>Subscribe to exit before sending any signal. An independent eight-second guard prevents a stuck child. Read stdout one line at a time.</p></div><div><pre><i>50</i>      try {
+<i>51</i>        const first = await lines[Symbol.asyncIterator]().next();
+<i>52</i>        if (first.done) throw Error(&quot;Server stopped before listening&quot;);
+<i>53</i>        const port = /^\{&quot;event&quot;:&quot;listening&quot;,&quot;port&quot;:(\d+)\}$/.exec(
+<i>54</i>          first.value,
+<i>55</i>        )?.[1];
+<i>56</i>        if (!port) throw Error(&quot;Missing listening port&quot;);</pre><p>Wait for a listening event instead of sleeping. Capture digits from its JSON representation. Optional chaining protects against a failed match. The test deliberately depends on the current log format.</p></div><div><pre><i>57</i>        const base = &quot;http://&quot; + host + &quot;:&quot; + port;
+<i>58</i>        const response = await fetch(base + &quot;/health&quot;);
+<i>59</i>        expect(response.status).toBe(200);
+<i>60</i>        const typed = await createClient(base + &quot;/trpc&quot;).health.query();
+<i>61</i>        expect(typed).toEqual({ status: &quot;ok&quot; });
+<i>62</i>        expect(await response.json()).toEqual(typed);</pre><p>Make two local requests. Check the typed result against the expected object, then compare the plain JSON result with it.</p></div><div><pre><i>63</i>        expect(failedStart(port)).toBe(&#x27;{&quot;event&quot;:&quot;listener failed&quot;}\n&#x27;);
+<i>64</i>        child.kill(signal);
+<i>65</i>        expect(await exited).toEqual([0, null]);
+<i>66</i>        await expect(fetch(base + &quot;/health&quot;)).rejects.toThrow();</pre><p>Start a second process on the same port and check that it fails. Signal the first and expect a normal code 0 exit. Verify the port no longer answers.</p></div><div><pre><i>67</i>      } finally {
+<i>68</i>        clearTimeout(timeout);
+<i>69</i>        lines.close();
+<i>70</i>        if (child.exitCode === null &amp;&amp; child.signalCode === null)
+<i>71</i>          child.kill(&quot;SIGKILL&quot;);
+<i>72</i>        await exited;
+<i>73</i>      }
+<i>74</i>    },
+<i>75</i>    10000,
+<i>76</i>  );</pre><p>finally runs even after a failed expectation. Clear the timer, close the reader, force-stop a surviving child and wait for exit. The overall timeout is ten seconds.</p></div></article><article id="packages-logger-test-log.test.ts"><h2>packages/logger/test/log.test.ts</h2><p>A mock captures output without writing an actual log.</p><div><pre><i> 1</i>  import { it, expect, vi } from &quot;vitest&quot;;
+<i> 2</i>  import { log } from &quot;../src/index.ts&quot;;
+<i> 3</i>  it(&quot;allows only valid port metadata&quot;, () =&gt; {
+<i> 4</i>    const write = vi.spyOn(process.stdout, &quot;write&quot;).mockReturnValue(true);</pre><p>Replace stdout.write temporarily with a spy that records each call.</p></div><div><pre><i> 5</i>    try {
+<i> 6</i>      const metadata = { port: 4000, token: &quot;secret&quot; };
+<i> 7</i>      log(&quot;listening&quot;, metadata);
+<i> 8</i>      log(&quot;listener failed&quot;, { ...metadata, port: NaN });</pre><p>Pass an extra fake token and then a non-number. The logger should ignore both.</p></div><div><pre><i> 9</i>      expect(write.mock.calls.map(([line]) =&gt; line)).toEqual([
+<i>10</i>        &#x27;{&quot;event&quot;:&quot;listening&quot;,&quot;port&quot;:4000}&#x27; + &quot;\n&quot;,
+<i>11</i>        &#x27;{&quot;event&quot;:&quot;listener failed&quot;}&#x27; + &quot;\n&quot;,
+<i>12</i>      ]);</pre><p>Compare whole output lines including newlines. This would fail if anyone changed the logger to serialize all metadata.</p></div><div><pre><i>13</i>    } finally {
+<i>14</i>      write.mockRestore();
+<i>15</i>    }
+<i>16</i>  });</pre><p>Restore stdout even if an assertion failed so other tests behave normally.</p></div></article><article id="packages-design-tokens-test-theme.test.ts"><h2>packages/design-tokens/test/theme.test.ts</h2><p>A drift test connects authored values to generated files.</p><div><pre><i> 1</i>  import { readFileSync } from &quot;node:fs&quot;;
+<i> 2</i>  import { test, expect } from &quot;vitest&quot;;
+<i> 3</i>  import { colors, nativeTheme, radii, typeSize } from &quot;../src/index.ts&quot;;
+<i> 4</i>  
+<i> 5</i>  test(&quot;CSS and native use the same dark roles&quot;, () =&gt; {
+<i> 6</i>    const css = readFileSync(
+<i> 7</i>      new URL(&quot;../dist/theme.css&quot;, import.meta.url),
+<i> 8</i>      &quot;utf8&quot;,
+<i> 9</i>    );</pre><p>Locate the built file relative to the test module. This explains the explicit build-before-test rule.</p></div><div><pre><i>10</i>    expect(colors).toMatchObject({
+<i>11</i>      background: &quot;#17171B&quot;,
+<i>12</i>      card: &quot;#212126&quot;,
+<i>13</i>      input: &quot;#26262B&quot;,
+<i>14</i>      foreground: &quot;#FFFFFF&quot;,
+<i>15</i>      primary: &quot;#FFFFFF&quot;,
+<i>16</i>      &quot;primary-foreground&quot;: &quot;#000000&quot;,
+<i>17</i>    });</pre><p>Pin the dark reference colors. If both generator and source accidentally switch to light this still fails.</p></div><div><pre><i>18</i>    for (const [role, value] of Object.entries(colors))
+<i>19</i>      expect(css).toContain(`--color-${role}: ${value};`);
+<i>20</i>    for (const [key, value] of Object.entries(radii))
+<i>21</i>      expect(css).toContain(`--radius-${key}: ${value / 16}rem;`);
+<i>22</i>    for (const [key, value] of Object.entries(typeSize))
+<i>23</i>      expect(css).toContain(`--text-${key}: ${value / 16}rem;`);</pre><p>Check every color, radius and font-size declaration with the expected unit conversion.</p></div><div><pre><i>24</i>    expect(nativeTheme.colors).toEqual(colors);
+<i>25</i>    expect(nativeTheme.fontSize.body).toBe(16);
+<i>26</i>    expect(nativeTheme.spacing[6]).toBe(24);
+<i>27</i>    expect(nativeTheme.borderRadius.panel).toBe(12);
+<i>28</i>    expect(css).toContain(&quot;color-scheme:dark&quot;);
+<i>29</i>    expect(css).not.toContain(&quot;prefers-color-scheme&quot;);
+<i>30</i>  });</pre><p>Confirm the native overrides, spacing, panel radius and fixed dark scheme. These are text and data assertions. They cannot detect every CSS cascade issue.</p></div></article><article id="apps-mobile-jest.nativewind.cjs"><h2>apps/mobile/jest.nativewind.cjs</h2><p>This Node helper runs only inside the test process.</p><div><pre><i> 1</i>  // Metro normally registers the compiled utilities when importing global.css.
+<i> 2</i>  // Jest doesn&#x27;t run Metro, so compile the app&#x27;s actual stylesheet for render tests.
+<i> 3</i>  const { execFileSync } = require(&quot;node:child_process&quot;);
+<i> 4</i>  const {
+<i> 5</i>    cssToReactNativeRuntime,
+<i> 6</i>  } = require(&quot;react-native-css-interop/css-to-rn&quot;);
+<i> 7</i>  const { Text, View } = require(&quot;react-native&quot;);</pre><p>Load the style compiler and the React Native test runtime. A regular Jest render would skip Metro.</p></div><div><pre><i> 8</i>  const { StyleSheet, cssInterop } = require(&quot;react-native-css-interop&quot;);
+<i> 9</i>  const css = execFileSync(
+<i>10</i>    process.execPath,
+<i>11</i>    [
+<i>12</i>      require.resolve(&quot;tailwindcss/lib/cli.js&quot;),
+<i>13</i>      &quot;-i&quot;,
+<i>14</i>      &quot;global.css&quot;,
+<i>15</i>      &quot;-c&quot;,
+<i>16</i>      &quot;tailwind.config.cjs&quot;,
+<i>17</i>    ],
+<i>18</i>    { cwd: __dirname, env: { ...process.env, NATIVEWIND_OS: &quot;ios&quot; } },
+<i>19</i>  );</pre><p>Invoke the local Tailwind executable with the real input and config. Use the mobile directory as cwd and select the iOS styling target for this test.</p></div><div><pre><i>20</i>  // The test runtime skips automatic registration of native primitives.
+<i>21</i>  for (const component of [Text, View])
+<i>22</i>    cssInterop(component, { className: &quot;style&quot; });
+<i>23</i>  StyleSheet.registerCompiled(cssToReactNativeRuntime(css, { inlineRem: 16 }));</pre><p>Explicitly register className handling for the two primitives, convert CSS to native style data and inject it into the test runtime.</p></div></article><article id="apps-mobile-App.test.tsx"><h2>apps/mobile/App.test.tsx</h2><p>Phone tests use a simulated native renderer.</p><div><pre><i> 1</i>  import { render, screen } from &quot;@testing-library/react-native&quot;;
+<i> 2</i>  import { Welcome } from &quot;./App&quot;;
+<i> 3</i>  import { Appearance } from &quot;react-native&quot;;
+<i> 4</i>  import { colors } from &quot;@matka/design-tokens&quot;;
+<i> 5</i>  import config from &quot;./app.json&quot;;</pre><p>Import test queries, the named welcome screen, device appearance, token values and static native config.</p></div><div><pre><i> 6</i>  
+<i> 7</i>  test(&quot;explains pairing without claiming a connection&quot;, () =&gt; {
+<i> 8</i>    render(&lt;Welcome /&gt;);
+<i> 9</i>    expect(
+<i>10</i>      screen.getByRole(&quot;header&quot;, { name: &quot;Welcome to Matka&quot; }),
+<i>11</i>    ).toBeDefined();
+<i>12</i>    expect(
+<i>13</i>      screen.getByText(
+<i>14</i>        /After pairing your computer, your tracked sessions will appear here/,
+<i>15</i>      ),
+<i>16</i>    ).toBeDefined();
+<i>17</i>    expect(screen.queryByText(/connected|online|offline/i)).toBeNull();
+<i>18</i>  });</pre><p>Render the screen. Search by header role, visible copy and absence of invented connection claims.</p></div><div><pre><i>19</i>  
+<i>20</i>  test(&quot;dark launch configuration stays fixed under light system appearance&quot;, () =&gt; {
+<i>21</i>    const preference = jest
+<i>22</i>      .spyOn(Appearance, &quot;getColorScheme&quot;)
+<i>23</i>      .mockReturnValue(&quot;light&quot;);
+<i>24</i>    try {</pre><p>Pretend the device reports light mode. Save the spy for cleanup.</p></div><div><pre><i>25</i>      render(&lt;Welcome /&gt;);
+<i>26</i>      expect(config.expo.userInterfaceStyle).toBe(&quot;dark&quot;);
+<i>27</i>      expect(config.expo.backgroundColor).toBe(colors.background);
+<i>28</i>      expect(config.expo.plugins).toContainEqual([
+<i>29</i>        &quot;expo-splash-screen&quot;,
+<i>30</i>        { backgroundColor: colors.background },
+<i>31</i>      ]);
+<i>32</i>      expect(screen.queryByRole(&quot;switch&quot;)).toBeNull();</pre><p>Check the configured appearance, initial background and splash plugin. These checks cannot observe a system splash screen.</p></div><div><pre><i>33</i>      expect(screen.getByTestId(&quot;welcome-panel&quot;)).toHaveStyle({
+<i>34</i>        backgroundColor: colors.card.toLowerCase(),
+<i>35</i>        padding: 24,
+<i>36</i>        maxWidth: 400,
+<i>37</i>        borderRadius: 12,
+<i>38</i>      });
+<i>39</i>      expect(screen.getByRole(&quot;header&quot;)).toHaveStyle({ fontSize: 20 });</pre><p>Verify there is no switch. Inspect the resulting native style of the panel and heading rather than only checking className strings.</p></div><div><pre><i>40</i>    } finally {
+<i>41</i>      preference.mockRestore();
+<i>42</i>    }
+<i>43</i>  });</pre><p>Restore the original preference API even on failure.</p></div></article><article id="apps-web-app-welcome.test.tsx"><h2>apps/web/app/welcome.test.tsx</h2><p>Browser-like tests use jsdom and a fake network failure.</p><div><pre><i> 1</i>  // @vitest-environment jsdom
+<i> 2</i>  import { render, screen, fireEvent, cleanup } from &quot;@testing-library/react&quot;;
+<i> 3</i>  import { expect, test, afterEach, vi } from &quot;vitest&quot;;
+<i> 4</i>  import Welcome from &quot;./page&quot;;</pre><p>The special comment selects jsdom. Load rendering, events, cleanup, spies and the page.</p></div><div><pre><i> 5</i>  test(&quot;explains pairing without claiming a connection&quot;, () =&gt; {
+<i> 6</i>    render(&lt;Welcome /&gt;);
+<i> 7</i>    expect(screen.getByRole(&quot;main&quot;).classList.contains(&quot;bg-background&quot;)).toBe(
+<i> 8</i>      true,
+<i> 9</i>    );
+<i>10</i>    expect(screen.queryByRole(&quot;switch&quot;)).toBeNull();
+<i>11</i>    expect(screen.getByRole(&quot;heading&quot;, { level: 1 }).textContent).toBe(
+<i>12</i>      &quot;Welcome to Matka&quot;,
+<i>13</i>    );
+<i>14</i>    expect(
+<i>15</i>      screen.getByText(
+<i>16</i>        /After pairing your computer, your tracked sessions will appear here/,
+<i>17</i>      ),
+<i>18</i>    ).toBeDefined();
+<i>19</i>    expect(screen.queryByText(/connected|online|offline/i)).toBeNull();
+<i>20</i>  });</pre><p>Check the background class, absent switch, accessible heading, explanatory text and lack of an initial status claim.</p></div><div><pre><i>21</i>  afterEach(() =&gt; {
+<i>22</i>    cleanup();
+<i>23</i>    vi.unstubAllGlobals();
+<i>24</i>  });</pre><p>Unmount components and restore global functions between tests.</p></div><div><pre><i>25</i>  test(&quot;only contacts the server on request and reports an outage&quot;, async () =&gt; {
+<i>26</i>    const request = vi.fn().mockRejectedValue(new TypeError(&quot;offline&quot;));
+<i>27</i>    vi.stubGlobal(&quot;fetch&quot;, request);
+<i>28</i>    render(&lt;Welcome /&gt;);
+<i>29</i>    expect(screen.getByRole(&quot;button&quot;).classList.contains(&quot;bg-primary&quot;)).toBe(
+<i>30</i>      true,
+<i>31</i>    );
+<i>32</i>    expect(request).not.toHaveBeenCalled();
+<i>33</i>    fireEvent.click(screen.getByRole(&quot;button&quot;, { name: &quot;Check server&quot; }));
+<i>34</i>    expect(await screen.findByText(/may be offline/)).toBeDefined();
+<i>35</i>    expect(request).toHaveBeenCalledOnce();
+<i>36</i>  });</pre><p>Replace fetch with an immediate rejection. Rendering must make zero requests. One click must lead to one request and an accessible failure message.</p></div></article><article id="apps-desktop-src-welcome.test.tsx"><h2>apps/desktop/src/welcome.test.tsx</h2><p>The DOM test and native settings test cover different layers.</p><div><pre><i> 1</i>  // @vitest-environment jsdom
+<i> 2</i>  import { render, screen } from &quot;@testing-library/react&quot;;
+<i> 3</i>  import { expect, test } from &quot;vitest&quot;;
+<i> 4</i>  import Welcome from &quot;@matka/welcome&quot;;
+<i> 5</i>  import { colors } from &quot;@matka/design-tokens&quot;;
+<i> 6</i>  import config from &quot;../src-tauri/tauri.conf.json&quot;;</pre><p>Load jsdom, shared markup, typed colors and Tauri configuration.</p></div><div><pre><i> 7</i>  
+<i> 8</i>  test(&quot;explains pairing without claiming a connection&quot;, () =&gt; {
+<i> 9</i>    render(&lt;Welcome /&gt;);
+<i>10</i>    expect(screen.getByRole(&quot;main&quot;).classList.contains(&quot;bg-background&quot;)).toBe(
+<i>11</i>      true,
+<i>12</i>    );
+<i>13</i>    expect(screen.queryByRole(&quot;switch&quot;)).toBeNull();
+<i>14</i>    expect(screen.getByRole(&quot;heading&quot;, { level: 1 }).textContent).toBe(
+<i>15</i>      &quot;Welcome to Matka&quot;,
+<i>16</i>    );
+<i>17</i>    expect(
+<i>18</i>      screen.getByText(
+<i>19</i>        /After pairing your computer, your tracked sessions will appear here/,
+<i>20</i>      ),
+<i>21</i>    ).toBeDefined();
+<i>22</i>    expect(screen.queryByText(/connected|online|offline/i)).toBeNull();
+<i>23</i>  });</pre><p>Verify the main element, heading, pairing text and unpaired state. This runs without a real desktop window.</p></div><div><pre><i>24</i>  
+<i>25</i>  test(&quot;window and webview request a dark canvas before mount&quot;, () =&gt; {
+<i>26</i>    expect(config.app.windows[0]).toMatchObject({
+<i>27</i>      theme: &quot;Dark&quot;,
+<i>28</i>      backgroundColor: colors.background,
+<i>29</i>    });
+<i>30</i>  });</pre><p>Confirm the first native window requests the same canvas as the token set. Operating-system window chrome can still vary.</p></div></article><article id="scripts-workspaces.mjs"><h2>scripts/workspaces.mjs</h2><p>A missing package script might otherwise be silently skipped by a task runner.</p><div><pre><i> 1</i>  import { readFileSync } from &quot;node:fs&quot;;
+<i> 2</i>  import { execFileSync } from &quot;node:child_process&quot;;
+<i> 3</i>  
+<i> 4</i>  const projects = JSON.parse(
+<i> 5</i>    execFileSync(&quot;pnpm&quot;, [&quot;-r&quot;, &quot;list&quot;, &quot;--depth&quot;, &quot;-1&quot;, &quot;--json&quot;], {
+<i> 6</i>      encoding: &quot;utf8&quot;,
+<i> 7</i>    }),
+<i> 8</i>  );</pre><p>Ask pnpm for its project list as JSON. A synchronous subprocess is fine for a one-shot preflight script.</p></div><div><pre><i> 9</i>  for (const app of [&quot;cli&quot;, &quot;desktop&quot;, &quot;mobile&quot;, &quot;web&quot;, &quot;server&quot;]) {
+<i>10</i>    const name = &quot;@matka/&quot; + app;
+<i>11</i>    const dir = &quot;apps/&quot; + app;
+<i>12</i>    const pkg = JSON.parse(readFileSync(dir + &quot;/package.json&quot;, &quot;utf8&quot;));
+<i>13</i>    if (pkg.name !== name || !projects.some((project) =&gt; project.name === name))
+<i>14</i>      throw Error(&quot;Workspace missing: &quot; + name);</pre><p>For each of the five expected apps, compare the manifest name to the workspace convention and verify membership.</p></div><div><pre><i>15</i>    for (const task of [&quot;lint&quot;, &quot;test&quot;, &quot;typecheck&quot;, &quot;build&quot;])
+<i>16</i>      if (!pkg.scripts[task]) throw Error(name + &quot; missing &quot; + task);</pre><p>Require lint, test, typecheck and build. This guard checks apps. It does not require every library to have a test script.</p></div><div><pre><i>17</i>    const { compilerOptions } = JSON.parse(
+<i>18</i>      execFileSync(&quot;pnpm&quot;, [&quot;--dir&quot;, dir, &quot;exec&quot;, &quot;tsc&quot;, &quot;--showConfig&quot;], {
+<i>19</i>        encoding: &quot;utf8&quot;,
+<i>20</i>      }),
+<i>21</i>    );</pre><p>Ask TypeScript for its merged configuration. Reading only the local file would miss inherited settings.</p></div><div><pre><i>22</i>    for (const flag of [
+<i>23</i>      &quot;strict&quot;,
+<i>24</i>      &quot;noUncheckedIndexedAccess&quot;,
+<i>25</i>      &quot;exactOptionalPropertyTypes&quot;,
+<i>26</i>      &quot;noImplicitOverride&quot;,
+<i>27</i>      &quot;noImplicitReturns&quot;,
+<i>28</i>      &quot;noFallthroughCasesInSwitch&quot;,
+<i>29</i>    ])
+<i>30</i>      if (!compilerOptions[flag]) throw Error(name + &quot; missing &quot; + flag);
+<i>31</i>    console.log(&quot;Verified&quot;, name);
+<i>32</i>  }</pre><p>Check the six named flags, failing immediately on a false or missing option. A Verified line means the preflight passed, not that the tests have passed.</p></div></article><article id="eslint.config.js"><h2>eslint.config.js</h2><p>Static analysis runs before shipping code.</p><div><pre><i> 1</i>  import ts from &quot;typescript-eslint&quot;;
+<i> 2</i>  import { builtinModules } from &quot;node:module&quot;;</pre><p>Load TypeScript-aware rules and the list of built-in Node module names.</p></div><div><pre><i> 3</i>  
+<i> 4</i>  export default [
+<i> 5</i>    {
+<i> 6</i>      ignores: [
+<i> 7</i>        &quot;**/dist/**&quot;,
+<i> 8</i>        &quot;**/coverage/**&quot;,
+<i> 9</i>        &quot;**/.next/**&quot;,
+<i>10</i>        &quot;**/.expo/**&quot;,
+<i>11</i>        &quot;**/target/**&quot;,
+<i>12</i>        &quot;**/src-tauri/gen/**&quot;,
+<i>13</i>        &quot;**/next-env.d.ts&quot;,
+<i>14</i>        &quot;**/.turbo/**&quot;,
+<i>15</i>      ],
+<i>16</i>    },</pre><p>Exclude generated artifacts that are outside the source-review boundary.</p></div><div><pre><i>17</i>    ...ts.configs.recommendedTypeChecked.map((config) =&gt; ({
+<i>18</i>      ...config,
+<i>19</i>      files: [&quot;**/*.{ts,tsx}&quot;],
+<i>20</i>    })),</pre><p>Apply the recommended type-checked rules to TypeScript and TSX files.</p></div><div><pre><i>21</i>    {
+<i>22</i>      files: [&quot;**/*.{ts,tsx}&quot;],
+<i>23</i>      languageOptions: {
+<i>24</i>        parserOptions: {
+<i>25</i>          projectService: true,
+<i>26</i>          tsconfigRootDir: import.meta.dirname,
+<i>27</i>        },
+<i>28</i>      },
+<i>29</i>      rules: {
+<i>30</i>        &quot;@typescript-eslint/no-non-null-assertion&quot;: &quot;error&quot;,
+<i>31</i>        &quot;@typescript-eslint/no-unsafe-type-assertion&quot;: &quot;error&quot;,
+<i>32</i>      },
+<i>33</i>    },</pre><p>Resolve each file against a TypeScript project. Reject shortcuts that silence nullability or assert a narrower type without checks.</p></div><div><pre><i>34</i>    {
+<i>35</i>      files: [
+<i>36</i>        &quot;apps/{desktop,web,mobile}/**/*.{ts,tsx}&quot;,
+<i>37</i>        &quot;packages/{welcome,design-tokens}/src/**/*.{ts,tsx}&quot;,
+<i>38</i>      ],
+<i>39</i>      rules: {
+<i>40</i>        &quot;no-restricted-imports&quot;: [
+<i>41</i>          &quot;error&quot;,
+<i>42</i>          {
+<i>43</i>            paths: [
+<i>44</i>              ...builtinModules,
+<i>45</i>              &quot;@matka/logger&quot;,
+<i>46</i>              &quot;@matka/services&quot;,
+<i>47</i>              &quot;@matka/trpc/server&quot;,
+<i>48</i>            ],
+<i>49</i>            patterns: [&quot;node:*&quot;, &quot;@matka/server/*&quot;],
+<i>50</i>          },
+<i>51</i>        ],
+<i>52</i>      },
+<i>53</i>    },
+<i>54</i>  ];</pre><p>For client code and UI library sources, reject imports of listed server-only modules and Node built-ins. This direct-import rule is one guard, not a full transitive bundle audit.</p></div></article><article id=".github-workflows-checks.yml"><h2>.github/workflows/checks.yml</h2><p>GitHub runs three independent jobs. A failure in a shared install step can still affect all three.</p><div><pre><i> 1</i>  name: Foundation
+<i> 2</i>  on:
+<i> 3</i>    pull_request:
+<i> 4</i>    push:
+<i> 5</i>      branches: [main]
+<i> 6</i>  
+<i> 7</i>  permissions:
+<i> 8</i>    contents: read
+<i> 9</i>  
+<i>10</i>  env:
+<i>11</i>    NEXT_TELEMETRY_DISABLED: &quot;1&quot;
+<i>12</i>    EXPO_NO_TELEMETRY: &quot;1&quot;</pre><p>Trigger on pull requests and pushes to main. Grant read access to repository contents and disable optional telemetry.</p></div><div><pre><i>13</i>  
+<i>14</i>  jobs:
+<i>15</i>    workspace:
+<i>16</i>      name: Workspace
+<i>17</i>      runs-on: ubuntu-24.04
+<i>18</i>      timeout-minutes: 20
+<i>19</i>      steps:
+<i>20</i>        - uses: actions/checkout@v6
+<i>21</i>          with:
+<i>22</i>            persist-credentials: false
+<i>23</i>        - uses: pnpm/action-setup@v4
+<i>24</i>        - uses: actions/setup-node@v6
+<i>25</i>          with:
+<i>26</i>            node-version: 24.10.0
+<i>27</i>            cache: pnpm
+<i>28</i>            cache-dependency-path: pnpm-lock.yaml
+<i>29</i>        - run: pnpm install --frozen-lockfile</pre><p>Check out a clean tree without persisted Git credentials. Select pinned pnpm and Node. Cache dependency downloads by lockfile and refuse a mismatched lock.</p></div><div><pre><i>30</i>        - run: pnpm check
+<i>31</i>        - run: docker compose --env-file .env.example --profile local config -q</pre><p>Run the workspace checks and validate Compose without starting a database.</p></div><div><pre><i>32</i>  
+<i>33</i>    desktop:
+<i>34</i>      name: Desktop
+<i>35</i>      runs-on: ubuntu-24.04
+<i>36</i>      timeout-minutes: 45
+<i>37</i>      steps:
+<i>38</i>        - uses: actions/checkout@v6
+<i>39</i>          with:
+<i>40</i>            persist-credentials: false
+<i>41</i>        - uses: pnpm/action-setup@v4
+<i>42</i>        - uses: actions/setup-node@v6
+<i>43</i>          with:
+<i>44</i>            node-version: 24.10.0
+<i>45</i>            cache: pnpm
+<i>46</i>            cache-dependency-path: pnpm-lock.yaml
+<i>47</i>        - run: pnpm install --frozen-lockfile</pre><p>The desktop job has its own Linux runner, time limit and frozen installation.</p></div><div><pre><i>48</i>        - name: Install Tauri dependencies
+<i>49</i>          run: |
+<i>50</i>            sudo apt-get update
+<i>51</i>            sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+<i>52</i>        - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+<i>53</i>        - run: rustup override set 1.100.1</pre><p>Install WebKitGTK and native build dependencies. Choose Rust with rustfmt.</p></div><div><pre><i>54</i>        - uses: actions/cache@v4
+<i>55</i>          with:
+<i>56</i>            path: |
+<i>57</i>              ~/.cargo/registry
+<i>58</i>              ~/.cargo/git
+<i>59</i>              apps/desktop/src-tauri/target
+<i>60</i>            key: cargo-${{ runner.os }}-1.100.1-${{ hashFiles(&#x27;apps/desktop/src-tauri/Cargo.lock&#x27;) }}
+<i>61</i>        - run: pnpm exec turbo run build --filter=@matka/desktop
+<i>62</i>        - run: pnpm check:desktop:native
+<i>63</i>        - run: pnpm --filter @matka/desktop compile</pre><p>Reuse Rust downloads and compiled output under a Cargo.lock-based key. Build frontend dependencies, check Rust and compile the unsigned app.</p></div><div><pre><i>64</i>  
+<i>65</i>    mobile:
+<i>66</i>      name: Mobile exports
+<i>67</i>      runs-on: ubuntu-24.04
+<i>68</i>      timeout-minutes: 20
+<i>69</i>      steps:
+<i>70</i>        - uses: actions/checkout@v6
+<i>71</i>          with:
+<i>72</i>            persist-credentials: false
+<i>73</i>        - uses: pnpm/action-setup@v4
+<i>74</i>        - uses: actions/setup-node@v6
+<i>75</i>          with:
+<i>76</i>            node-version: 24.10.0
+<i>77</i>            cache: pnpm
+<i>78</i>            cache-dependency-path: pnpm-lock.yaml
+<i>79</i>        - run: pnpm install --frozen-lockfile
+<i>80</i>        - run: pnpm --filter @matka/design-tokens build
+<i>81</i>        - run: pnpm --filter @matka/mobile compat
+<i>82</i>        - name: Android JavaScript and asset export
+<i>83</i>          run: pnpm --filter @matka/mobile android
+<i>84</i>        - name: iOS JavaScript and asset export
+<i>85</i>          run: pnpm --filter @matka/mobile ios</pre><p>The mobile job performs its own setup. Compile design tokens, check Expo compatibility and export each platform separately. These outputs are JavaScript and assets rather than installable binaries.</p></div></article><article id="compose.yaml"><h2>compose.yaml</h2><p>Nothing in the five apps currently opens a PostgreSQL connection.</p><div><pre><i> 1</i>  services:
+<i> 2</i>    postgres:
+<i> 3</i>      image: postgres:17
+<i> 4</i>      profiles: [local]</pre><p>The local profile selects an optional PostgreSQL 17 container.</p></div><div><pre><i> 5</i>      ports:
+<i> 6</i>        - &quot;127.0.0.1:5432:5432&quot;</pre><p>Expose the database only on the computer’s own loopback address at port 5432.</p></div><div><pre><i> 7</i>      environment:
+<i> 8</i>        POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+<i> 9</i>        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+<i>10</i>        POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}</pre><p>Compose substitutes local environment values. The :? syntax rejects missing or empty values.</p></div><div><pre><i>11</i>      healthcheck:
+<i>12</i>        test: [&quot;CMD-SHELL&quot;, &#x27;pg_isready -U &quot;$$POSTGRES_USER&quot; -d &quot;$$POSTGRES_DB&quot;&#x27;]
+<i>13</i>        interval: 5s
+<i>14</i>        timeout: 3s
+<i>15</i>        retries: 10</pre><p>Double dollar signs defer substitution to the container shell. pg_isready checks whether PostgreSQL accepts connections. This does not create Matka tables.</p></div></article><article id=".editorconfig"><h2>.editorconfig</h2><p>Editor defaults.</p><div><pre><i> 1</i>  root = true
+<i> 2</i>  [*]
+<i> 3</i>  charset = utf-8
+<i> 4</i>  end_of_line = lf
+<i> 5</i>  insert_final_newline = true
+<i> 6</i>  indent_style = space
+<i> 7</i>  indent_size = 2
+<i> 8</i>  [*.rs]
+<i> 9</i>  indent_size = 4</pre><p>Match all files first, then use Rust-specific indentation. These are editing preferences, not runtime behavior.</p></div></article><article id=".env.example"><h2>.env.example</h2><p>Disposable local database example.</p><div><pre><i> 1</i>  POSTGRES_USER=matka_test
+<i> 2</i>  POSTGRES_PASSWORD=local_disposable_only
+<i> 3</i>  POSTGRES_DB=matka_test</pre><p>Compose reads these settings if selected. Never copy personal credentials into this tracked example.</p></div></article><article id=".gitignore"><h2>.gitignore</h2><p>Keep local output and sensitive files out of Git.</p><div><pre><i> 1</i>  node_modules/
+<i> 2</i>  dist/
+<i> 3</i>  .next/
+<i> 4</i>  .expo/
+<i> 5</i>  .turbo/
+<i> 6</i>  target/
+<i> 7</i>  **/src-tauri/gen/
+<i> 8</i>  coverage/
+<i> 9</i>  *.tsbuildinfo
+<i>10</i>  .env*
+<i>11</i>  !.env.example
+<i>12</i>  *.log
+<i>13</i>  **/pnpm-lock.yaml
+<i>14</i>  !/pnpm-lock.yaml
+<i>15</i>  package-lock.json
+<i>16</i>  yarn.lock
+<i>17</i>  next-env.d.ts
+<i>18</i>  .DS_Store
+<i>19</i>  /apps/web/AGENTS.md</pre><p>A trailing slash selects directories. ** matches nested paths. ! restores exceptions such as the example environment and root pnpm lock. This does not untrack files already committed.</p></div></article><article id=".prettierignore"><h2>.prettierignore</h2><p>Keep authored prompts and generated output unchanged.</p><div><pre><i> 1</i>  Matka-Codex-*.md
+<i> 2</i>  pnpm-lock.yaml
+<i> 3</i>  **/next-env.d.ts
+<i> 4</i>  **/src-tauri/gen/
+<i> 5</i>  **/target/
+<i> 6</i>  **/.expo/
+<i> 7</i>  **/.next/
+<i> 8</i>  **/dist/
+<i> 9</i>  **/.turbo/
+<i>10</i>  **/coverage/</pre><p>These globs exclude files from Prettier. They do not decide what Git tracks.</p></div></article><article id="apps-cli-tsconfig.build.json"><h2>apps/cli/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;rewriteRelativeImportExtensions&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-cli-tsconfig.json"><h2>apps/cli/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;allowImportingTsExtensions&quot;: true, &quot;noEmit&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>allowImportingTsExtensions — accept imports ending in .ts. noEmit — leave output generation to another tool. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-desktop-package.json"><h2>apps/desktop/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/desktop&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/desktop is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;dev&quot;: &quot;tauri dev&quot;,
+<i> 7</i>      &quot;frontend&quot;: &quot;vite --host 127.0.0.1 --port 1420 --strictPort&quot;,
+<i> 8</i>      &quot;build&quot;: &quot;vite build&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i>10</i>      &quot;compile&quot;: &quot;tauri build --no-bundle -- --locked&quot;,
+<i>11</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i>12</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i>13</i>      &quot;test&quot;: &quot;vitest run&quot;
+<i>14</i>    },</pre><p>Each key names a command that runs in this directory. tauri dev opens a window. frontend runs Vite on a fixed port. build only produces assets. compile uses Tauri without making an installer and passes --locked to Cargo.</p></div><div><pre><i>15</i>    &quot;dependencies&quot;: {
+<i>16</i>      &quot;react&quot;: &quot;19.3.1&quot;,
+<i>17</i>      &quot;react-dom&quot;: &quot;19.3.1&quot;,
+<i>18</i>      &quot;@matka/design-tokens&quot;: &quot;workspace:*&quot;,
+<i>19</i>      &quot;@matka/welcome&quot;: &quot;workspace:*&quot;
+<i>20</i>    },</pre><p>Required imports. workspace:* selects a local package. External libraries use the version ranges shown here. </p></div><div><pre><i>21</i>    &quot;devDependencies&quot;: {
+<i>22</i>      &quot;@types/react&quot;: &quot;^19.3.0&quot;,
+<i>23</i>      &quot;@types/react-dom&quot;: &quot;^19&quot;,
+<i>24</i>      &quot;vite&quot;: &quot;^8&quot;,
+<i>25</i>      &quot;@tauri-apps/cli&quot;: &quot;^2&quot;,
+<i>26</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;,
+<i>27</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>28</i>      &quot;@testing-library/react&quot;: &quot;^16&quot;,
+<i>29</i>      &quot;@testing-library/dom&quot;: &quot;^10&quot;,
+<i>30</i>      &quot;jsdom&quot;: &quot;^27&quot;,
+<i>31</i>      &quot;tailwindcss&quot;: &quot;^4.1.0&quot;,
+<i>32</i>      &quot;@tailwindcss/vite&quot;: &quot;^4.1.0&quot;
+<i>33</i>    }
+<i>34</i>  }</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div></article><article id="apps-desktop-src-tauri-Cargo.toml"><h2>apps/desktop/src-tauri/Cargo.toml</h2><p>The Rust equivalent of a dependency manifest.</p><div><pre><i> 1</i>  [package]
+<i> 2</i>  name = &quot;matka&quot;
+<i> 3</i>  version = &quot;0.1.0&quot;
+<i> 4</i>  edition = &quot;2021&quot;
+<i> 5</i>  
+<i> 6</i>  [build-dependencies]
+<i> 7</i>  tauri-build = { version = &quot;2&quot;, features = [] }
+<i> 8</i>  
+<i> 9</i>  [dependencies]
+<i>10</i>  tauri = { version = &quot;2&quot;, features = [] }
+<i>11</i>  
+<i>12</i>  [features]
+<i>13</i>  custom-protocol = [&quot;tauri/custom-protocol&quot;]</pre><p>package sets the executable name, version and language edition. tauri-build runs during compilation. tauri is the host framework. custom-protocol connects the release asset-serving feature to Tauri.</p></div></article><article id="apps-desktop-src-tauri-build.rs"><h2>apps/desktop/src-tauri/build.rs</h2><p>Cargo runs this before compiling the host.</p><div><pre><i> 1</i>  fn main() {
+<i> 2</i>      tauri_build::build()
+<i> 3</i>  }</pre><p>Invoke Tauri’s build helper to prepare the application configuration and resources.</p></div></article><article id="apps-desktop-tsconfig.json"><h2>apps/desktop/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;module&quot;: &quot;ESNext&quot;,
+<i> 5</i>      &quot;moduleResolution&quot;: &quot;Bundler&quot;,
+<i> 6</i>      &quot;jsx&quot;: &quot;react-jsx&quot;,
+<i> 7</i>      &quot;types&quot;: [&quot;vite/client&quot;]
+<i> 8</i>    },
+<i> 9</i>    &quot;include&quot;: [&quot;src&quot;]
+<i>10</i>  }</pre><p>module — emit ES modules for the bundler. moduleResolution — resolve imports as a bundler would. jsx — transform JSX using the modern React runtime. types — choose ambient type packages. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-desktop-vite.config.mjs"><h2>apps/desktop/vite.config.mjs</h2><p>Vite processes desktop CSS.</p><div><pre><i> 1</i>  import tailwindcss from &quot;@tailwindcss/vite&quot;;
+<i> 2</i>  import { defineConfig } from &quot;vite&quot;;
+<i> 3</i>  export default defineConfig({ plugins: [tailwindcss()] });</pre><p>Call the Tailwind Vite plugin and pass it to defineConfig. No second PostCSS Tailwind pass is needed.</p></div></article><article id="apps-mobile-babel.config.cjs"><h2>apps/mobile/babel.config.cjs</h2><p>Babel converts mobile JSX into executable JavaScript.</p><div><pre><i> 1</i>  module.exports = {
+<i> 2</i>    presets: [
+<i> 3</i>      [&quot;babel-preset-expo&quot;, { jsxImportSource: &quot;nativewind&quot; }],
+<i> 4</i>      &quot;nativewind/babel&quot;,
+<i> 5</i>    ],
+<i> 6</i>  };</pre><p>Use Expo’s preset with NativeWind’s JSX source and Babel integration. The actual styles are registered separately through Metro.</p></div></article><article id="apps-mobile-global.css"><h2>apps/mobile/global.css</h2><p>NativeWind reads these Tailwind 3 directives.</p><div><pre><i> 1</i>  @tailwind base;
+<i> 2</i>  @tailwind components;
+<i> 3</i>  @tailwind utilities;</pre><p>Expand base rules, component classes and generated utilities in order.</p></div></article><article id="apps-mobile-nativewind-env.d.ts"><h2>apps/mobile/nativewind-env.d.ts</h2><p>Declarations help TypeScript understand nonstandard imports.</p><div><pre><i> 1</i>  /// &lt;reference types=&quot;nativewind/types&quot; /&gt;
+<i> 2</i>  declare module &quot;*.css&quot;;</pre><p>Include NativeWind’s className types. Declare stylesheet modules so TypeScript 6 accepts a side-effect CSS import. This does not compile CSS.</p></div></article><article id="apps-mobile-package.json"><h2>apps/mobile/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/mobile&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,
+<i> 5</i>    &quot;main&quot;: &quot;index.ts&quot;,</pre><p>@matka/mobile is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export. Expo reads main to locate index.ts.</p></div><div><pre><i> 6</i>    &quot;scripts&quot;: {
+<i> 7</i>      &quot;dev&quot;: &quot;expo start --go --lan&quot;,
+<i> 8</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i> 9</i>      &quot;compat&quot;: &quot;expo install --check&quot;,
+<i>10</i>      &quot;android&quot;: &quot;expo export -p android --output-dir dist/android --max-workers 3&quot;,
+<i>11</i>      &quot;ios&quot;: &quot;expo export -p ios --output-dir dist/ios --max-workers 3&quot;,
+<i>12</i>      &quot;build&quot;: &quot;pnpm android &amp;&amp; pnpm ios&quot;,
+<i>13</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i>14</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i>15</i>      &quot;test&quot;: &quot;jest --runInBand&quot;
+<i>16</i>    },</pre><p>Each key names a command that runs in this directory. --go --lan selects Expo Go on trusted Wi-Fi. compat compares package versions. The two exports use distinct directories. --runInBand runs Jest serially.</p></div><div><pre><i>17</i>    &quot;dependencies&quot;: {
+<i>18</i>      &quot;@expo/dom-webview&quot;: &quot;~58.0.2&quot;,
+<i>19</i>      &quot;@matka/design-tokens&quot;: &quot;workspace:*&quot;,
+<i>20</i>      &quot;expo&quot;: &quot;58.1.5&quot;,
+<i>21</i>      &quot;expo-splash-screen&quot;: &quot;~58.0.16&quot;,
+<i>22</i>      &quot;expo-system-ui&quot;: &quot;~58.0.7&quot;,
+<i>23</i>      &quot;nativewind&quot;: &quot;^4.2.1&quot;,
+<i>24</i>      &quot;react&quot;: &quot;19.3.0&quot;,
+<i>25</i>      &quot;react-native&quot;: &quot;0.88.2&quot;,
+<i>26</i>      &quot;react-native-css-interop&quot;: &quot;0.2.7&quot;,
+<i>27</i>      &quot;react-native-reanimated&quot;: &quot;4.7.1&quot;,
+<i>28</i>      &quot;react-native-safe-area-context&quot;: &quot;~5.11.1&quot;,
+<i>29</i>      &quot;react-native-worklets&quot;: &quot;0.13.3&quot;
+<i>30</i>    },</pre><p>Required imports. workspace:* selects a local package. External libraries use the version ranges shown here. Expo, React and React Native must be compatible. NativeWind and CSS interop translate styling. Safe-area context handles screen edges. Worklets and Reanimated support the native styling runtime.</p></div><div><pre><i>31</i>    &quot;devDependencies&quot;: {
+<i>32</i>      &quot;@babel/core&quot;: &quot;^7.28.0&quot;,
+<i>33</i>      &quot;@testing-library/react-native&quot;: &quot;^13.3.0&quot;,
+<i>34</i>      &quot;@types/jest&quot;: &quot;^30&quot;,
+<i>35</i>      &quot;@types/react&quot;: &quot;~19.3.0&quot;,
+<i>36</i>      &quot;babel-preset-expo&quot;: &quot;~58.0.32&quot;,
+<i>37</i>      &quot;jest&quot;: &quot;^30&quot;,
+<i>38</i>      &quot;jest-expo&quot;: &quot;~58.0.18&quot;,
+<i>39</i>      &quot;react-dom&quot;: &quot;19.3.0&quot;,
+<i>40</i>      &quot;react-test-renderer&quot;: &quot;19.3.0&quot;,
+<i>41</i>      &quot;tailwindcss&quot;: &quot;^3.4.17&quot;,
+<i>42</i>      &quot;typescript&quot;: &quot;~6.0.3&quot;,
+<i>43</i>      &quot;@react-native/jest-preset&quot;: &quot;0.88.2&quot;
+<i>44</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>45</i>    &quot;jest&quot;: {
+<i>46</i>      &quot;preset&quot;: &quot;jest-expo&quot;,
+<i>47</i>      &quot;setupFilesAfterEnv&quot;: [
+<i>48</i>        &quot;&lt;rootDir&gt;/jest.nativewind.cjs&quot;
+<i>49</i>      ]
+<i>50</i>    }
+<i>51</i>  }</pre><p>Use the Expo test preset and register the NativeWind setup script after the environment initializes.</p></div></article><article id="apps-mobile-tsconfig.json"><h2>apps/mobile/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: [&quot;expo/tsconfig.base&quot;, &quot;../../tsconfig.base.json&quot;],
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;module&quot;: &quot;ESNext&quot;,
+<i> 5</i>      &quot;moduleResolution&quot;: &quot;bundler&quot;,
+<i> 6</i>      &quot;types&quot;: [&quot;jest&quot;, &quot;react&quot;],
+<i> 7</i>      &quot;jsx&quot;: &quot;react-jsx&quot;
+<i> 8</i>    },
+<i> 9</i>    &quot;include&quot;: [&quot;**/*.tsx&quot;, &quot;**/*.ts&quot;]
+<i>10</i>  }</pre><p>module — emit ES modules for the bundler. moduleResolution — resolve imports as a bundler would. types — choose ambient type packages. jsx — transform JSX using the modern React runtime. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-server-package.json"><h2>apps/server/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/server&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/server is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i>10</i>      &quot;test&quot;: &quot;vitest run&quot;,
+<i>11</i>      &quot;dev&quot;: &quot;node src/main.ts&quot;
+<i>12</i>    },</pre><p>Each key names a command that runs in this directory. Node runs main.ts in development. The build compiles the service. Its compiled entry is exercised by Vitest.</p></div><div><pre><i>13</i>    &quot;devDependencies&quot;: {
+<i>14</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>15</i>      &quot;@types/node&quot;: &quot;^24&quot;,
+<i>16</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;
+<i>17</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>18</i>    &quot;dependencies&quot;: {
+<i>19</i>      &quot;@matka/logger&quot;: &quot;workspace:*&quot;,
+<i>20</i>      &quot;@matka/services&quot;: &quot;workspace:*&quot;,
+<i>21</i>      &quot;@matka/trpc&quot;: &quot;workspace:*&quot;,
+<i>22</i>      &quot;@trpc/server&quot;: &quot;^11&quot;,
+<i>23</i>      &quot;@hono/node-server&quot;: &quot;^1.19.0&quot;,
+<i>24</i>      &quot;hono&quot;: &quot;^4&quot;,
+<i>25</i>      &quot;zod&quot;: &quot;^4&quot;
+<i>26</i>    }
+<i>27</i>  }</pre><p>Required imports. workspace:* selects a local package. External libraries use the version ranges shown here. </p></div></article><article id="apps-server-tsconfig.build.json"><h2>apps/server/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: false
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-server-tsconfig.json"><h2>apps/server/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;rewriteRelativeImportExtensions&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="apps-web-app-error.tsx"><h2>apps/web/app/error.tsx</h2><p>A route error can replace the page.</p><div><pre><i> 1</i>  &quot;use client&quot;;
+<i> 2</i>  export default function ErrorPage() {
+<i> 3</i>    return (
+<i> 4</i>      &lt;main className=&quot;grid min-h-dvh place-items-center bg-background p-6 text-foreground&quot;&gt;
+<i> 5</i>        &lt;h1 className=&quot;text-heading font-semibold&quot;&gt;
+<i> 6</i>          Matka could not load this page.
+<i> 7</i>        &lt;/h1&gt;
+<i> 8</i>      &lt;/main&gt;
+<i> 9</i>    );
+<i>10</i>  }</pre><p>This client error boundary shows fixed copy without exposing exceptions or sensitive data.</p></div></article><article id="apps-web-app-global-error.tsx"><h2>apps/web/app/global-error.tsx</h2><p>An error in the root layout needs an independent document.</p><div><pre><i> 1</i>  &quot;use client&quot;;
+<i> 2</i>  import ErrorPage from &quot;./error&quot;;
+<i> 3</i>  import &quot;./style.css&quot;;
+<i> 4</i>  export default function GlobalError() {
+<i> 5</i>    return (
+<i> 6</i>      &lt;html lang=&quot;en&quot; className=&quot;scheme-dark bg-background text-foreground&quot;&gt;
+<i> 7</i>        &lt;body&gt;
+<i> 8</i>          &lt;ErrorPage /&gt;
+<i> 9</i>        &lt;/body&gt;
+<i>10</i>      &lt;/html&gt;
+<i>11</i>    );
+<i>12</i>  }</pre><p>Supply html, body, dark styling and the same error content because the usual layout may have failed.</p></div></article><article id="apps-web-app-not-found.tsx"><h2>apps/web/app/not-found.tsx</h2><p>Next renders this for a missing route.</p><div><pre><i> 1</i>  export default function NotFound() {
+<i> 2</i>    return (
+<i> 3</i>      &lt;main className=&quot;grid min-h-dvh place-items-center bg-background p-6 text-foreground&quot;&gt;
+<i> 4</i>        &lt;h1 className=&quot;text-heading font-semibold&quot;&gt;Page not found&lt;/h1&gt;
+<i> 5</i>      &lt;/main&gt;
+<i> 6</i>    );
+<i> 7</i>  }</pre><p>Keep the page dark, center the heading and make the missing-page state explicit.</p></div></article><article id="apps-web-package.json"><h2>apps/web/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/web&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/web is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;dev&quot;: &quot;next dev -H 127.0.0.1 --webpack&quot;,
+<i> 7</i>      &quot;build&quot;: &quot;next build --webpack&quot;,
+<i> 8</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i> 9</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i>10</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i>11</i>      &quot;test&quot;: &quot;vitest run&quot;
+<i>12</i>    },</pre><p>Each key names a command that runs in this directory. Next development binds to loopback. Both build and development select webpack.</p></div><div><pre><i>13</i>    &quot;dependencies&quot;: {
+<i>14</i>      &quot;react&quot;: &quot;19.3.1&quot;,
+<i>15</i>      &quot;react-dom&quot;: &quot;19.3.1&quot;,
+<i>16</i>      &quot;next&quot;: &quot;16.5.3&quot;,
+<i>17</i>      &quot;@matka/trpc&quot;: &quot;workspace:*&quot;,
+<i>18</i>      &quot;@matka/design-tokens&quot;: &quot;workspace:*&quot;,
+<i>19</i>      &quot;@matka/welcome&quot;: &quot;workspace:*&quot;
+<i>20</i>    },</pre><p>Required imports. workspace:* selects a local package. External libraries use the version ranges shown here. </p></div><div><pre><i>21</i>    &quot;devDependencies&quot;: {
+<i>22</i>      &quot;@types/react&quot;: &quot;^19.3.0&quot;,
+<i>23</i>      &quot;@types/react-dom&quot;: &quot;^19&quot;,
+<i>24</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>25</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;,
+<i>26</i>      &quot;@testing-library/react&quot;: &quot;^16&quot;,
+<i>27</i>      &quot;@testing-library/dom&quot;: &quot;^10&quot;,
+<i>28</i>      &quot;jsdom&quot;: &quot;^27&quot;,
+<i>29</i>      &quot;tailwindcss&quot;: &quot;^4.1.0&quot;,
+<i>30</i>      &quot;@tailwindcss/postcss&quot;: &quot;^4.1.0&quot;,
+<i>31</i>      &quot;postcss&quot;: &quot;^8.5.0&quot;
+<i>32</i>    }
+<i>33</i>  }</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div></article><article id="apps-web-postcss.config.mjs"><h2>apps/web/postcss.config.mjs</h2><p>Next processes CSS through PostCSS.</p><div><pre><i> 1</i>  export default { plugins: { &quot;@tailwindcss/postcss&quot;: {} } };</pre><p>Enable the Tailwind 4 PostCSS plugin with default options.</p></div></article><article id="apps-web-tsconfig.json"><h2>apps/web/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;module&quot;: &quot;ESNext&quot;,
+<i> 5</i>      &quot;moduleResolution&quot;: &quot;bundler&quot;,
+<i> 6</i>      &quot;jsx&quot;: &quot;react-jsx&quot;,
+<i> 7</i>      &quot;lib&quot;: [&quot;dom&quot;, &quot;dom.iterable&quot;, &quot;esnext&quot;],
+<i> 8</i>      &quot;allowJs&quot;: true,
+<i> 9</i>      &quot;noEmit&quot;: true,
+<i>10</i>      &quot;esModuleInterop&quot;: true,
+<i>11</i>      &quot;isolatedModules&quot;: true,
+<i>12</i>      &quot;incremental&quot;: true,
+<i>13</i>      &quot;plugins&quot;: [{ &quot;name&quot;: &quot;next&quot; }]
+<i>14</i>    },
+<i>15</i>    &quot;include&quot;: [
+<i>16</i>      &quot;next-env.d.ts&quot;,
+<i>17</i>      &quot;**/*.ts&quot;,
+<i>18</i>      &quot;**/*.tsx&quot;,
+<i>19</i>      &quot;.next/types/**/*.ts&quot;,
+<i>20</i>      &quot;.next/dev/types/**/*.ts&quot;
+<i>21</i>    ],
+<i>22</i>    &quot;exclude&quot;: [&quot;node_modules&quot;]
+<i>23</i>  }</pre><p>module — emit ES modules for the bundler. moduleResolution — resolve imports as a bundler would. jsx — transform JSX using the modern React runtime. lib — select built-in API declarations. allowJs — include JavaScript. noEmit — leave output generation to another tool. esModuleInterop — ease CommonJS interop. isolatedModules — check that files can be transpiled independently. incremental — cache compiler work. plugins — provide Next-specific editor support. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-design-tokens-package.json"><h2>packages/design-tokens/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/design-tokens&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/design-tokens is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json &amp;&amp; node generate.mjs&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i>10</i>      &quot;test&quot;: &quot;vitest run&quot;
+<i>11</i>    },</pre><p>Each key names a command that runs in this directory. Compile first, then run the CSS generator only after compilation succeeds.</p></div><div><pre><i>12</i>    &quot;devDependencies&quot;: {
+<i>13</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>14</i>      &quot;@types/node&quot;: &quot;^24&quot;,
+<i>15</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;
+<i>16</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>17</i>    &quot;exports&quot;: {
+<i>18</i>      &quot;.&quot;: &quot;./dist/index.js&quot;,
+<i>19</i>      &quot;./theme.css&quot;: &quot;./dist/theme.css&quot;
+<i>20</i>    }
+<i>21</i>  }</pre><p>The dot means the public package root. A named subpath exposes only that additional artifact. These output paths must exist before importing.</p></div></article><article id="packages-design-tokens-tsconfig.build.json"><h2>packages/design-tokens/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-design-tokens-tsconfig.json"><h2>packages/design-tokens/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;rewriteRelativeImportExtensions&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-logger-package.json"><h2>packages/logger/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/logger&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/logger is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;,
+<i>10</i>      &quot;test&quot;: &quot;vitest run&quot;
+<i>11</i>    },</pre><p>Each key names a command that runs in this directory. tsc produces dist. --noEmit only checks types. ESLint rejects warnings. A test script, when present, runs Vitest once.</p></div><div><pre><i>12</i>    &quot;devDependencies&quot;: {
+<i>13</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>14</i>      &quot;@types/node&quot;: &quot;^24&quot;,
+<i>15</i>      &quot;vitest&quot;: &quot;^4.0.0&quot;
+<i>16</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>17</i>    &quot;exports&quot;: {
+<i>18</i>      &quot;.&quot;: &quot;./dist/index.js&quot;
+<i>19</i>    }
+<i>20</i>  }</pre><p>The dot means the public package root. A named subpath exposes only that additional artifact. These output paths must exist before importing.</p></div></article><article id="packages-logger-tsconfig.build.json"><h2>packages/logger/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-logger-tsconfig.json"><h2>packages/logger/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;rewriteRelativeImportExtensions&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-services-package.json"><h2>packages/services/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/services&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/services is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;
+<i>10</i>    },</pre><p>Each key names a command that runs in this directory. tsc produces dist. --noEmit only checks types. ESLint rejects warnings. A test script, when present, runs Vitest once.</p></div><div><pre><i>11</i>    &quot;devDependencies&quot;: {
+<i>12</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;,
+<i>13</i>      &quot;@types/node&quot;: &quot;^24&quot;
+<i>14</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>15</i>    &quot;exports&quot;: {
+<i>16</i>      &quot;.&quot;: &quot;./dist/index.js&quot;
+<i>17</i>    }
+<i>18</i>  }</pre><p>The dot means the public package root. A named subpath exposes only that additional artifact. These output paths must exist before importing.</p></div></article><article id="packages-services-tsconfig.build.json"><h2>packages/services/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-services-tsconfig.json"><h2>packages/services/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;rewriteRelativeImportExtensions&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-trpc-tsconfig.build.json"><h2>packages/trpc/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-trpc-tsconfig.json"><h2>packages/trpc/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: { &quot;rewriteRelativeImportExtensions&quot;: true },
+<i> 4</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 5</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-welcome-package.json"><h2>packages/welcome/package.json</h2><p>Read the scripts as commands, then inspect which dependencies make them possible.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;name&quot;: &quot;@matka/welcome&quot;,
+<i> 3</i>    &quot;private&quot;: true,
+<i> 4</i>    &quot;type&quot;: &quot;module&quot;,</pre><p>@matka/welcome is private. Its name is used by pnpm filters and workspace imports. ES modules use import and export.</p></div><div><pre><i> 5</i>    &quot;scripts&quot;: {
+<i> 6</i>      &quot;build&quot;: &quot;tsc -p tsconfig.build.json&quot;,
+<i> 7</i>      &quot;lint&quot;: &quot;eslint . --max-warnings 0&quot;,
+<i> 8</i>      &quot;lint:fix&quot;: &quot;eslint . --fix&quot;,
+<i> 9</i>      &quot;typecheck&quot;: &quot;tsc --noEmit&quot;
+<i>10</i>    },</pre><p>Each key names a command that runs in this directory. tsc produces dist. --noEmit only checks types. ESLint rejects warnings. A test script, when present, runs Vitest once.</p></div><div><pre><i>11</i>    &quot;devDependencies&quot;: {
+<i>12</i>      &quot;@types/react&quot;: &quot;^19.3.0&quot;,
+<i>13</i>      &quot;react&quot;: &quot;19.3.1&quot;,
+<i>14</i>      &quot;typescript&quot;: &quot;~5.9.3&quot;
+<i>15</i>    },</pre><p>Development tools include the compiler and, where needed, testing libraries and build plugins. @types packages provide declarations rather than implementations.</p></div><div><pre><i>16</i>    &quot;exports&quot;: {
+<i>17</i>      &quot;.&quot;: &quot;./dist/index.js&quot;
+<i>18</i>    },</pre><p>The dot means the public package root. A named subpath exposes only that additional artifact. These output paths must exist before importing.</p></div><div><pre><i>19</i>    &quot;peerDependencies&quot;: {
+<i>20</i>      &quot;react&quot;: &quot;^19.3.1&quot;
+<i>21</i>    }
+<i>22</i>  }</pre><p>The consuming application supplies a compatible React runtime. This helps the component use the same React instance as its parent.</p></div></article><article id="packages-welcome-tsconfig.build.json"><h2>packages/welcome/tsconfig.build.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;./tsconfig.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;outDir&quot;: &quot;dist&quot;,
+<i> 5</i>      &quot;rootDir&quot;: &quot;src&quot;,
+<i> 6</i>      &quot;declaration&quot;: true
+<i> 7</i>    },
+<i> 8</i>    &quot;include&quot;: [&quot;src&quot;]
+<i> 9</i>  }</pre><p>outDir — directory for generated output. rootDir — source root for emitted paths. declaration — controls generation of .d.ts type interfaces. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article><article id="packages-welcome-tsconfig.json"><h2>packages/welcome/tsconfig.json</h2><p>extends loads the base settings before local overrides. Later entries in an array take precedence.</p><div><pre><i> 1</i>  {
+<i> 2</i>    &quot;extends&quot;: &quot;../../tsconfig.base.json&quot;,
+<i> 3</i>    &quot;compilerOptions&quot;: {
+<i> 4</i>      &quot;rewriteRelativeImportExtensions&quot;: true,
+<i> 5</i>      &quot;jsx&quot;: &quot;react-jsx&quot;
+<i> 6</i>    },
+<i> 7</i>    &quot;include&quot;: [&quot;src&quot;, &quot;test&quot;]
+<i> 8</i>  }</pre><p>rewriteRelativeImportExtensions — rewrite relative .ts imports for compiled JS. jsx — transform JSX using the modern React runtime. include selects files and exclude removes matches where specified. Build configs limit the emitted tree to production source.</p></div></article></main><script>
+const links=[...document.querySelectorAll('nav a')];
+document.querySelector('input').oninput=event=>{for(const a of links)a.hidden=!a.textContent.toLowerCase().includes(event.target.value.trim().toLowerCase())}
+function mark(){for(const a of links){if(a.hash===location.hash)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}}
+addEventListener('hashchange',mark);mark();
+</script></html>

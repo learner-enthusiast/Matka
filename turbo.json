@@ -12,6 +12,7 @@
     "@matka/cli#test": { "dependsOn": ["build"] },
     "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true },
     "@matka/server#test": { "dependsOn": ["build"] },
-    "@matka/design-tokens#test": { "dependsOn": ["build"] }
+    "@matka/design-tokens#test": { "dependsOn": ["build"] },
+    "@matka/db#test": { "dependsOn": ["build"] }
   }
 }

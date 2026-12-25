@@ -1,45 +1,16 @@
-import { createAdaptorServer } from "@hono/node-server";
-import { log } from "@matka/logger";
-import { createApp } from "./app.ts";
-import { parseConfig } from "./config.ts";
+import { loadEnvFile } from "node:process";
+import { resolve } from "node:path";
+import { startServer } from "./bootstrap.ts";
 
-function start() {
-  const config = parseConfig(process.env);
-  if (!config.success) {
-    log("invalid configuration");
-    process.exitCode = 1;
-    return;
-  }
-  const server = createAdaptorServer({ fetch: createApp().fetch });
-  let stopping = false;
-  function stop() {
-    if (stopping) return;
-    stopping = true;
-    log("stopping");
-    const deadline = setTimeout(() => {
-      log("shutdown failed");
-      process.exit(1);
-    }, 5000);
-    deadline.unref();
-    server.close((error) => {
-      clearTimeout(deadline);
-      if (error) {
-        log("shutdown failed");
-        process.exitCode = 1;
-      }
-    });
-  }
-  server.on("error", () => {
-    log("listener failed");
-    process.exitCode = 1;
-    if (server.listening) stop();
-  });
-  server.listen(config.data.PORT, config.data.HOST, () => {
-    const address = server.address();
-    if (address && typeof address !== "string")
-      log("listening", { port: address.port });
-  });
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+const rootEnv = resolve(import.meta.dirname, "../../../.env");
+try {
+  loadEnvFile(rootEnv);
+} catch (error) {
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? error.code
+      : undefined;
+  if (code !== "ENOENT") throw error;
 }
-start();
+
+await startServer(process.env);

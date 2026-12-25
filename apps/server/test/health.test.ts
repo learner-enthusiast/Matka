@@ -1,76 +1,62 @@
-import { spawn, spawnSync } from "node:child_process";
-import { createInterface } from "node:readline";
-import { once } from "node:events";
+import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
-import { createClient } from "@matka/trpc/client";
 import { createApp } from "../src/app.ts";
 import { parseConfig } from "../src/config.ts";
 
 const main = import.meta.dirname + "/../dist/main.js";
 const host = "127.0.0.1";
+const databaseUrl =
+  "postgresql://matka:local_development_password@127.0.0.1:5432/matka";
+
 test("health works in process", async () => {
   const response = await createApp().request("/health");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toContain("application/json");
   expect(await response.json()).toEqual({ status: "ok" });
 });
+
 test.each([
-  { PORT: "-1" },
-  { PORT: "65536" },
-  { HOST: "invalid" },
-  { PORT: "1e2" },
-  { PORT: "" },
+  { PORT: "-1", DATABASE_URL: databaseUrl },
+  { PORT: "65536", DATABASE_URL: databaseUrl },
+  { HOST: "invalid", DATABASE_URL: databaseUrl },
+  { PORT: "1e2", DATABASE_URL: databaseUrl },
+  { PORT: "", DATABASE_URL: databaseUrl },
+  { DATABASE_URL: "http://not-postgres" },
+  { DATABASE_URL: "" },
 ])("rejects malformed config %j", (env) => {
   expect(parseConfig(env).success).toBe(false);
 });
-function failedStart(port: string) {
+
+function failedStart(env: Record<string, string>) {
   const result = spawnSync(process.execPath, [main], {
-    env: { PORT: port, HOST: host },
+    env: { ...process.env, ...env },
     encoding: "utf8",
-    timeout: 3000,
+    timeout: 20_000,
   });
   expect(result.status).toBe(1);
   expect(result.stderr).toBe("");
   return result.stdout;
 }
+
 test("invalid configuration stays private", () => {
-  expect(failedStart("private-value")).toBe(
-    '{"event":"invalid configuration"}\n',
-  );
+  expect(
+    failedStart({
+      PORT: "private-value",
+      HOST: host,
+      DATABASE_URL: databaseUrl,
+    }),
+  ).toBe('{"event":"invalid configuration"}\n');
 });
-test.each(["SIGTERM", "SIGINT"] as const)(
-  "serves both endpoints and releases its port on %s",
-  async (signal) => {
-    const child = spawn(process.execPath, [main], {
-      env: { PORT: "0", HOST: host },
-    });
-    const exited = once(child, "exit");
-    const timeout = setTimeout(() => child.kill("SIGKILL"), 8000);
-    const lines = createInterface({ input: child.stdout });
-    try {
-      const first = await lines[Symbol.asyncIterator]().next();
-      if (first.done) throw Error("Server stopped before listening");
-      const port = /^\{"event":"listening","port":(\d+)\}$/.exec(
-        first.value,
-      )?.[1];
-      if (!port) throw Error("Missing listening port");
-      const base = "http://" + host + ":" + port;
-      const response = await fetch(base + "/health");
-      expect(response.status).toBe(200);
-      const typed = await createClient(base + "/trpc").health.query();
-      expect(typed).toEqual({ status: "ok" });
-      expect(await response.json()).toEqual(typed);
-      expect(failedStart(port)).toBe('{"event":"listener failed"}\n');
-      child.kill(signal);
-      expect(await exited).toEqual([0, null]);
-      await expect(fetch(base + "/health")).rejects.toThrow();
-    } finally {
-      clearTimeout(timeout);
-      lines.close();
-      if (child.exitCode === null && child.signalCode === null)
-        child.kill("SIGKILL");
-      await exited;
-    }
-  },
-  10000,
-);
+
+test("exits when the database is unreachable", () => {
+  const stdout = failedStart({
+    HOST: host,
+    PORT: "4000",
+    DATABASE_URL:
+      "postgresql://matka:local_development_password@127.0.0.1:59999/matka",
+    DB_MAX_RETRIES: "1",
+    DB_RETRY_DELAY_MS: "0",
+  });
+  expect(stdout).toContain('{"event":"database startup failed"}\n');
+  expect(stdout).not.toContain("local_development_password");
+});

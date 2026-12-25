@@ -4,9 +4,16 @@ type Event =
   | "listener failed"
   | "request failed"
   | "stopping"
-  | "shutdown failed";
-export function log(event: Event, metadata: { port?: number } = {}) {
-  const { port } = metadata;
+  | "shutdown failed"
+  | "database connecting"
+  | "database connected"
+  | "database connection failed"
+  | "database pool error"
+  | "database closing"
+  | "database startup failed";
+type Metadata = { port?: number; attempt?: number; maxRetries?: number };
+export function log(event: Event, metadata: Metadata = {}) {
+  const { port, attempt, maxRetries } = metadata;
   const safePort =
     typeof port === "number" &&
     Number.isInteger(port) &&
@@ -14,5 +21,24 @@ export function log(event: Event, metadata: { port?: number } = {}) {
     port <= 65535
       ? port
       : undefined;
-  process.stdout.write(JSON.stringify({ event, port: safePort }) + "\n");
+  const safeAttempt =
+    typeof attempt === "number" && Number.isInteger(attempt) && attempt > 0
+      ? attempt
+      : undefined;
+  const safeMaxRetries =
+    typeof maxRetries === "number" &&
+    Number.isInteger(maxRetries) &&
+    maxRetries > 0
+      ? maxRetries
+      : undefined;
+  const payload: {
+    event: Event;
+    port?: number;
+    attempt?: number;
+    maxRetries?: number;
+  } = { event };
+  if (safePort !== undefined) payload.port = safePort;
+  if (safeAttempt !== undefined) payload.attempt = safeAttempt;
+  if (safeMaxRetries !== undefined) payload.maxRetries = safeMaxRetries;
+  process.stdout.write(JSON.stringify(payload) + "\n");
 }

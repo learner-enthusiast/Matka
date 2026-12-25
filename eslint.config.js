@@ -32,6 +32,12 @@ export default [
     },
   },
   {
+    files: ["packages/db/test/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-unsafe-type-assertion": "off",
+    },
+  },
+  {
     files: [
       "apps/{desktop,web,mobile}/**/*.{ts,tsx}",
       "packages/{welcome,design-tokens}/src/**/*.{ts,tsx}",
@@ -45,6 +51,7 @@ export default [
             "@matka/logger",
             "@matka/services",
             "@matka/trpc/server",
+            "@matka/db",
           ],
           patterns: ["node:*", "@matka/server/*"],
         },

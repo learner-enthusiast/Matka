@@ -1,4 +1,6 @@
-Matka-Codex-*.md
+plan/Matka-Codex-*.md
+graphify-out/
+Matka-code-walkthrough.html
 pnpm-lock.yaml
 **/next-env.d.ts
 **/src-tauri/gen/

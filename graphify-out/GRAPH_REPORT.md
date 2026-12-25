@@ -1,308 +1,323 @@
-# Graph Report - Matka  (2026-12-23)
+# Graph Report - Matka  (2026-12-25)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 87 files · ~36,456 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .css 3, .graphify-bak 1)
 
 ## Summary
-- 628 nodes · 779 edges · 56 communities (47 shown, 9 thin omitted)
+- 758 nodes · 890 edges · 59 communities (50 shown, 9 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 2 edges (avg confidence: 0.85)
-- Token cost: 48,452 input · 815 output
+- Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0d28e36d`
+- Built from commit: `d25e86aa`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Server Package Dependencies
-- Package Build TypeScript Configs
+- server/package.json
+- server/tsconfig.build.json
 - Root Workspace Tooling
 - CI Checks Workflow
 - Design Tokens and NativeWind Tests
 - Mobile Package Dev Dependencies
-- Health Checks and Welcome Pages
-- Desktop Package Dev Dependencies
+- connection.ts
+- desktop/package.json
 - Welcome Package Manifest
 - tRPC Package Manifest
 - Mobile Runtime Dependencies
-- Web Package Dev Dependencies
+- web/package.json
 - Web TypeScript Config
 - Docker Compose Postgres
 - Expo App Configuration
 - Services Package Manifest
 - Base TypeScript Config
 - Mobile App Entry
-- CLI Package and Entry
+- cli/package.json
 - Design Tokens Package Manifest
 - Mobile Package Scripts
 - Logger Package Manifest
-- Web Runtime Dependencies
-- Desktop Package Scripts
+- db/package.json
+- scripts
 - Web Layout and Error Pages
-- Desktop Runtime Dependencies
+- bootstrap.ts
 - Desktop TypeScript Config
-- Dev and Build Scripts A
+- app.ts
 - CLI Build TypeScript Config
 - Metro and NativeWind Setup
 - Mobile TypeScript Config
-- Dev and Build Scripts B
+- jest.nativewind.cjs
 - CLI TypeScript Config
-- Library Package Scripts A
-- Library Package Scripts B
+- db/tsconfig.build.json
+- design-tokens/tsconfig.build.json
 - Welcome TypeScript Config
-- Node Package Dev Dependencies
+- logger/tsconfig.build.json
 - Server TypeScript Config
 - Design Tokens TypeScript Config
 - Logger TypeScript Config
-- Library Scripts Without Tests
+- services/tsconfig.build.json
 - Services TypeScript Config
 - tRPC TypeScript Config
-- Shared TypeScript Config Inheritance
-- Testing Library DOM Dependency
-- React DOM Type Definitions
+- trpc/tsconfig.build.json
+- welcome/tsconfig.build.json
+- devDependencies
 - Mobile Jest Configuration
 - pnpm Workspace Configuration
 - NativeWind Type Declarations
 - Matka Project Root
+- scripts
+- config.ts
+- db/tsconfig.json
 
 ## God Nodes (most connected - your core abstractions)
-1. `typescript` - 22 edges
-2. `scripts` - 15 edges
-3. `@types/node` - 14 edges
-4. `compilerOptions` - 12 edges
-5. `compilerOptions` - 11 edges
-6. `../../tsconfig.base.json` - 11 edges
-7. `scripts` - 10 edges
-8. `expo` - 9 edges
-9. `scripts` - 9 edges
-10. `with` - 9 edges
+1. `scripts` - 18 edges
+2. `compilerOptions` - 12 edges
+3. `compilerOptions` - 11 edges
+4. `scripts` - 10 edges
+5. `with` - 9 edges
+6. `scripts` - 9 edges
+7. `expo` - 9 edges
+8. `postgres` - 8 edges
+9. `scripts` - 7 edges
+10. `scripts` - 7 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `@types/node@^24` --declares--> `@types/node`  [EXTRACTED]
-  apps/server/package.json → package.json
-- `typescript@~5.9.3` --declares--> `typescript`  [EXTRACTED]
-  apps/server/package.json → package.json
-- `typescript@~5.9.3` --declares--> `typescript`  [EXTRACTED]
-  apps/web/package.json → package.json
-- `@types/node@^24` --declares--> `@types/node`  [EXTRACTED]
-  apps/cli/package.json → package.json
-- `@types/node@^24` --declares--> `@types/node`  [EXTRACTED]
-  packages/design-tokens/package.json → package.json
+- `startServer()` --calls--> `parseConfig()`  [EXTRACTED]
+  apps/server/src/bootstrap.ts → apps/server/src/config.ts
+- `startServer()` --calls--> `createApp()`  [EXTRACTED]
+  apps/server/src/bootstrap.ts → apps/server/src/app.ts
+- `Page()` --calls--> `Health()`  [EXTRACTED]
+  apps/web/app/page.tsx → apps/web/app/Health.tsx
+- `GlobalError()` --calls--> `ErrorPage()`  [EXTRACTED]
+  apps/web/app/global-error.tsx → apps/web/app/error.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (56 total, 9 thin omitted)
+## Communities (59 total, 9 thin omitted)
 
-### Community 0 - "Server Package Dependencies"
-Cohesion: 0.06
-Nodes (34): dependencies, hono@^4, @hono/node-server@^1.19.0, @matka/logger@workspace:*, @matka/trpc@workspace:*, zod@^4, devDependencies, @types/node@^24 (+26 more)
+### Community 0 - "server/package.json"
+Cohesion: 0.15
+Nodes (18): dependencies, hono@^4, @hono/node-server@^1.19.0, @matka/db@workspace:*, @matka/services@workspace:*, @matka/trpc@workspace:*, @trpc/server@^11, zod@^4 (+10 more)
 
-### Community 1 - "Package Build TypeScript Configs"
-Cohesion: 0.05
-Nodes (37): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json, compilerOptions (+29 more)
+### Community 1 - "server/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
 ### Community 2 - "Root Workspace Tooling"
-Cohesion: 0.06
-Nodes (34): devDependencies, eslint@^10.17.0, prettier@^3.7.0, turbo@2.11.17, @types/node@^24, typescript@~5.9.3, typescript-eslint@^8.50.0, vitest@^4.0.0 (+26 more)
+Cohesion: 0.11
+Nodes (21): devDependencies, eslint@^10.17.0, prettier@^3.7.0, turbo@2.11.17, @types/node@^24, typescript@~5.9.3, typescript-eslint@^8.50.0, vitest@^4.0.0 (+13 more)
 
 ### Community 3 - "CI Checks Workflow"
 Cohesion: 0.06
 Nodes (36): name, runs-on, steps, timeout-minutes, env, EXPO_NO_TELEMETRY, NEXT_TELEMETRY_DISABLED, jobs (+28 more)
 
 ### Community 4 - "Design Tokens and NativeWind Tests"
-Cohesion: 0.07
-Nodes (13): css, {
-  cssToReactNativeRuntime,
-}, { execFileSync }, { StyleSheet, cssInterop }, { Text, View }, colors, motion, nativeTheme (+5 more)
+Cohesion: 0.11
+Nodes (8): colors, motion, nativeTheme, panelWidth, radii, typeSize, unit, projects
 
 ### Community 5 - "Mobile Package Dev Dependencies"
-Cohesion: 0.12
-Nodes (22): devDependencies, @babel/core@^7.28.0, babel-preset-expo@~58.0.32, jest@^30, jest-expo@~58.0.18, @react-native/jest-preset@0.88.2, react-test-renderer@19.3.0, @testing-library/react-native@^13.3.0 (+14 more)
+Cohesion: 0.10
+Nodes (27): devDependencies, @babel/core@^7.28.0, babel-preset-expo@~58.0.32, jest@^30, jest-expo@~58.0.18, react-dom@19.3.0, @react-native/jest-preset@0.88.2, react-test-renderer@19.3.0 (+19 more)
 
-### Community 6 - "Health Checks and Welcome Pages"
-Cohesion: 0.12
-Nodes (6): root, client, Health(), Page(), Event, log()
+### Community 6 - "connection.ts"
+Cohesion: 0.06
+Nodes (17): root, client, Health(), Page(), connectDatabase(), ConnectDatabaseConfig, DatabaseHandle, DatabaseLogEvent (+9 more)
 
-### Community 7 - "Desktop Package Dev Dependencies"
-Cohesion: 0.13
-Nodes (19): devDependencies, jsdom@^27, tailwindcss@^4.1.0, @tailwindcss/vite@^4.1.0, @tauri-apps/cli@^2, typescript@~5.9.3, vite@^8, vitest@^4.0.0 (+11 more)
+### Community 7 - "desktop/package.json"
+Cohesion: 0.06
+Nodes (44): dependencies, @matka/design-tokens@workspace:*, @matka/welcome@workspace:*, react@19.3.1, react-dom@19.3.1, devDependencies, jsdom@^27, tailwindcss@^4.1.0 (+36 more)
 
 ### Community 8 - "Welcome Package Manifest"
-Cohesion: 0.11
-Nodes (20): @types/react@^19.3.0, @types/react@~19.3.0, @types/react@^19.3.0, @types/react, devDependencies, react@19.3.1, @types/react@^19.3.0, typescript@~5.9.3 (+12 more)
+Cohesion: 0.13
+Nodes (18): devDependencies, react@19.3.1, @types/react@^19.3.0, typescript@~5.9.3, exports, react, @types/react, typescript (+10 more)
 
 ### Community 9 - "tRPC Package Manifest"
-Cohesion: 0.11
-Nodes (20): @matka/services@workspace:*, @trpc/server@^11, @matka/services, @trpc/server, dependencies, @matka/services@workspace:*, @trpc/client@^11, @trpc/server@^11 (+12 more)
+Cohesion: 0.10
+Nodes (23): dependencies, @matka/services@workspace:*, @trpc/client@^11, @trpc/server@^11, devDependencies, @types/node@^24, typescript@~5.9.3, exports (+15 more)
 
 ### Community 10 - "Mobile Runtime Dependencies"
-Cohesion: 0.11
-Nodes (18): dependencies, @expo/dom-webview@~58.0.2, expo-splash-screen@~58.0.16, expo-system-ui@~58.0.7, @matka/design-tokens@workspace:*, react@19.3.0, react-native@0.88.2, react-native-css-interop@0.2.7 (+10 more)
+Cohesion: 0.12
+Nodes (16): dependencies, @expo/dom-webview@~58.0.2, expo-splash-screen@~58.0.16, expo-system-ui@~58.0.7, @matka/design-tokens@workspace:*, react@19.3.0, react-native@0.88.2, react-native-reanimated@4.7.1 (+8 more)
 
-### Community 11 - "Web Package Dev Dependencies"
-Cohesion: 0.15
-Nodes (16): @testing-library/react@^16, devDependencies, jsdom@^27, postcss@^8.5.0, @tailwindcss/postcss@^4.1.0, @testing-library/react@^16, typescript@~5.9.3, vitest@^4.0.0 (+8 more)
+### Community 11 - "web/package.json"
+Cohesion: 0.06
+Nodes (44): dependencies, @matka/design-tokens@workspace:*, @matka/trpc@workspace:*, @matka/welcome@workspace:*, next@16.5.3, react@19.3.1, react-dom@19.3.1, devDependencies (+36 more)
 
 ### Community 12 - "Web TypeScript Config"
-Cohesion: 0.13
-Nodes (14): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+6 more)
+Cohesion: 0.12
+Nodes (15): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+7 more)
 
 ### Community 13 - "Docker Compose Postgres"
-Cohesion: 0.13
-Nodes (14): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, interval, retries, test, timeout, environment (+6 more)
+Cohesion: 0.10
+Nodes (19): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, interval, retries, start_period, test, timeout (+11 more)
 
 ### Community 14 - "Expo App Configuration"
 Cohesion: 0.15
 Nodes (12): backgroundColor, barStyle, barStyle, expo, androidNavigationBar, androidStatusBar, backgroundColor, name (+4 more)
 
 ### Community 15 - "Services Package Manifest"
-Cohesion: 0.19
-Nodes (12): @types/node, typescript, devDependencies, @types/node@^24, typescript@~5.9.3, exports, name, private (+4 more)
+Cohesion: 0.15
+Nodes (14): devDependencies, @types/node@^24, typescript@~5.9.3, exports, @types/node, typescript, name, private (+6 more)
 
 ### Community 16 - "Base TypeScript Config"
 Cohesion: 0.15
 Nodes (12): compilerOptions, exactOptionalPropertyTypes, module, noFallthroughCasesInSwitch, noImplicitOverride, noImplicitReturns, noUncheckedIndexedAccess, resolveJsonModule (+4 more)
 
 ### Community 17 - "Mobile App Entry"
-Cohesion: 0.24
-Nodes (6): App(), Welcome(), react-native-safe-area-context@~5.11.1, { nativeTheme }, react-native, react-native-safe-area-context
-
-### Community 18 - "CLI Package and Entry"
 Cohesion: 0.20
-Nodes (8): bin, matka, name, private, type, version, result, run()
+Nodes (8): App(), Welcome(), react-native-safe-area-context@~5.11.1, @testing-library/react-native@^13.3.0, { nativeTheme }, react-native, react-native-safe-area-context, @testing-library/react-native
+
+### Community 18 - "cli/package.json"
+Cohesion: 0.09
+Nodes (22): bin, matka, devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, @types/node, typescript (+14 more)
 
 ### Community 19 - "Design Tokens Package Manifest"
-Cohesion: 0.20
-Nodes (10): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, ./theme.css, vitest, name (+2 more)
+Cohesion: 0.12
+Nodes (18): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, ./theme.css, @types/node, typescript (+10 more)
 
 ### Community 20 - "Mobile Package Scripts"
 Cohesion: 0.20
 Nodes (10): scripts, android, build, compat, dev, ios, lint, lint:fix (+2 more)
 
 ### Community 21 - "Logger Package Manifest"
-Cohesion: 0.22
-Nodes (9): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, vitest, name, private (+1 more)
+Cohesion: 0.13
+Nodes (17): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, @types/node, typescript, vitest (+9 more)
 
-### Community 22 - "Web Runtime Dependencies"
-Cohesion: 0.22
-Nodes (9): @matka/welcome@workspace:*, dependencies, @matka/design-tokens@workspace:*, @matka/welcome@workspace:*, next@16.5.3, react@19.3.1, @matka/welcome, react (+1 more)
+### Community 22 - "db/package.json"
+Cohesion: 0.09
+Nodes (26): dependencies, drizzle-orm@^0.44.0, pg@^8.16.0, devDependencies, drizzle-kit@^0.31.0, @types/node@^24, @types/pg@^8.15.0, typescript@~5.9.3 (+18 more)
 
-### Community 23 - "Desktop Package Scripts"
-Cohesion: 0.22
-Nodes (9): scripts, build, compile, dev, frontend, lint, lint:fix, test (+1 more)
+### Community 23 - "scripts"
+Cohesion: 0.11
+Nodes (18): scripts, build, check, check:desktop:native, db:down, db:logs, db:up, dev:cli (+10 more)
 
 ### Community 24 - "Web Layout and Error Pages"
 Cohesion: 0.28
 Nodes (4): ErrorPage(), GlobalError(), metadata, viewport
 
-### Community 25 - "Desktop Runtime Dependencies"
-Cohesion: 0.25
-Nodes (8): dependencies, @matka/design-tokens@workspace:*, react@19.3.1, react-dom@19.3.1, react, react-dom@19.3.0, react-dom@19.3.1, react-dom
+### Community 25 - "bootstrap.ts"
+Cohesion: 0.18
+Nodes (9): createApp(), attachShutdown(), defaultDeps, HttpServer, listen(), ServerRuntimeDeps, startServer(), rootEnv (+1 more)
 
 ### Community 26 - "Desktop TypeScript Config"
-Cohesion: 0.25
-Nodes (7): compilerOptions, jsx, module, moduleResolution, types, extends, include
+Cohesion: 0.22
+Nodes (8): compilerOptions, jsx, module, moduleResolution, types, extends, include, ../../tsconfig.base.json
 
-### Community 27 - "Dev and Build Scripts A"
-Cohesion: 0.29
-Nodes (7): scripts, build, dev, lint, lint:fix, test, typecheck
+### Community 27 - "app.ts"
+Cohesion: 0.22
+Nodes (5): @matka/logger@workspace:*, AppRouter, router, t, @matka/logger
 
 ### Community 28 - "CLI Build TypeScript Config"
-Cohesion: 0.29
-Nodes (6): compilerOptions, outDir, rewriteRelativeImportExtensions, rootDir, extends, include
+Cohesion: 0.25
+Nodes (7): compilerOptions, outDir, rewriteRelativeImportExtensions, rootDir, extends, include, ../../tsconfig.base.json
 
 ### Community 29 - "Metro and NativeWind Setup"
 Cohesion: 0.29
 Nodes (6): { getDefaultConfig }, { withNativeWind }, expo@58.1.5, nativewind@^4.2.1, expo, nativewind
 
 ### Community 30 - "Mobile TypeScript Config"
-Cohesion: 0.29
-Nodes (6): compilerOptions, jsx, module, moduleResolution, types, include
+Cohesion: 0.20
+Nodes (9): compilerOptions, jsx, module, moduleResolution, types, extends, include, ../../tsconfig.base.json (+1 more)
 
-### Community 31 - "Dev and Build Scripts B"
-Cohesion: 0.29
-Nodes (7): scripts, build, dev, lint, lint:fix, test, typecheck
+### Community 31 - "jest.nativewind.cjs"
+Cohesion: 0.25
+Nodes (7): css, {
+  cssToReactNativeRuntime,
+}, { execFileSync }, { StyleSheet, cssInterop }, { Text, View }, react-native-css-interop@0.2.7, react-native-css-interop
 
 ### Community 32 - "CLI TypeScript Config"
-Cohesion: 0.33
-Nodes (5): compilerOptions, allowImportingTsExtensions, noEmit, extends, include
+Cohesion: 0.29
+Nodes (6): compilerOptions, allowImportingTsExtensions, noEmit, extends, include, ../../tsconfig.base.json
 
-### Community 33 - "Library Package Scripts A"
-Cohesion: 0.33
-Nodes (6): scripts, build, lint, lint:fix, test, typecheck
+### Community 33 - "db/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
-### Community 34 - "Library Package Scripts B"
-Cohesion: 0.33
-Nodes (6): scripts, build, lint, lint:fix, test, typecheck
+### Community 34 - "design-tokens/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
 ### Community 35 - "Welcome TypeScript Config"
-Cohesion: 0.33
-Nodes (5): compilerOptions, jsx, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.29
+Nodes (6): compilerOptions, jsx, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 36 - "Node Package Dev Dependencies"
-Cohesion: 0.40
-Nodes (5): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, vitest
+### Community 36 - "logger/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
 ### Community 37 - "Server TypeScript Config"
-Cohesion: 0.40
-Nodes (4): compilerOptions, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 38 - "Design Tokens TypeScript Config"
-Cohesion: 0.40
-Nodes (4): compilerOptions, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 39 - "Logger TypeScript Config"
-Cohesion: 0.40
-Nodes (4): compilerOptions, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 40 - "Library Scripts Without Tests"
-Cohesion: 0.40
-Nodes (5): scripts, build, lint, lint:fix, typecheck
+### Community 40 - "services/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
 ### Community 41 - "Services TypeScript Config"
-Cohesion: 0.40
-Nodes (4): compilerOptions, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 42 - "tRPC TypeScript Config"
-Cohesion: 0.40
-Nodes (4): compilerOptions, rewriteRelativeImportExtensions, extends, include
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 43 - "Shared TypeScript Config Inheritance"
-Cohesion: 0.67
-Nodes (3): ../../tsconfig.base.json, extends, expo/tsconfig.base
+### Community 43 - "trpc/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
-### Community 44 - "Testing Library DOM Dependency"
-Cohesion: 0.67
-Nodes (3): @testing-library/dom@^10, @testing-library/dom@^10, @testing-library/dom
+### Community 44 - "welcome/tsconfig.build.json"
+Cohesion: 0.25
+Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
-### Community 45 - "React DOM Type Definitions"
-Cohesion: 0.67
-Nodes (3): @types/react-dom@^19, @types/react-dom@^19, @types/react-dom
+### Community 45 - "devDependencies"
+Cohesion: 0.29
+Nodes (7): devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, @types/node, typescript, vitest
 
 ### Community 46 - "Mobile Jest Configuration"
 Cohesion: 0.67
 Nodes (3): jest, preset, setupFilesAfterEnv
 
+### Community 56 - "scripts"
+Cohesion: 0.29
+Nodes (7): scripts, build, dev, lint, lint:fix, test, typecheck
+
+### Community 57 - "config.ts"
+Cohesion: 0.33
+Nodes (4): parseConfig(), postgresUrl, schema, ServerConfig
+
+### Community 58 - "db/tsconfig.json"
+Cohesion: 0.33
+Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
+
 ## Knowledge Gaps
-- **2 isolated node(s):** `expo/tsconfig.base`, `matka`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 311 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **21 isolated node(s):** `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka`, `../../tsconfig.base.json`, `expo/tsconfig.base` (+16 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 365 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `typescript` connect `Services Package Manifest` to `Server Package Dependencies`, `Root Workspace Tooling`, `Node Package Dev Dependencies`, `Mobile Package Dev Dependencies`, `Desktop Package Dev Dependencies`, `Welcome Package Manifest`, `tRPC Package Manifest`, `Web Package Dev Dependencies`, `CLI Package and Entry`, `Design Tokens Package Manifest`, `Logger Package Manifest`?**
-  _High betweenness centrality (0.257) - this node is a cross-community bridge._
-- **What connects `expo/tsconfig.base`, `matka` to the rest of the system?**
-  _2 weakly-connected nodes found - possible missing edges._
-- **Should `Server Package Dependencies` be split into smaller, more focused modules?**
-  _Cohesion score 0.05782312925170068 - nodes in this community are weakly interconnected._
-- **Why does `@types/node` connect `Services Package Manifest` to `Server Package Dependencies`, `Root Workspace Tooling`, `Node Package Dev Dependencies`, `tRPC Package Manifest`, `CLI Package and Entry`, `Design Tokens Package Manifest`, `Logger Package Manifest`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
-- **Should `Package Build TypeScript Configs` be split into smaller, more focused modules?**
-  _Cohesion score 0.046511627906976744 - nodes in this community are weakly interconnected._
-- **Why does `react-native` connect `Mobile App Entry` to `Mobile Runtime Dependencies`, `Design Tokens and NativeWind Tests`, `Mobile Package Dev Dependencies`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `react-native` connect `Mobile App Entry` to `Mobile Runtime Dependencies`, `Mobile Package Dev Dependencies`, `jest.nativewind.cjs`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+- **What connects `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka` to the rest of the system?**
+  _21 weakly-connected nodes found - possible missing edges._
+- **Should `server/package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.14619883040935672 - nodes in this community are weakly interconnected._
+- **Why does `@trpc/client` connect `tRPC Package Manifest` to `app.ts`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `Root Workspace Tooling` be split into smaller, more focused modules?**
-  _Cohesion score 0.06156156156156156 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10869565217391304 - nodes in this community are weakly interconnected._
+- **Why does `@matka/db` connect `server/package.json` to `bootstrap.ts`, `connection.ts`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Should `CI Checks Workflow` be split into smaller, more focused modules?**
+  _Cohesion score 0.06456456456456457 - nodes in this community are weakly interconnected._

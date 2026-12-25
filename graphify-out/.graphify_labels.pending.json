@@ -1,0 +1,23 @@
+{
+  "0": "server/package.json",
+  "1": "server/tsconfig.build.json",
+  "6": "connection.ts",
+  "7": "desktop/package.json",
+  "11": "web/package.json",
+  "18": "cli/package.json",
+  "22": "db/package.json",
+  "23": "scripts",
+  "25": "bootstrap.ts",
+  "27": "app.ts",
+  "31": "jest.nativewind.cjs",
+  "33": "db/tsconfig.build.json",
+  "34": "design-tokens/tsconfig.build.json",
+  "36": "logger/tsconfig.build.json",
+  "40": "services/tsconfig.build.json",
+  "43": "trpc/tsconfig.build.json",
+  "44": "welcome/tsconfig.build.json",
+  "45": "devDependencies",
+  "56": "scripts",
+  "57": "config.ts",
+  "58": "db/tsconfig.json"
+}

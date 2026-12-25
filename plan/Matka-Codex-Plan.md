@@ -7,7 +7,7 @@ Build a TypeScript app that lets a developer opt individual Claude Code and Code
 Give Codex this file as context in the Matka repository. Paste this prompt, replacing the number for each subsequent task. If the repository already has a scaffold, still begin with 01. Keep the checklist in the repository so a fresh Codex session can resume.
 
 ```text
-Read Matka-Codex-Plan.md and the repository's AGENTS.md files.
+Read plan/Matka-Codex-Plan.md and the repository's AGENTS.md files.
 Implement ONLY task 01. Follow the shared engineering rules in this plan.
 Inspect the working tree and existing tests first. Preserve user changes.
 If the task is already complete, verify it and skip duplicate work.

@@ -2,7 +2,7 @@
 
 Act as the senior TypeScript engineer working in my Matka repository. Implement the foundation, run it, test it, fix problems and document the result. A written implementation plan alone is insufficient.
 
-Read the applicable AGENTS.md files and Matka-Codex-Plan.md, including the shared engineering rules, transport decisions and all four foundation tasks. Look at docs/build-progress.md if present. The single-task prompt inside the plan is an example. For this run I authorize Tasks 01, 02, 03 and 04 in order. Continue through all four without waiting for routine confirmation between them. Stop before Task 05.
+Read the applicable AGENTS.md files and plan/Matka-Codex-Plan.md, including the shared engineering rules, transport decisions and all four foundation tasks. Look at docs/build-progress.md if present. The single-task prompt inside the plan is an example. For this run I authorize Tasks 01, 02, 03 and 04 in order. Continue through all four without waiting for routine confirmation between them. Stop before Task 05.
 
 Use the attached plan's four-app scope unless my message explicitly requests the five-app variant described at the end of this prompt. The four-app foundation consists of a CLI, Tauri desktop client, Expo React Native mobile client and Node/Hono server. The five-app variant adds a minimal Next.js client and a typed health check. Follow only the selected scope. Keep the plan file unchanged.
 
