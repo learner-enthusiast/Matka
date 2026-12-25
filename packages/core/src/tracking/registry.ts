@@ -4,6 +4,7 @@ import {
   type AgentKind,
   type AgentStatus,
   type ControlAction,
+  type HookName,
   type LocalErrorCode,
   type Observation,
   type SessionEvent,
@@ -58,7 +59,22 @@ export class TrackingError extends Error {
   }
 }
 
+export type RunEnd = "session_ended" | "resumed" | "untracked" | "expired";
+/**
+ * Follows tracked runs, synchronously and in order. A run can end more than
+ * once, for example when an ended one is untracked later.
+ */
+export type RunListener = {
+  event: (
+    event: SessionEvent,
+    status: AgentStatus,
+    hook: HookName | undefined,
+  ) => void;
+  ended: (runId: string, reason: RunEnd) => void;
+};
+
 type Options = {
+  listener?: RunListener;
   now?: () => number;
   newId: () => string;
   /** Folder names are dropped on arrival unless this is set. */
@@ -79,9 +95,11 @@ export class SessionRegistry {
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly keepProjectNames: boolean;
+  private readonly listener: RunListener | undefined;
   constructor(options: Options) {
     this.now = options.now ?? Date.now;
     this.newId = options.newId;
+    this.listener = options.listener;
     this.keepProjectNames = options.keepProjectNames ?? false;
   }
 
@@ -129,6 +147,11 @@ export class SessionRegistry {
     return this.start(session);
   }
 
+  /** The session a selector names, without changing anything. */
+  get(selector: SessionSelector): SessionView {
+    return this.view(this.find(selector));
+  }
+
   untrack(selector: SessionSelector): Change {
     return this.stop(this.find(selector));
   }
@@ -162,8 +185,15 @@ export class SessionRegistry {
   /** Forgets the run and everything collected for it, at once. */
   private stop(session: Session): Change {
     const changed = session.run !== undefined;
+    this.close(session, "untracked");
     session.run = undefined;
     return this.changeOf(session, changed);
+  }
+
+  private close({ run }: Session, reason: RunEnd) {
+    if (!run) return;
+    run.active = false;
+    this.listener?.ended(run.id, reason);
   }
 
   private apply(id: string, observation: Observation): Session | undefined {
@@ -183,7 +213,8 @@ export class SessionRegistry {
         (session.status === "ended" && at > session.statusAt));
     if (!session || reopened) {
       // The same conversation in a new instance starts untracked.
-      if (!session && !this.makeRoom()) return undefined;
+      if (session) this.close(session, "resumed");
+      else if (!this.makeRoom()) return undefined;
       session = this.open(observation, at);
       this.isRepeat(session, id, event?.type, toolCallId);
       this.sessions.set(key, session);
@@ -201,16 +232,18 @@ export class SessionRegistry {
     const { run } = session;
     if (!run?.active) return session;
     run.seq += 1n;
-    run.events.push({
+    const entry: SessionEvent = {
       v: LOCAL_PROTOCOL_VERSION,
       id,
       runId: run.id,
       seq: run.seq.toString(),
       occurredAt: observation.occurredAt,
       event,
-    });
+    };
+    run.events.push(entry);
     if (run.events.length > limits.eventsPerRun) run.events.shift();
-    if (session.status === "ended") run.active = false;
+    this.listener?.event(entry, session.status, observation.hook);
+    if (session.status === "ended") this.close(session, "session_ended");
     return session;
   }
 
@@ -271,14 +304,17 @@ export class SessionRegistry {
     this.now() - session.lastSeenAt > limits.staleMs;
 
   private prune() {
-    for (const [key, { run, status, lastSeenAt }] of this.sessions) {
+    for (const [key, session] of this.sessions) {
+      const { run, status, lastSeenAt } = session;
       const age = this.now() - lastSeenAt;
       const limit = run
         ? limits.trackedMs
         : status === "ended"
           ? limits.endedMs
           : limits.untrackedMs;
-      if (age > limit) this.sessions.delete(key);
+      if (age <= limit) continue;
+      this.close(session, "expired");
+      this.sessions.delete(key);
     }
   }
 
@@ -292,7 +328,9 @@ export class SessionRegistry {
         (!quietest || entry[1].lastSeenAt < quietest[1].lastSeenAt)
       )
         quietest = entry;
-    return quietest ? this.sessions.delete(quietest[0]) : false;
+    if (!quietest) return false;
+    this.close(quietest[1], "expired");
+    return this.sessions.delete(quietest[0]);
   }
 
   private changeOf(session: Session, changed: boolean): Change {

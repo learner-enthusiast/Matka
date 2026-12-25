@@ -4,6 +4,7 @@ export {
   type DeviceAuthConfig,
 } from "./device-auth.service.ts";
 export { DeviceService } from "./device.service.ts";
+export { IngestionService } from "./ingestion.service.ts";
 export type {
   DevicePrincipal,
   HumanPrincipal,

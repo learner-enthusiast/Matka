@@ -1,0 +1,190 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { deepStrictEqual, ok } from "node:assert/strict";
+import { createAdaptorServer } from "@hono/node-server";
+import { eq, schema } from "@matka/db/testing";
+import { ingestRequestSchema, paths } from "@matka/protocol";
+import { buildHarness, disposableDatabase } from "../helpers/harness.ts";
+
+/**
+ * Real agent binaries → real hooks → daemon → SQLite → HTTP → PostgreSQL.
+ *
+ *   node --env-file=.env apps/server/test/live/cloud-lab.ts claude|codex [--record]
+ *
+ * The agents run without network in the namespace of scripts/agent-probe. A
+ * Unix socket in a shared directory is their only way to this server. Two
+ * things are simulated: the model's answers and the Clerk identity that
+ * approves the pairing.
+ */
+const [agent, record] = process.argv.slice(2);
+if (agent !== "claude" && agent !== "codex")
+  throw new Error("Usage: cloud-lab.ts claude|codex [--record]");
+const probe = resolve(import.meta.dirname, "../../../../scripts/agent-probe");
+/** The hooks that Matka installs. The lab itself listens to more. */
+const { adapters } = await import("../../../../packages/adapters/src/index.ts");
+const adapter = adapters[agent === "claude" ? "claude_code" : "codex"];
+const installed = new Set<string>(adapter.hooks.map(({ event }) => event));
+
+type Observed = {
+  idA: string;
+  idB: string;
+  sharedAt: number;
+  project: string;
+  /** Lines of `matka events`: sequence, time, meaning. */
+  journal: string[];
+  hooks: { label: string; at: number; session: string }[];
+};
+type Report = {
+  version: string;
+  results: Record<string, Record<string, unknown>>;
+};
+
+const bridge = mkdtempSync(join(tmpdir(), "matka-lab-"));
+const { database, cleanup } = await disposableDatabase();
+const requests: { path: string; status: number; body: string }[] = [];
+const api = buildHarness(database, { pollIntervalSeconds: 1 });
+const server = createAdaptorServer({
+  fetch: async (request, env) => {
+    const { pathname: path } = new URL(request.url);
+    const body = await request.clone().text();
+    const response = await api.app.fetch(request, env);
+    requests.push({ path, status: response.status, body });
+    return response;
+  },
+}) as Server;
+
+try {
+  server.listen(join(bridge, "server.sock"));
+  await once(server, "listening");
+  const lab = spawn(
+    process.execPath,
+    [
+      ...[join(probe, "lab/launch.ts"), agent, "slowCloudSharesOnlyA"],
+      ...["--shards", "1", "--out", join(bridge, "out")],
+    ],
+    { env: { ...process.env, LAB_BRIDGE: bridge }, stdio: "inherit" },
+  );
+  const exited = once(lab, "exit");
+  const codeFile = join(bridge, "code");
+  while (!existsSync(codeFile) && lab.exitCode === null)
+    await new Promise((done) => setTimeout(done, 100));
+  if (existsSync(codeFile))
+    await api
+      .human("lab")
+      .deviceAuth.approve.mutate(
+        await api.review("lab", readFileSync(codeFile, "utf8")),
+      );
+  const [code] = (await exited) as [number | null];
+  ok(code === 0, "The lab failed");
+  const read = (path: string) =>
+    JSON.parse(readFileSync(join(bridge, path), "utf8")) as unknown;
+  const report = read(`out/${agent}-slowCloudSharesOnlyA.json`) as Report;
+  const seen = read("observed.json") as Observed;
+
+  const rows = await database.db
+    .select()
+    .from(schema.events)
+    .innerJoin(schema.sessions, eq(schema.events.sessionId, schema.sessions.id))
+    .orderBy(schema.events.seq);
+  const [start, ...events] = rows.map((row) => row.events);
+  const sessions = await database.db.select().from(schema.sessions);
+  deepStrictEqual(
+    sessions.map(({ agentSessionId, endReason, status }) => [
+      ...[agentSessionId, endReason, status],
+    ]),
+    [[seen.idA, "session_ended", "ended"]],
+    "Exactly one run, of session A, ended by the agent",
+  );
+  deepStrictEqual(
+    rows.map((row) => row.events.seq),
+    rows.map((_, index) => BigInt(index + 1)),
+  );
+  ok(start?.type === "tracking.started");
+
+  // Hooks that the lab recorded itself, independently of Matka.
+  const hooks = seen.hooks.filter(
+    ({ at, label, session }) =>
+      at >= seen.sharedAt && session === seen.idA && installed.has(label),
+  );
+  const beforeResume = hooks.slice(
+    0,
+    hooks.findIndex(({ label }) => label === "SessionEnd") + 1,
+  );
+  const sources = events.map(({ payload }) => payload.data["source"]);
+  deepStrictEqual(
+    sources,
+    beforeResume.map(({ label }) => label),
+  );
+  // The local journal began earlier, so its end must be the same.
+  deepStrictEqual(
+    seen.journal.slice(-events.length).map((line) => line.split("  ")[1]),
+    events.map(({ occurredAt }) => occurredAt.toISOString()),
+  );
+  const sent = requests.filter(({ path }) => path === paths.events);
+  const sentIds = new Set(
+    sent.flatMap(({ body }) =>
+      ingestRequestSchema.parse(JSON.parse(body)).events.map(({ id }) => id),
+    ),
+  );
+  deepStrictEqual(sentIds, new Set(rows.map((row) => row.events.id)));
+
+  // B did the same work at the same time.
+  const hooksOfB = seen.hooks.filter(({ session }) => session === seen.idB);
+  ok(hooksOfB.length >= beforeResume.length);
+  const wire = requests.map(({ body }) => body).join("\n");
+  for (const secret of [
+    ...[seen.idB, seen.project, "LAB:", "PRIVATE-CONTENT", "notes.txt"],
+    ...["made.txt", "sample.test", "synthetic"],
+  ])
+    ok(!wire.includes(secret), "Sent: " + secret);
+
+  const delays = rows
+    .map(({ events: { occurredAt, receivedAt } }) => +receivedAt - +occurredAt)
+    .sort((a, b) => a - b);
+  console.log(
+    `Hook to database: median ${String(delays[delays.length >> 1])} ms`,
+  );
+  const evidence = {
+    agent,
+    version: report.version,
+    real: "agent binary, hooks, CLI, daemon, SQLite, HTTP, PostgreSQL",
+    simulated: "model answers, Clerk identity",
+    ...report.results["slowCloudSharesOnlyA"],
+    rowsOfA: rows.map(({ events: { seq, type, payload } }) =>
+      [
+        ...[seq, type, payload.data["source"], payload.data["status"]],
+        ...(payload.data["category"] ? [payload.data["category"]] : []),
+      ].join(" "),
+    ),
+    hooksOfA: beforeResume.length,
+    hooksOfB: hooksOfB.length,
+    rowsOfB: sessions.filter((row) => row.agentSessionId === seen.idB).length,
+    requestsWithEvents: sent.length,
+    endReason: sessions[0]?.endReason,
+  };
+  console.log(JSON.stringify(evidence, null, 2));
+  if (record === "--record") {
+    const directory = join(probe, "fixtures", agent);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, "evidence-cloud.json"),
+      JSON.stringify(evidence, null, 2) + "\n",
+    );
+  }
+} finally {
+  server.closeAllConnections();
+  server.close();
+  await cleanup();
+  rmSync(bridge, { recursive: true, force: true });
+}

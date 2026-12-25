@@ -19,12 +19,20 @@ export const claudeCode: Adapter = {
   name: "Claude Code",
   command: "/matka",
   verifiedVersion: "2.1.358",
+  capabilities: {
+    toolFailure: true,
+    turnFailure: true,
+    hostedTools: true,
+    remoteIntervention: false,
+  },
   hooks: [
-    ...[
-      ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
-      ...["PostToolUseFailure", "PermissionRequest", "SubagentStart"],
-      ...["SubagentStop", "Stop", "StopFailure"],
-    ].map((event) => ({ event, timeoutSeconds: 5 })),
+    ...(
+      [
+        ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
+        ...["PostToolUseFailure", "PermissionRequest", "SubagentStart"],
+        ...["SubagentStop", "Stop", "StopFailure"],
+      ] as const
+    ).map((event) => ({ event, timeoutSeconds: 5 })),
     { event: "UserPromptExpansion", matcher: "matka", timeoutSeconds: 5 },
     { event: "Interrupt", timeoutSeconds: 3 },
     { event: "SessionEnd", timeoutSeconds: 3 },

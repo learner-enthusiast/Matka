@@ -2,6 +2,7 @@ import { adapters } from "@matka/adapters";
 import { agentKindSchema } from "@matka/protocol";
 import { access } from "node:fs/promises";
 import { z } from "zod";
+import { syncLine } from "../commands/sharing.ts";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { endpoint } from "../local/transport.ts";
 import { detect, type SetupEnvironment, type Support } from "./agents.ts";
@@ -28,12 +29,12 @@ const versionNote = (support: Support, verified: string) => {
 
 export async function daemonLine(client: DaemonClient, signal?: AbortSignal) {
   try {
-    const { sessions, tracked } = await client.request(
+    const { sessions, tracked, sync } = await client.request(
       ...(["status", {}, { ...(signal ? { signal } : {}) }] as const),
     );
-    return good(
-      `Daemon: running, ${String(sessions)} open ${sessions === 1 ? "session" : "sessions"} seen, ${String(tracked)} tracked.`,
-    );
+    const daemon = `Daemon: running, ${String(sessions)} open ${sessions === 1 ? "session" : "sessions"} seen, ${String(tracked)} tracked.`;
+    const text = `${daemon}\n${syncLine(sync)}`;
+    return sync.state === "paused" || sync.blocked ? bad(text) : good(text);
   } catch (error) {
     if (!(error instanceof DaemonError)) throw error;
     return error.code === "not_running"

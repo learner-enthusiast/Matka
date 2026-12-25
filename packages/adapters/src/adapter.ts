@@ -2,6 +2,7 @@ import {
   agentSessionIdSchema,
   observationSchema,
   type AgentKind,
+  type HookName,
   type ControlAction,
   type LifecycleEvent,
   type Observation,
@@ -21,9 +22,24 @@ export type Outcome =
     }
   | { kind: "ignored"; reason: Ignored };
 
+/**
+ * What the agent can tell or do, from the lab and its documentation. A false
+ * value means that Matka knows nothing about it, not that it is fine.
+ */
+export type Capabilities = {
+  /** Failed tools are reported apart from successful ones. */
+  toolFailure: boolean;
+  /** A turn that ends in a model error is reported. */
+  turnFailure: boolean;
+  /** Every tool runs hooks, including those hosted by the provider. */
+  hostedTools: boolean;
+  /** Answering or waking a session from outside. Not implemented. */
+  remoteIntervention: false;
+};
+
 /** One hook to register in the agent's settings. */
 export type HookRegistration = {
-  event: string;
+  event: HookName;
   /** Limits the hook to one command name, where the agent supports it. */
   matcher?: string;
   timeoutSeconds: number;
@@ -37,6 +53,7 @@ export type Adapter = {
   /** The version the lab verified. See docs/agent-capabilities.md. */
   verifiedVersion: string;
   hooks: readonly HookRegistration[];
+  capabilities: Capabilities;
   /** Verified gaps, in words a person can act on. */
   limitations: readonly string[];
   normalize: (event: string, payload: unknown, now?: Date) => Outcome;
@@ -118,6 +135,7 @@ export function createNormalizer(
         sessionId: parsed.session_id,
         ...projectLabel(parsed.cwd),
         occurredAt: now.toISOString(),
+        hook: event,
         ...("event" in result && result.event ? { event: result.event } : {}),
         ...(parsed.tool_use_id ? { toolCallId: parsed.tool_use_id } : {}),
       });

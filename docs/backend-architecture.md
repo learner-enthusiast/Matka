@@ -61,7 +61,7 @@ return this.db.transaction(async (tx) => {
 });
 ```
 
-Lock authorization requests first, then the device, then its credentials. Credential times use `clock_timestamp()`, because `now()` is fixed before a transaction waits for its locks.
+Lock authorization requests first, then the device, then its credentials, then its sessions. Ingestion takes a weaker lock on the device (`FOR NO KEY UPDATE`), so it waits for a revocation, and a revocation waits for it. Credential times use `clock_timestamp()`, because `now()` is fixed before a transaction waits for its locks.
 
 ## Errors
 

@@ -76,7 +76,7 @@ stateDiagram-v2
 - **Redemption.** One transaction locks the request, creates or updates the device, revokes older credentials, stores the new digest and marks the request consumed.
 - **Ownership.** Devices are matched by owner and machine ID together. The same machine ID under another account creates a separate device.
 - **Pairing again.** The device record and its history stay. Old credentials stop working and `remote_answers_enabled` returns to false.
-- **Revocation.** Revoking locks requests before the device, in the same order as redemption. Either the new credential is revoked too, or the approval is cancelled before use.
+- **Revocation.** Revoking locks requests before the device, in the same order as redemption. Either the new credential is revoked too, or the approval is cancelled before use. Revoking and pairing again also end the machine's [shared runs](event-ingestion.md).
 
 ### If the token never arrives
 
@@ -86,12 +86,13 @@ The server cannot show a token twice. If the connection drops after redemption, 
 
 Requests and responses are defined in `@matka/protocol`. Errors have the form `{"error":"code"}`.
 
-| Endpoint                     | Authentication | Result                                                        |
-| ---------------------------- | -------------- | ------------------------------------------------------------- |
-| `POST /v1/device-auth/start` | None           | 201 with codes, link, expiry and interval                     |
-| `POST /v1/device-auth/poll`  | Device code    | See below                                                     |
-| `GET /v1/device/me`          | Device token   | 200 with the device and credential expiry. Updates last seen. |
-| `POST /v1/device/logout`     | Device token   | 200. Revokes this machine and all its credentials.            |
+| Endpoint                               | Authentication | Result                                                        |
+| -------------------------------------- | -------------- | ------------------------------------------------------------- |
+| `POST /v1/device-auth/start`           | None           | 201 with codes, link, expiry and interval                     |
+| `POST /v1/device-auth/poll`            | Device code    | See below                                                     |
+| `GET /v1/device/me`                    | Device token   | 200 with the device and credential expiry. Updates last seen. |
+| `POST /v1/device/logout`               | Device token   | 200. Revokes this machine and all its credentials.            |
+| `POST /v1/events`, `POST /v1/runs/end` | Device token   | See [sharing sessions](event-ingestion.md#server-side)        |
 
 | Poll status        | HTTP | CLI action                     |
 | ------------------ | ---- | ------------------------------ |
@@ -121,7 +122,7 @@ Signed-in tRPC procedures are `deviceAuth.lookup`, `deviceAuth.approve`, `device
 | ------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `matka login [--server URL] [--open]` | Pair this machine. `--open` also tries to open a browser. The printed link works over SSH. |
 | `matka status`                        | Check the credential with the server                                                       |
-| `matka logout`                        | Revoke on the server, then delete the local credential                                     |
+| `matka logout`                        | Delete unsent events, revoke on the server, then delete the local credential               |
 
 `/login`, `/status` and `/logout` run the same handlers. The server is taken from `--server`, then `MATKA_SERVER_URL`, then the last paired server, then `http://127.0.0.1:4000`. HTTPS is required except on loopback, and redirects are refused.
 
@@ -140,14 +141,15 @@ On Linux and macOS the directory must be mode 0700 and the files 0600, owned by 
 
 ## Limits
 
-| Action                           | Limit per minute    |
-| -------------------------------- | ------------------- |
-| Start pairing                    | 10 per address      |
-| Poll                             | 120 per address     |
-| Device status                    | 120 per address     |
-| Device logout                    | 20 per address      |
-| Code lookup, approval and denial | 20 per user, shared |
-| Signed-in tRPC requests          | 300 per address     |
+| Action                           | Limit per minute                |
+| -------------------------------- | ------------------------------- |
+| Start pairing                    | 10 per address                  |
+| Poll                             | 120 per address                 |
+| Device status                    | 120 per address                 |
+| Device logout                    | 20 per address                  |
+| Shared events and run ends       | 240 per device, 600 per address |
+| Code lookup, approval and denial | 20 per user, shared             |
+| Signed-in tRPC requests          | 300 per address                 |
 
 Counters live in memory. They reset on restart and are not shared between servers. Poll timing for each request is in PostgreSQL and survives both. Addresses come from the socket and forwarding headers are ignored, so **behind a reverse proxy all clients share one limit**. Add trusted-proxy support before deploying that way.
 

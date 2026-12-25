@@ -14,6 +14,8 @@ export type ModelRequest = {
   tools: string[];
   /** The newest `LAB:name` marker and how many tool results follow it. */
   marker: string | undefined;
+  /** The message that contains the marker, as JSON. */
+  prompt: string;
   results: number;
   raw: string;
 };
@@ -71,6 +73,7 @@ export async function startModel(script: (request: ModelRequest) => Step) {
           String(tool["name"] ?? tool["type"]),
         ),
         marker: prompts[position],
+        prompt: JSON.stringify(items[position] ?? ""),
         results: items.slice(position + 1).filter(isResult).length,
         raw,
       };

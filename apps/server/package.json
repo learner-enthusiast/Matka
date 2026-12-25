@@ -13,6 +13,7 @@
   "devDependencies": {
     "@types/morgan": "^1.9.10",
     "@types/node": "^24",
+    "@types/ws": "^8.18.2",
     "typescript": "~5.9.3",
     "vitest": "^4.0.0"
   },
@@ -28,6 +29,7 @@
     "@trpc/server": "^11",
     "hono": "^4",
     "morgan": "^1.12.1",
+    "ws": "^8.23.4",
     "zod": "^4"
   }
 }

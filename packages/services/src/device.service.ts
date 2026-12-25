@@ -67,7 +67,9 @@ export class DeviceService {
   /**
    * Revokes a device, its credentials and any approval not yet redeemed.
    *
-   * Lock order is authorization requests, then the device, then credentials.
+   * Its shared runs end too, because the machine can no longer do that itself.
+   *
+   * Lock order is authorization requests, the device, credentials, then runs.
    * Redemption uses the same order, so it either finishes first and has its
    * new credential revoked here, or finds its approval cancelled.
    *
@@ -96,6 +98,7 @@ export class DeviceService {
       await models.cancelRequests(tx, approvals);
       await models.markDeviceRevoked(tx, target);
       await models.revokeDeviceCredentials(tx, deviceId);
+      await models.endDeviceTracking(tx, deviceId, "access_revoked");
       return true;
     });
   }

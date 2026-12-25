@@ -1,6 +1,7 @@
 import { hostname, type } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import type { AuthService, Pairing } from "../auth/service.ts";
+import type { Store } from "../auth/store.ts";
 import type { DaemonClient } from "../local/client.ts";
 import type { SetupEnvironment } from "../setup/agents.ts";
 
@@ -18,6 +19,7 @@ export interface Context {
   notify?: (line: string) => void;
   /** Injected by tests. Otherwise the real daemon, environment and paths. */
   daemon?: DaemonClient;
+  store?: Store;
   env?: NodeJS.ProcessEnv;
   setup?: SetupEnvironment;
 }
@@ -51,6 +53,8 @@ export interface Result {
 }
 export interface Choice {
   title: string;
+  /** What the person should know before choosing. */
+  detail?: string;
   options: readonly { label: string; args: readonly string[] }[];
 }
 export interface Command {
@@ -179,9 +183,14 @@ const commands: readonly Command[] = [
     name: "logout",
     description: "Revoke this machine's access",
     usage: "logout",
-    execute: noArgs("logout", async (context) =>
-      (await authService(context)).logout(),
-    ),
+    execute: noArgs("logout", async (context) => {
+      const { withdrawAll } = await import("./sharing.ts");
+      const problem = await withdrawAll(context);
+      const result = await (await authService(context)).logout();
+      return problem
+        ? { ...result, code: 1, message: `${result.message}\n${problem}` }
+        : result;
+    }),
   },
   {
     name: "daemon",
@@ -208,11 +217,13 @@ const commands: readonly Command[] = [
       ["track", "Track one session, metadata only"],
       ["untrack", "Stop tracking a session and delete its events"],
       ["events", "Show the events of a tracked session"],
+      ["share", "Send a tracked session's metadata to your account"],
+      ["unshare", "Stop sending a session and delete unsent events"],
     ] as const
   ).map(([name, description]) => ({
     name,
     description,
-    usage: `${name} <session>`,
+    usage: `${name} <session>${name === "share" ? " [--yes]" : ""}`,
     execute: async (args: readonly string[], context: Context) =>
       (await import("./sessions.ts")).sessionCommand(name, args, context),
   })),

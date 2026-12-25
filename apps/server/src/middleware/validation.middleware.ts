@@ -6,13 +6,19 @@ import type { AppEnv } from "../types.ts";
 
 export type JsonInput<T> = { in: { json: T }; out: { json: T } };
 
-export const maxBodySize = (maxSize: number) =>
-  bodyLimit({
+/** `except` names a path that sets its own limit later. */
+export function maxBodySize(
+  maxSize: number,
+  except?: string,
+): MiddlewareHandler<AppEnv> {
+  const limit: MiddlewareHandler<AppEnv> = bodyLimit({
     maxSize,
     onError: () => {
       throw new AppError("PAYLOAD_TOO_LARGE");
     },
   });
+  return (c, next) => (c.req.path === except ? next() : limit(c, next));
+}
 
 /**
  * Requires a JSON body matching the schema. A wrong content type, malformed

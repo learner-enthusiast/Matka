@@ -1,6 +1,6 @@
 # Local monitoring
 
-Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Nothing is uploaded, and there are no remote approvals or notifications yet.
+Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. There are no remote approvals or notifications yet.
 
 Tested on Linux with Claude Code 2.1.358 and codex-cli 0.180.0. macOS is untested, and Windows is not supported yet. See [agent capabilities](agent-capabilities.md) for the evidence.
 
@@ -40,9 +40,9 @@ For a tracked session, the daemon keeps the last 500 events: the time, the kind 
 
 For other sessions, the daemon knows the agent, the session ID, a status and the time of the last event. This is how it can offer them for tracking. Folder names are dropped unless you start it with `matka daemon --project-names`. They then appear in lists, never in events.
 
-- Untracking deletes the session's events at once.
+- Untracking deletes the session's events at once, and ends sharing.
 - A resumed or forked conversation starts untracked, even if it was tracked before.
-- Restarting the daemon forgets everything, including what was tracked.
+- Restarting the daemon forgets everything, including what was tracked. Only events of shared sessions that were not yet delivered are in a file, `~/.matka/outbox.db`.
 - Untracked sessions are forgotten after 12 hours of silence, tracked ones after 24, and ended untracked ones after 10 minutes. At most 200 sessions are remembered and 32 tracked.
 
 ### Status

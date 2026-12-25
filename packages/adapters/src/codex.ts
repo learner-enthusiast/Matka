@@ -26,17 +26,26 @@ export const codex: Adapter = {
   name: "Codex",
   command: "$matka",
   verifiedVersion: "0.180.0",
+  capabilities: {
+    toolFailure: false,
+    turnFailure: false,
+    hostedTools: false,
+    remoteIntervention: false,
+  },
   hooks: [
-    ...[
-      ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
-      ...["PermissionRequest", "SubagentStart", "SubagentStop", "Stop"],
-    ].map((event) => ({ event, timeoutSeconds: 5 })),
+    ...(
+      [
+        ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
+        ...["PermissionRequest", "SubagentStart", "SubagentStop", "Stop"],
+      ] as const
+    ).map((event) => ({ event, timeoutSeconds: 5 })),
     // Codex allows at most three seconds for these two.
     { event: "Interrupt", timeoutSeconds: 3 },
     { event: "SessionEnd", timeoutSeconds: 3 },
   ],
   limitations: [
     "Hooks run only after you review them with /hooks in Codex.",
+    "Failed tools and failed turns are not reported, nor are hosted tools such as web search.",
     "Any program running as you can submit the exact $matka command.",
     "Remote approvals and waking an idle session are disabled.",
   ],

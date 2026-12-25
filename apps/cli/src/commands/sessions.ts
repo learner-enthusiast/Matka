@@ -41,6 +41,12 @@ const failures: Record<ClientFailure, string> = {
     "That session ended or has been silent for a while, so nothing was changed. Send it a prompt first.",
   not_tracked: "That session is not tracked.",
   limit_reached: "Too many sessions are tracked. Untrack one first.",
+  not_paired:
+    "The daemon found no usable pairing. Run status, then login if needed.",
+  destination_changed:
+    "This machine was paired again in the meantime, so nothing is shared. Try again.",
+  storage_failed:
+    "Unsent events cannot be stored safely, so nothing is shared. Run doctor.",
 };
 
 /** Turns every expected failure into its own safe message. */
@@ -67,7 +73,7 @@ export function parseSelector(text: string): SessionSelector | undefined {
 /** A full selector for a session shown to the person choosing it. */
 const exactly = ({ agent, sessionId, instanceId }: SessionView) =>
   `${prefixes[agent]}:${sessionId}@${instanceId}`;
-function parseChoice(text: string): SessionSelector | undefined {
+export function parseChoice(text: string): SessionSelector | undefined {
   const [, id, instanceId] = /^(.+)@([\da-f-]{36})$/u.exec(text) ?? [];
   const selector = parseSelector(id ?? text);
   return selector && instanceId ? { ...selector, instanceId } : selector;
@@ -79,12 +85,24 @@ const trackingWords = ({ tracking }: SessionView) =>
     ? `${tracking.active ? "" : "was "}tracked, ${String(tracking.events)} ${tracking.events === 1 ? "event" : "events"}`
     : "not tracked";
 
+const sharingWords = ({ sharing }: SessionView) =>
+  sharing
+    ? [
+        {
+          active: "shared",
+          closing: "sharing ended",
+          blocked: "sharing refused by the server",
+        }[sharing.state],
+      ]
+    : [];
+
 const row = (session: SessionView) =>
   [
     `${prefixes[session.agent]}:${shortId(session.sessionId)}`,
     ...(session.project ? [session.project] : []),
     statusWords(session),
     trackingWords(session),
+    ...sharingWords(session),
     `last seen ${time(session.lastSeenAt)} UTC`,
   ].join("  ");
 
@@ -102,12 +120,25 @@ export const listSessions = (context: Context) =>
     };
   });
 
-type Kind = "track" | "untrack" | "events";
+export type Kind = "track" | "untrack" | "events" | "share" | "unshare";
 const eligible: Record<Kind, (session: SessionView) => boolean> = {
   track: ({ status, stale, tracking }) =>
     status !== "ended" && !stale && !tracking?.active,
   untrack: ({ tracking }) => tracking !== null,
   events: ({ tracking }) => tracking !== null,
+  share: ({ tracking, sharing }) =>
+    tracking?.active === true && sharing?.state !== "active",
+  unshare: ({ sharing }) =>
+    sharing !== undefined &&
+    (sharing.state !== "closing" || sharing.queued > 0),
+};
+
+export const usages: Record<Kind, string> = {
+  track: "track <session>",
+  untrack: "untrack <session>",
+  events: "events <session>",
+  share: "share <session> [--yes]",
+  unshare: "unshare <session>",
 };
 
 /** Interactive mode may choose from a list. Scripts must name the session. */
@@ -126,21 +157,40 @@ const choose = (kind: Kind, context: Context) =>
       : {
           code: 0,
           kind: "info",
-          message:
-            kind === "track"
-              ? "No open session to track. Send a prompt in the session first."
-              : "No session is tracked.",
+          message: {
+            ...{
+              track:
+                "No open session to track. Send a prompt in the session first.",
+              share: "No tracked session to share. Track one first.",
+              unshare: "No session is shared.",
+            },
+            ...{
+              untrack: "No session is tracked.",
+              events: "No session is tracked.",
+            },
+          }[kind],
         };
   });
 const titles: Record<Kind, string> = {
   track: "Track which session?",
   untrack: "Stop tracking which session?",
   events: "Show events of which session?",
+  share: "Share which session with your account?",
+  unshare: "Stop sharing which session?",
 };
 
 /** Agents set these in the shells that their models use. */
 const insideAgent = (env: NodeJS.ProcessEnv) =>
   Boolean(env["CLAUDECODE"] || env["CODEX_THREAD_ID"]);
+
+/** A model must not opt a person in. This stops accidents, not attackers. */
+export const refuseInsideAgent = (context: Context): Result | undefined =>
+  insideAgent(context.env ?? process.env)
+    ? {
+        code: 1,
+        message: `Run this in your own terminal. To track a session locally, you can also type ${adapters.claude_code.command} start or ${adapters.codex.command} start in it.`,
+      }
+    : undefined;
 
 const detail = (event: LifecycleEvent) =>
   [
@@ -160,14 +210,14 @@ export async function sessionCommand(
 ): Promise<Result> {
   const [target, ...rest] = args;
   if (!target && context.mode === "interactive") return choose(kind, context);
-  const selector = target && !rest.length ? parseChoice(target) : undefined;
-  if (!selector) return { code: 1, message: `Usage: ${kind} <session>` };
-  // A model must not opt a person in. This stops accidents, not attackers.
-  if (kind === "track" && insideAgent(context.env ?? process.env))
-    return {
-      code: 1,
-      message: `Run this in your own terminal, or type ${adapters.claude_code.command} start or ${adapters.codex.command} start in the session.`,
-    };
+  const allowed = kind === "share" ? 1 : 0;
+  const selector =
+    target && rest.length <= allowed ? parseChoice(target) : undefined;
+  if (!selector) return { code: 1, message: `Usage: ${usages[kind]}` };
+  if (kind === "share")
+    return (await import("./sharing.ts")).share(args, context);
+  const refusal = kind === "track" && refuseInsideAgent(context);
+  if (refusal) return refusal;
   const client = daemonClient(context);
   const options = { signal: context.signal };
   return guarded(async () => {
@@ -195,6 +245,14 @@ export async function sessionCommand(
       options,
     );
     const label = sessionLabel(session);
+    if (kind === "unshare")
+      return {
+        code: 0,
+        kind: changed ? "success" : "info",
+        message: changed
+          ? `Stopped sharing ${label} and deleted what was not sent. Events the server already has stay there. Local tracking goes on.`
+          : `${label} is not shared.`,
+      };
     const message =
       kind === "track"
         ? `${changed ? "Tracking" : "Already tracking"} ${label}. Metadata only, kept on this machine.`

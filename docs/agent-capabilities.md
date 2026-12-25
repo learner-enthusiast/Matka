@@ -68,6 +68,17 @@ Two concurrent sessions in one directory had different IDs, and each hook report
 - Codex allows SessionEnd and Interrupt hooks 1 s by default and 3 s at most. Claude Code gives SessionEnd hooks 1.5 s in total by default (Documented). These hooks must hand over quickly.
 - Codex documents SessionEnd for an unattached thread after 30 minutes idle, so it does not always mean that the person has left.
 
+### Hooks that exist and hooks that Matka uses
+
+Compared with the official references for [Claude Code](https://code.claude.com/docs/en/hooks) and [Codex](https://learn.chatgpt.com/docs/hooks) on 2026-12-25. A hook that Matka does not use is Documented at most, unless this page says otherwise.
+
+| Agent       | Used                                                                                                                                                                                       | Not used                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, SubagentStart, SubagentStop, Stop, StopFailure, Interrupt, SessionEnd | Setup, PreSkillShellCommand, PermissionDenied, PostToolBatch, Notification, MessageDisplay, TaskCreated, TaskCompleted, TeammateIdle, InstructionsLoaded, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, PreModelSwitch, PostModelSwitch, Elicitation, ElicitationResult |
+| Codex       | SessionStart, SubagentStart, PreToolUse, PermissionRequest, PostToolUse, UserPromptSubmit, SubagentStop, Stop, Interrupt, SessionEnd                                                       | PreCompact, PostCompact, PreModelRequest, PostModelRequest                                                                                                                                                                                                                                                                                |
+
+Both adapters declare what they cannot report as `capabilities`: Codex has no signal for failed tools, failed turns or hosted tools such as web search. `remoteIntervention` is false for both.
+
 ## Permission requests
 
 The agents differ in the way that matters most for remote replies.
@@ -203,6 +214,10 @@ Tasks 10–16 built the product on these findings. The lab then ran `matka setup
 | Hooks as setup installs them                              | Live                                  | Listed as untrusted and skipped until reviewed (`matkaSetupNeedsReview`)    |
 
 The review in Codex's `/hooks`, and tracking after it, are Unverified, because only a person can do it.
+
+### Shared with the server
+
+In the [cloud lab](event-ingestion.md#tests), two real sessions of each agent worked in one directory and only the first was shared. Its rows in PostgreSQL matched the hooks the lab recorded and the local journal in number, order and time: 17 for Claude Code and 19 for Codex, including the first `tracking.started`. The second session appeared in no request. Evidence: `evidence-cloud.json` for each agent.
 
 ## Installation
 

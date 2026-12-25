@@ -176,6 +176,8 @@ export class DeviceAuthService {
   ): Promise<PollResponse> {
     const device = await models.upsertPairedDevice(tx, machine);
     await models.revokeDeviceCredentials(tx, device.id);
+    // Sharing was agreed to under the old credential and does not carry over.
+    await models.endDeviceTracking(tx, device.id, "paired_again");
     const token = createDeviceToken();
     const { expiresAt } = await models.insertCredential(tx, {
       deviceId: device.id,

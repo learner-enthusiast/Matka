@@ -43,6 +43,21 @@ export async function lockOwnedDevice(
     .for("update");
 }
 
+/**
+ * Holds back revocation, pairing and other writers of the same device until
+ * the transaction ends. Locks later taken for foreign keys do not conflict.
+ */
+export async function lockDeviceForIngestion(
+  tx: DatabaseExecutor,
+  device: OwnedDevice,
+): Promise<void> {
+  await tx
+    .select({ id: devices.id })
+    .from(devices)
+    .where(owned(device))
+    .for("no key update");
+}
+
 /** Keeps the time of the first revocation. */
 export async function markDeviceRevoked(
   tx: DatabaseExecutor,

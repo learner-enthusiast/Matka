@@ -3,6 +3,7 @@ import {
   AuthService,
   DeviceAuthService,
   DeviceService,
+  IngestionService,
   RateLimiter,
   type DeviceAuthConfig,
   type HumanVerifier,
@@ -13,6 +14,7 @@ export interface AuthRuntime {
   auth: AuthService;
   deviceAuth: DeviceAuthService;
   devices: DeviceService;
+  ingestion: IngestionService;
   allowCodeAttempt(userId: string): boolean;
 }
 
@@ -30,6 +32,7 @@ export function createAuthRuntime(options: {
     auth: new AuthService(db, verifier),
     deviceAuth: new DeviceAuthService(db, device),
     devices: new DeviceService(db),
+    ingestion: new IngestionService(db),
     allowCodeAttempt: (userId) => codeAttempts.attempt(userId) === 0,
   };
 }

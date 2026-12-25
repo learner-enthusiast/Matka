@@ -13,6 +13,12 @@ export type LogMetadata = {
   durationMs?: number | undefined;
   contentLength?: number | undefined;
   aborted?: boolean | undefined;
+  /** A shared run. Random, and useless without the owner's account. */
+  runId?: string | undefined;
+  /** A fixed word such as committed or gap. */
+  outcome?: string | undefined;
+  accepted?: number | undefined;
+  duplicates?: number | undefined;
   errorName?: string | undefined;
   errorCode?: string | undefined;
   errorFrames?: readonly string[] | undefined;
@@ -26,6 +32,7 @@ const integer = (min: number, max: number) => (value: unknown) =>
 const matches = (pattern: RegExp) => (value: unknown) =>
   typeof value === "string" && pattern.test(value);
 
+const uuid = matches(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
 const errorName = matches(/^[A-Za-z]{1,64}$/u);
 // SQLSTATE values and Node codes, such as 42P01 or ECONNREFUSED.
 const errorCode = matches(/^[A-Z0-9_]{2,40}$/u);
@@ -35,7 +42,11 @@ const rules: Record<keyof LogMetadata, (value: unknown) => boolean> = {
   port: integer(1, 65_535),
   attempt: integer(1, 1_000),
   maxRetries: integer(1, 1_000),
-  requestId: matches(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u),
+  requestId: uuid,
+  runId: uuid,
+  outcome: matches(/^[a-z_]{1,32}$/u),
+  accepted: integer(0, 1_000),
+  duplicates: integer(0, 1_000),
   method: matches(/^[A-Z]{3,10}$/u),
   route: matches(/^(?:unmatched|\/[\w/:.*-]{0,80})$/u),
   status: integer(100, 599),

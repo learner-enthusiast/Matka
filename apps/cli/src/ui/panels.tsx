@@ -112,6 +112,7 @@ export function ChoiceList({
   const hidden = choice.options.length - visible.length;
   return (
     <Box flexDirection="column">
+      {choice.detail && <Text>{choice.detail}</Text>}
       <Text bold>{choice.title}</Text>
       {visible.map(({ label }, index) => (
         <Text key={start + index} bold={selected === start + index}>

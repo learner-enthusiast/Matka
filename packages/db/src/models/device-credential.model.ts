@@ -33,6 +33,24 @@ export async function findActiveCredential(
   return row;
 }
 
+/** Checked again under the device lock, because access may have ended since. */
+export async function isCredentialActive(
+  db: DatabaseExecutor,
+  credential: { credentialId: string; deviceId: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: deviceCredentials.id })
+    .from(deviceCredentials)
+    .innerJoin(devices, eq(deviceCredentials.deviceId, devices.id))
+    .where(
+      and(
+        eq(devices.id, credential.deviceId),
+        activeCredential({ id: credential.credentialId }),
+      ),
+    );
+  return rows.length > 0;
+}
+
 export async function isCredentialUnrevoked(
   db: DatabaseExecutor,
   credential: { credentialId: string; deviceId: string },

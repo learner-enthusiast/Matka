@@ -1,7 +1,7 @@
 # Graph Report - Matka  (2026-12-25)
 
 ## Corpus Check
-- 272 files · ~124,410 words
+- 272 files · ~125,359 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 4, .css 3, .example 2)
 
@@ -125,8 +125,8 @@
 6. `sleep()` - 26 edges
 7. `SessionRegistry` - 22 edges
 8. `scripts` - 21 edges
-9. `drizzle-orm` - 20 edges
-10. `finish()` - 20 edges
+9. `finish()` - 20 edges
+10. `drizzle-orm` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `run()` --indirect_call--> `direct()`  [INFERRED]
@@ -524,7 +524,7 @@ Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ## Knowledge Gaps
-- **29 isolated node(s):** `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka`, `../../tsconfig.base.json`, `expo/tsconfig.base` (+24 more)
+- **29 isolated node(s):** `./tsconfig.json`, `../../tsconfig.base.json`, `./tsconfig.json`, `../../tsconfig.base.json`, `../../tsconfig.base.json` (+24 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 776 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -532,16 +532,16 @@ Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, .
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `next` connect `ref_matka_protocol` to `Mobile Package Dev Dependencies`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
-- **What connects `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka` to the rest of the system?**
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+- **What connects `./tsconfig.json`, `../../tsconfig.base.json`, `./tsconfig.json` to the rest of the system?**
   _29 weakly-connected nodes found - possible missing edges._
 - **Should `server/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.11428571428571428 - nodes in this community are weakly interconnected._
+- **Why does `react-native` connect `bootstrap.ts` to `CLI TypeScript Config`, `Welcome Package Manifest`, `cli/package.json`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `CI Checks Workflow` be split into smaller, more focused modules?**
   _Cohesion score 0.05893719806763285 - nodes in this community are weakly interconnected._
 - **Should `Design Tokens and NativeWind Tests` be split into smaller, more focused modules?**
   _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
 - **Should `Mobile Package Dev Dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.055272108843537414 - nodes in this community are weakly interconnected._
-- **Should `connection.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06456456456456457 - nodes in this community are weakly interconnected._

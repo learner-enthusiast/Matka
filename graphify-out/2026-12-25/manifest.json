@@ -531,9 +531,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1798185296.081237,
-    "seen": 1798185560.5782828,
-    "ast_hash": "a3e2e817de0e4c207e54aa4f521d93fb",
+    "mtime": 1798188076.7647827,
+    "seen": 1798188295.738251,
+    "ast_hash": "b73add0b1bef4627948c9178e937427e",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -549,9 +549,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798186662.2966316,
-    "seen": 1798186670.3367972,
-    "ast_hash": "d2467d216f62444527e918d98b6e7132",
+    "mtime": 1798188104.7479746,
+    "seen": 1798188295.7384136,
+    "ast_hash": "f55c02f103a69eb6b6b8ddc6bf7e524c",
     "semantic_hash": ""
   },
   "apps/desktop/index.html": {
@@ -561,15 +561,15 @@
     "semantic_hash": ""
   },
   "docs/architecture/overview.md": {
-    "mtime": 1798185296.0814066,
-    "seen": 1798185560.5785432,
-    "ast_hash": "ad445dd8afcf99dc93a7180a1576d40b",
+    "mtime": 1798188102.9512339,
+    "seen": 1798188295.738517,
+    "ast_hash": "c325d5b43020a65aaac1bf2c6a66b81e",
     "semantic_hash": ""
   },
   "docs/build-progress.md": {
-    "mtime": 1798186806.235008,
-    "seen": 1798186808.8954523,
-    "ast_hash": "962e41a61629f76a9ea45c2ae2230e2e",
+    "mtime": 1798188287.2618966,
+    "seen": 1798188295.7386193,
+    "ast_hash": "5d54df3831b9ba3253eee8ec6f60bf2e",
     "semantic_hash": ""
   },
   "docs/design-system.md": {
@@ -1595,9 +1595,9 @@
     "semantic_hash": ""
   },
   "docs/agent-capabilities.md": {
-    "mtime": 1798186750.678898,
-    "seen": 1798186808.8953393,
-    "ast_hash": "993bcfddeb462aac9ba49abdf2e98b9e",
+    "mtime": 1798188103.9900103,
+    "seen": 1798188295.7385123,
+    "ast_hash": "dfa0cd3c286073d953fb316ac5bf89dc",
     "semantic_hash": ""
   },
   "scripts/agent-probe/README.md": {
@@ -1691,15 +1691,15 @@
     "semantic_hash": ""
   },
   "apps/cli/test/daemon.test.ts": {
-    "mtime": 1798187642.572534,
-    "seen": 1798187889.730864,
-    "ast_hash": "c3723505779321ac225196a158f411c8",
+    "mtime": 1798188055.165844,
+    "seen": 1798188295.7227192,
+    "ast_hash": "f4195456e7a3db6986d1b5638a20a210",
     "semantic_hash": ""
   },
   "apps/cli/test/helpers.ts": {
-    "mtime": 1798187561.639854,
-    "seen": 1798187889.7308729,
-    "ast_hash": "ef0f224760da880bf64cc5a85ec114b2",
+    "mtime": 1798188055.1662033,
+    "seen": 1798188295.722722,
+    "ast_hash": "ec2e1bac1a8d760a4f218d0ecfeda3e2",
     "semantic_hash": ""
   },
   "apps/cli/test/sessions.test.tsx": {

@@ -10,4 +10,9 @@ export { runMigrations } from "./migrate.ts";
 export * as schema from "./schema/index.ts";
 export type * from "./schema/types.ts";
 export * as models from "./models/index.ts";
-export type { DatabaseExecutor, DeviceRow } from "./models/index.ts";
+export type {
+  DatabaseExecutor,
+  DeviceRow,
+  EventRow,
+  SessionRow,
+} from "./models/index.ts";

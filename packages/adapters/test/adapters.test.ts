@@ -51,6 +51,21 @@ describe.each(agentKindSchema.options)("%s", (agent) => {
     expect(eventOf(agent, "StopFailure")).toEqual({ type: "turn.failed" });
   });
 
+  it("names the hook of every observation", () => {
+    for (const { event } of adapters[agent].hooks) {
+      const outcome = adapters[agent].normalize(event, fixtures[agent][event]);
+      expect(outcome).toMatchObject({ observation: { hook: event } });
+    }
+  });
+
+  it("declares what it cannot report", () => {
+    const { capabilities, hooks } = adapters[agent];
+    const names = hooks.map(({ event }) => event);
+    expect(capabilities.toolFailure).toBe(names.includes("PostToolUseFailure"));
+    expect(capabilities.turnFailure).toBe(names.includes("StopFailure"));
+    expect(capabilities.remoteIntervention).toBe(false);
+  });
+
   it("has a meaning for every hook it registers", () => {
     const payload = fixture(agent, "Stop");
     for (const { event } of adapters[agent].hooks)

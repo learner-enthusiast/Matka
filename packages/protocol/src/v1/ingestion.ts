@@ -1,0 +1,160 @@
+import { z } from "zod";
+import {
+  agentKindSchema,
+  agentSessionIdSchema,
+  agentStatusSchema,
+  hookNameSchema,
+  sequenceSchema,
+  startSourceSchema,
+} from "./local.ts";
+
+/**
+ * What a paired machine sends about one session that its owner chose to share.
+ * Authentication supplies the device and its owner, so neither has a field.
+ */
+export const INGEST_VERSION = 1;
+export const MAX_BATCH_EVENTS = 100;
+export const MAX_BATCH_BYTES = 256 * 1024;
+
+/** Tool names can be private, so only these groups leave the machine. */
+export const toolCategorySchema = z.enum([
+  ...["shell", "read", "edit", "search", "web", "agent", "mcp", "other"],
+] as const);
+export type ToolCategory = z.infer<typeof toolCategorySchema>;
+
+// Milliseconds, as JavaScript and timestamptz both keep them. The range stops
+// dates that PostgreSQL would refuse.
+const time = z.iso
+  .datetime({ precision: 3 })
+  .refine((value) => value >= "2020" && value < "2100");
+
+const tool = {
+  category: toolCategorySchema,
+  subagent: z.literal(true).optional(),
+};
+export const runEventBodySchema = z.discriminatedUnion("type", [
+  /** Always the first event. Carries the status at that moment. */
+  z.strictObject({ type: z.literal("tracking.started") }),
+  z.strictObject({
+    type: z.literal("session.started"),
+    source: startSourceSchema,
+  }),
+  z.strictObject({ type: z.literal("prompt.submitted") }),
+  z.strictObject({ type: z.literal("tool.started"), ...tool }),
+  z.strictObject({
+    type: z.literal("tool.finished"),
+    ...tool,
+    /** Absence proves nothing for Codex, which does not report failures. */
+    failed: z.literal(true).optional(),
+  }),
+  z.strictObject({ type: z.literal("permission.requested"), ...tool }),
+  z.strictObject({ type: z.literal("subagent.started") }),
+  z.strictObject({ type: z.literal("subagent.finished") }),
+  z.strictObject({ type: z.literal("turn.completed") }),
+  z.strictObject({ type: z.literal("turn.failed") }),
+  z.strictObject({ type: z.literal("turn.interrupted") }),
+  z.strictObject({ type: z.literal("session.ended") }),
+]);
+export type RunEventBody = z.infer<typeof runEventBodySchema>;
+
+export const runEventSchema = z
+  .strictObject({
+    id: z.uuid(),
+    seq: sequenceSchema,
+    occurredAt: time,
+    /** The hook that reported it. Never set for Matka's own first event. */
+    hook: hookNameSchema.optional(),
+    /** The session's status after this event, as the machine saw it. */
+    status: agentStatusSchema,
+    event: runEventBodySchema,
+  })
+  .refine(({ hook, event }) => !hook || event.type !== "tracking.started")
+  .refine(
+    ({ status, event }) => status !== "ended" || event.type === "session.ended",
+  );
+export type RunEvent = z.infer<typeof runEventSchema>;
+
+/** One activation of cloud sharing. Resuming or sharing again starts another. */
+export const sharedRunSchema = z.strictObject({
+  id: z.uuid(),
+  agent: agentKindSchema,
+  /** The agent's own ID. Neither unique nor proof of anything. */
+  agentSessionId: agentSessionIdSchema,
+  startedAt: time,
+});
+export type SharedRun = z.infer<typeof sharedRunSchema>;
+
+/** False for text that is not a sequence, because refinements see it too. */
+const follows = (previous: string, next: string) =>
+  /^\d{1,19}$/u.test(previous) &&
+  /^\d{1,19}$/u.test(next) &&
+  BigInt(previous) + 1n === BigInt(next);
+
+/** One run per request. All of its events are committed, or none. */
+export const ingestRequestSchema = z.strictObject({
+  v: z.literal(INGEST_VERSION),
+  run: sharedRunSchema,
+  events: z
+    .array(runEventSchema)
+    .min(1)
+    .max(MAX_BATCH_EVENTS)
+    .refine(
+      (events) =>
+        new Set(events.map(({ id }) => id)).size === events.length &&
+        events.every(({ seq, event }, index) => {
+          const previous = events[index - 1];
+          return (
+            (!previous || follows(previous.seq, seq)) &&
+            (seq === "1") === (event.type === "tracking.started")
+          );
+        }),
+    ),
+});
+export type IngestRequest = z.infer<typeof ingestRequestSchema>;
+
+export const ingestResponseSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("committed"),
+    /** Everything up to here is stored. */
+    committedSeq: sequenceSchema,
+    accepted: z.int().nonnegative(),
+    duplicates: z.int().nonnegative(),
+  }),
+  /** Earlier events are missing. Send again from `expectedSeq`. */
+  z.object({ status: z.literal("gap"), expectedSeq: sequenceSchema }),
+  /** Permanent. Sending the same events again cannot succeed. */
+  z.object({
+    status: z.literal("conflict"),
+    /** Never says whether another machine owns the run. */
+    reason: z.enum(["run_mismatch", "event_mismatch", "run_closed"]),
+  }),
+]);
+export type IngestResponse = z.infer<typeof ingestResponseSchema>;
+export const ingestHttpStatus = {
+  committed: 200,
+  gap: 409,
+  conflict: 409,
+} as const satisfies Record<IngestResponse["status"], number>;
+
+export const trackingEndReasonSchema = z.enum([
+  ...["session_ended", "resumed", "untracked", "unshared", "expired"],
+  ...["daemon_stopped", "queue_full", "storage_failed"],
+] as const);
+export type TrackingEndReason = z.infer<typeof trackingEndReasonSchema>;
+
+/**
+ * Says that no more events will follow. It adds no event, so withdrawn events
+ * leave no gap, and it does not claim that the agent's session ended.
+ */
+export const endRunRequestSchema = z.strictObject({
+  v: z.literal(INGEST_VERSION),
+  runId: z.uuid(),
+  endedAt: time,
+  reason: trackingEndReasonSchema,
+});
+export type EndRunRequest = z.infer<typeof endRunRequestSchema>;
+export const endRunResponseSchema = z.object({
+  /** `unknown` when this machine has no such run on the server. */
+  status: z.enum(["ended", "unknown"]),
+});
+export type EndRunResponse = z.infer<typeof endRunResponseSchema>;

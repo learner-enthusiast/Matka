@@ -1,10 +1,14 @@
 import {
   apiErrorSchema,
   deviceMeResponseSchema,
+  endRunResponseSchema,
+  ingestResponseSchema,
   logoutResponseSchema,
   paths,
   pollResponseSchema,
   startResponseSchema,
+  type EndRunRequest,
+  type IngestRequest,
   type StartRequest,
 } from "@matka/protocol";
 import type { z } from "zod";
@@ -20,13 +24,34 @@ export type ApiFailure =
 /** Carries a category only. Response bodies and causes are never retained. */
 export class ApiError extends Error {
   readonly failure: ApiFailure;
-  constructor(failure: ApiFailure) {
+  /** The server understood the request and refused what it contained. */
+  readonly rejected: boolean;
+  /** How long the server asked to wait. */
+  readonly retryAfterMs: number | undefined;
+  constructor(
+    failure: ApiFailure,
+    details: { rejected?: boolean; retryAfterMs?: number | undefined } = {},
+  ) {
     super(failure);
     this.failure = failure;
+    this.rejected = details.rejected ?? false;
+    this.retryAfterMs = details.retryAfterMs;
   }
 }
 
 const MAX_RESPONSE = 65_536;
+
+const MAX_RETRY_AFTER_MS = 3_600_000;
+
+/** Seconds or an HTTP date. Bounded, so a bad value cannot stop delivery. */
+function retryAfter(response: Response): number | undefined {
+  const value = response.headers.get("retry-after");
+  if (!value) return undefined;
+  const ms = /^\d+$/u.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return ms > 0 ? Math.min(ms, MAX_RETRY_AFTER_MS) : undefined;
+}
 
 async function readBounded(response: Response): Promise<string> {
   const decoder = new TextDecoder();
@@ -79,13 +104,19 @@ export function createApi(
     try {
       body = JSON.parse(text);
     } catch {
-      throw new ApiError(response.status >= 500 ? "unavailable" : "unexpected");
+      throw new ApiError(
+        response.status >= 500 ? "unavailable" : "unexpected",
+        { retryAfterMs: retryAfter(response) },
+      );
     }
     const failure = apiErrorSchema.safeParse(body).data?.error;
     if (failure === "unauthorized" && response.status === 401)
       throw new ApiError("unauthorized");
-    if (failure === "rate_limited") throw new ApiError("rate_limited");
-    if (response.status >= 500) throw new ApiError("unavailable");
+    const wait = { retryAfterMs: retryAfter(response) };
+    if (failure === "rate_limited") throw new ApiError("rate_limited", wait);
+    if (response.status >= 500) throw new ApiError("unavailable", wait);
+    if (failure === "invalid_request" || failure === "payload_too_large")
+      throw new ApiError("unexpected", { rejected: true });
     const parsed = schema.safeParse(body);
     if (failure || !parsed.success) throw new ApiError("unexpected");
     return parsed.data;
@@ -104,6 +135,10 @@ export function createApi(
         token,
         ...(signal ? { signal } : {}),
       }),
+    ingest: (token: string, body: IngestRequest, signal: AbortSignal) =>
+      call(paths.events, ingestResponseSchema, { token, body, signal }),
+    endRun: (token: string, body: EndRunRequest, signal: AbortSignal) =>
+      call(paths.endRun, endRunResponseSchema, { token, body, signal }),
     logout: (token: string) =>
       call(paths.logout, logoutResponseSchema, { token }),
   };

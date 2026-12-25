@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Local protocol between the hook, the CLI and the daemon on one machine.
- * Nothing here is sent to a server.
+ * Nothing here is sent to a server. See ingestion.ts for what can be.
  */
 export const LOCAL_PROTOCOL_VERSION = 1;
 /** Largest frame a client may send, and the largest it must accept. */
@@ -40,6 +40,15 @@ const subagent = { subagent: z.literal(true).optional() };
 export const startSourceSchema = z.enum([
   ...["startup", "resume", "clear", "compact", "fork"],
 ] as const);
+
+/** Every hook that setup installs. Not every agent has all of them. */
+export const hookNameSchema = z.enum([
+  ...["SessionStart", "UserPromptSubmit", "UserPromptExpansion"],
+  ...["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"],
+  ...["SubagentStart", "SubagentStop", "Stop", "StopFailure", "Interrupt"],
+  "SessionEnd",
+] as const);
+export type HookName = z.infer<typeof hookNameSchema>;
 
 /** Everything Matka knows about a moment. It has no place for content. */
 export const lifecycleEventSchema = z.discriminatedUnion("type", [
@@ -110,6 +119,15 @@ export const sessionViewSchema = z.strictObject({
       events: z.int().nonnegative(),
     })
     .nullable(),
+  /** Set when this tracking run is also sent to the server. */
+  sharing: z
+    .strictObject({
+      runId: z.uuid(),
+      /** `closing` delivers what is queued. `blocked` needs a new start. */
+      state: z.enum(["active", "closing", "blocked"]),
+      queued: z.int().nonnegative(),
+    })
+    .optional(),
 });
 export type SessionView = z.infer<typeof sessionViewSchema>;
 
@@ -134,6 +152,8 @@ const identity = {
 export const observationSchema = z.strictObject({
   ...identity,
   occurredAt: time,
+  /** Which hook reported it. */
+  hook: hookNameSchema.optional(),
   /** The agent's ID for one tool call, only used to drop duplicates. */
   toolCallId: z.string().min(1).max(200).optional(),
   event: lifecycleEventSchema.optional(),
@@ -142,6 +162,13 @@ export type Observation = z.infer<typeof observationSchema>;
 
 export const controlActionSchema = z.enum(["start", "stop", "status"]);
 export type ControlAction = z.infer<typeof controlActionSchema>;
+
+/** The account and server that the person saw when they agreed to share. */
+export const destinationSchema = z.strictObject({
+  server: z.url().max(512),
+  deviceId: z.uuid(),
+});
+export type Destination = z.infer<typeof destinationSchema>;
 
 const envelope = { v: version, id: z.uuid() };
 export const localRequestSchema = z.discriminatedUnion("type", [
@@ -168,6 +195,19 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("untrack"),
     selector: sessionSelectorSchema,
   }),
+  z.strictObject({
+    ...envelope,
+    type: z.literal("share"),
+    selector: sessionSelectorSchema,
+    destination: destinationSchema,
+  }),
+  z.strictObject({
+    ...envelope,
+    type: z.literal("unshare"),
+    selector: sessionSelectorSchema,
+  }),
+  /** Stops all sharing and deletes everything not yet sent. */
+  z.strictObject({ ...envelope, type: z.literal("withdraw") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
   z.strictObject({
     ...envelope,
@@ -184,6 +224,29 @@ const change = z.strictObject({
   /** False when the session already was in the requested state. */
   changed: z.boolean(),
 });
+export const syncStatusSchema = z.strictObject({
+  /**
+   * `off`: nothing is shared. `ready`: the last request worked, or none was
+   * needed yet. `retrying`: the server could not be used. `paused`: this
+   * machine must be paired again, or its files cannot be used.
+   */
+  state: z.enum(["off", "ready", "retrying", "paused"]),
+  problem: z
+    .enum([
+      ...["unreachable", "rate_limited", "unavailable", "unexpected"],
+      ...["unauthorized", "credentials", "storage"],
+    ] as const)
+    .nullable(),
+  server: z.string().max(512).nullable(),
+  shared: z.int().nonnegative(),
+  blocked: z.int().nonnegative(),
+  queued: z.int().nonnegative(),
+  oldestAt: time.nullable(),
+  lastAcknowledgedAt: time.nullable(),
+  retryAt: time.nullable(),
+});
+export type SyncStatus = z.infer<typeof syncStatusSchema>;
+
 export const localResults = {
   observe: z.strictObject({}),
   control: change,
@@ -192,10 +255,14 @@ export const localResults = {
   }),
   track: change,
   untrack: change,
+  share: change,
+  unshare: change,
+  withdraw: z.strictObject({ runs: z.int().nonnegative() }),
   status: z.strictObject({
     startedAt: time,
     sessions: z.int().nonnegative(),
     tracked: z.int().nonnegative(),
+    sync: syncStatusSchema,
   }),
   events: z.strictObject({
     session: sessionViewSchema,
@@ -209,6 +276,7 @@ export type LocalResult<T extends LocalRequestType> = z.infer<
 export const localErrorCodeSchema = z.enum([
   ...["unsupported_version", "invalid_request", "too_large", "internal"],
   ...["not_found", "ambiguous", "not_live", "not_tracked", "limit_reached"],
+  ...["not_paired", "destination_changed", "storage_failed"],
 ] as const);
 export type LocalErrorCode = z.infer<typeof localErrorCodeSchema>;
 

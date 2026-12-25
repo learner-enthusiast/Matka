@@ -111,6 +111,8 @@ test("status keeps pairing and daemon apart", async () => {
 
 test("/track opens a picker that needs a deliberate choice", async () => {
   await observe(A, start);
+  // Lists are ordered by milliseconds.
+  await new Promise((resolve) => setTimeout(resolve, 5));
   await observe(B, start);
   const ui = render(<App context={interactive} />);
   const shows = (text: string) =>

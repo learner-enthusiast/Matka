@@ -1,6 +1,6 @@
 # Matka
 
-The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single Claude Code and Codex sessions locally, metadata only. Nothing from a session is uploaded yet.
+The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single Claude Code and Codex sessions locally, metadata only. A tracked session can also be shared with your account. No app shows shared sessions yet.
 
 ## Start here
 
@@ -20,22 +20,24 @@ Run each independently. Stop with Ctrl+C and rerun to restart. Close the native 
 
 Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
 
-| Interactive  | Direct                    | Output or action                   |
-| ------------ | ------------------------- | ---------------------------------- |
-| `/help`      | `matka --help`            | Available commands                 |
-| `/version`   | `matka --version`         | Package version                    |
-| `/login`     | `matka login`             | Pair this machine                  |
-| `/status`    | `matka status`            | Machine, pairing and daemon        |
-| `/logout`    | `matka logout`            | Revoke this machine                |
-| `/sessions`  | `matka sessions`          | Agent sessions on this machine     |
-| `/track`     | `matka track <session>`   | Follow one session                 |
-| `/untrack`   | `matka untrack <session>` | Stop and delete its events         |
-| `/events`    | `matka events <session>`  | Events of a tracked session        |
-| `/setup`     | `matka setup [--dry-run]` | Install hooks and skills           |
-| `/uninstall` | `matka uninstall`         | Remove them                        |
-| `/doctor`    | `matka doctor`            | Check agents, hooks and daemon     |
-|              | `matka daemon`            | Receive agent events until stopped |
-| `/exit`      |                           | Close the interface                |
+| Interactive  | Direct                    | Output or action                            |
+| ------------ | ------------------------- | ------------------------------------------- |
+| `/help`      | `matka --help`            | Available commands                          |
+| `/version`   | `matka --version`         | Package version                             |
+| `/login`     | `matka login`             | Pair this machine                           |
+| `/status`    | `matka status`            | Machine, pairing and daemon                 |
+| `/logout`    | `matka logout`            | Revoke this machine                         |
+| `/sessions`  | `matka sessions`          | Agent sessions on this machine              |
+| `/track`     | `matka track <session>`   | Follow one session                          |
+| `/untrack`   | `matka untrack <session>` | Stop and delete its events                  |
+| `/events`    | `matka events <session>`  | Events of a tracked session                 |
+| `/share`     | `matka share <session>`   | Send one session's metadata to your account |
+| `/unshare`   | `matka unshare <session>` | Stop, and delete what was not sent          |
+| `/setup`     | `matka setup [--dry-run]` | Install hooks and skills                    |
+| `/uninstall` | `matka uninstall`         | Remove them                                 |
+| `/doctor`    | `matka doctor`            | Check agents, hooks and daemon              |
+|              | `matka daemon`            | Receive agent events until stopped          |
+| `/exit`      |                           | Close the interface                         |
 
 Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
 
@@ -44,6 +46,10 @@ For development, `pnpm dev:cli --help` and `pnpm dev:cli --version` forward argu
 ## Follow agent sessions locally
 
 Tracking is off until you start it for one session. `matka setup` changes your agents' user settings, so preview it with `matka setup --dry-run`. [Local monitoring](docs/local-monitoring.md) covers setup, use, what is kept and troubleshooting.
+
+## Share a session
+
+On a paired machine, `matka share <session>` shows what would be sent, and `--yes` starts it. Only metadata is sent, never prompts, commands, file names or output. [Sharing sessions](docs/event-ingestion.md) covers consent, delivery, the API and the tests.
 
 ## Sign in and pair a machine
 
@@ -90,7 +96,7 @@ Connection pooling, Drizzle initialization and retries live in `packages/db`.
 - Server unit (mocked DB): `pnpm --filter @matka/server test`
 - Integration: run after `pnpm db:up`. Each suite creates and drops its own database, and is skipped when PostgreSQL cannot be reached.
 
-See [architecture](docs/architecture/overview.md), [local monitoring](docs/local-monitoring.md), [agent capabilities](docs/agent-capabilities.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
+See [architecture](docs/architecture/overview.md), [local monitoring](docs/local-monitoring.md), [sharing sessions](docs/event-ingestion.md), [agent capabilities](docs/agent-capabilities.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
 
 ## Interface development
 

@@ -9,6 +9,8 @@ export type LogEvent =
   | "listener failed"
   | "http request"
   | "request failed"
+  | "events ingested"
+  | "run ended"
   | "stopping"
   | "shutdown failed"
   | "database connecting"

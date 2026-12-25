@@ -24,6 +24,15 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 
+## Sharing with the server
+
+- Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.
+- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. It grants no remote control.
+- Change what is sent only in packages/protocol/src/v1/ingestion.ts. When you do, also change what `matka share` shows, and the table in the document. Never add free text, tool names or paths.
+- Give an event its sequence only in the transaction that stores it. Delete it only after the server confirmed it, or when consent ends. If one is lost, end the run.
+- Never put a token in the outbox, a log or an error. Never upload from `matka hook`.
+- After changes to hooks, the outbox or ingestion, run the live lab for both agents.
+
 ## Backend architecture
 
 This structure is mandatory for all backend work. Read [backend architecture](docs/backend-architecture.md) before you add or change an endpoint.
@@ -40,7 +49,7 @@ This structure is mandatory for all backend work. Read [backend architecture](do
 
 - Keep Clerk session tokens and Matka device tokens separate. Take the owner from the verified principal, never from input. See [device authentication](docs/device-authentication.md).
 - Inject identity only through `createAuthRuntime` in tests. Do not add a runtime bypass.
-- Lock authorization requests before devices in any transaction that touches both.
+- Lock in this order: authorization requests, device, credentials, sessions.
 
 ## graphify
 

@@ -15,6 +15,7 @@ import {
   type HookRecord,
   type Json,
 } from "./bench.ts";
+import { cloudJourney } from "./cloud.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
@@ -26,7 +27,7 @@ const events = [
 ];
 const collected: HookRecord[] = [];
 
-function script({ marker, results, tools }: ModelRequest): Step {
+function script({ marker, prompt, results, tools }: ModelRequest): Step {
   if (!tools.length) return { text: "title" };
   const once = (step: Step): Step => (results ? { text: "done" } : step);
   const bash = (command: string): Step =>
@@ -38,6 +39,23 @@ function script({ marker, results, tools }: ModelRequest): Step {
       return bash("touch made.txt");
     case "fail":
       return bash("ls missing-file");
+    case "look":
+      return once({
+        tool: "Read",
+        input: { file_path: /\S+\/notes\.txt/u.exec(prompt)?.[0] ?? "" },
+      });
+    case "write":
+      return once({
+        tool: "Write",
+        input: {
+          file_path: /\S+\/made\.txt/u.exec(prompt)?.[0] ?? "",
+          content: "synthetic",
+        },
+      });
+    case "test":
+      return bash(`${process.execPath} --test sample.test.mjs`);
+    case "ask":
+      return once({ tool: "AskUserQuestion", input: { questions } });
     case "apierror":
       return { error: true };
     case "hang":
@@ -64,6 +82,12 @@ function script({ marker, results, tools }: ModelRequest): Step {
       return { text: "ok" };
   }
 }
+const questions = ["Which color?", "Which size?"].map((question) => ({
+  question,
+  header: question.split(" ")[1]?.slice(0, 5) ?? "",
+  options: ["First", "Second"].map((label) => ({ label, description: label })),
+  multiSelect: false,
+}));
 const model = await startModel(script);
 
 type Options = {
@@ -383,6 +407,110 @@ await runLab(
         failureHooks: ["PostToolUseFailure", "StopFailure"].map(
           (label) => bench.hooks(label).length > 0,
         ),
+      };
+    },
+    /** Needs the server that lab/launch.ts bridges for the cloud lab. */
+    async slowCloudSharesOnlyA() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "claude");
+      const env = { HOME: matka.home };
+      const open = (args: string[] = []) => {
+        const claude = new Claude(bench, {
+          env,
+          args: ["--permission-mode", "acceptEdits", ...args],
+        });
+        return {
+          turn: async (text: string) => {
+            const before = claude.results().length;
+            const asks = claude.asked();
+            claude.prompt(text);
+            await until("turn " + text, () => {
+              const ask = claude.asked();
+              if (ask && ask !== asks && !answered.has(ask)) {
+                answered.add(ask);
+                claude.reply("allow");
+              }
+              return claude.results().length > before;
+            });
+          },
+          id: () => String(claude.results()[0]?.["session_id"]),
+          close: () => claude.close(),
+        };
+      };
+      const answered = new Set<Json>();
+      return cloudJourney(bench, matka, {
+        ...{ a: open(), b: open(), start: "/matka start" },
+        resume: (id) => Promise.resolve(open(["--resume", id])),
+      });
+    },
+    /** The host stays silent while a hook answers with text of its own. */
+    async questionAnsweredByHook() {
+      const bench = new Bench();
+      const answers = {
+        "Which color?": "Free text ünï 7f3a",
+        "Which size?": "Second",
+      };
+      bench.answer("PermissionRequest", {
+        delayMs: 1_500,
+        stdout: decision("allow", { updatedInput: { questions, answers } }),
+      });
+      const claude = new Claude(bench);
+      claude.prompt("LAB:ask");
+      await until("ask", claude.asked);
+      const hostAskedWhileHookWaits =
+        bench.hooks("PermissionRequest", "end").length === 0;
+      await until("result", () => claude.results().length);
+      await finish(claude);
+      const reached = model.requests.find(
+        (r) => r.marker === "ask" && r.results > 0,
+      )?.raw;
+      return {
+        hostAskedWhileHookWaits,
+        hookFields: Object.keys(
+          bench.hooks("PermissionRequest")[0]?.payload ?? {},
+        ).sort(),
+        exactTextReachedModel: reached?.includes("Free text ünï 7f3a") ?? false,
+        otherAnswerReachedModel: reached?.includes("Second") ?? false,
+        sequence: bench.sequence(),
+      };
+    },
+    /** The person answers in the terminal while the hook still waits. */
+    async questionHostAnswersFirst() {
+      const bench = new Bench();
+      bench.answer("PermissionRequest", {
+        delayMs: 4_000,
+        stdout: decision("allow", {
+          updatedInput: { questions, answers: { "Which color?": "LATE" } },
+        }),
+      });
+      const claude = new Claude(bench);
+      claude.prompt("LAB:ask");
+      const ask = await until("ask", claude.asked);
+      claude.send({
+        type: "control_response",
+        response: {
+          subtype: "success",
+          request_id: ask["request_id"],
+          response: {
+            behavior: "allow",
+            updatedInput: { questions, answers: { "Which color?": "LOCAL" } },
+          },
+        },
+      });
+      await until("result", () => claude.results().length);
+      const postToolUseWhileHookWaits =
+        bench.hooks("PostToolUse").length > 0 &&
+        bench.hooks("PermissionRequest", "end").length === 0;
+      await until(
+        "hook end",
+        () => bench.hooks("PermissionRequest", "end").length,
+      );
+      await claude.turn("LAB:plain");
+      await finish(claude);
+      return {
+        postToolUseWhileHookWaits,
+        localReached: model.requests.some((r) => r.raw.includes("LOCAL")),
+        lateReached: model.requests.some((r) => r.raw.includes("LATE")),
       };
     },
     async lifecycle() {

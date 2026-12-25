@@ -30,6 +30,8 @@ pnpm --filter @matka/agent-probe lab claude --direct   # the agents' own sandbox
 pnpm --filter @matka/agent-probe lab claude slowScheduledPrompt slowScheduledPromptInvocableSkill
 ```
 
+`slowCloudSharesOnlyA` needs a server and is started by the [cloud lab](../../docs/event-ingestion.md#tests), not directly.
+
 Results go to the ignored `lab/.out`. Add `--record` to replace the committed evidence.
 
 The agents are unmodified and are driven through their documented headless protocols. A scripted local HTTP server plays the model, so a run needs no account and costs nothing. Each run gets a namespace with no network, a private `/etc`, an empty home and an empty environment, and is deleted afterwards. Your settings, credentials and history are not visible inside.

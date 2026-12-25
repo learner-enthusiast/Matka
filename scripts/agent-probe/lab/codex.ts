@@ -1,7 +1,9 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:net";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { WebSocket as UnixWebSocket } from "ws";
 import {
   activatedSessions,
   Bench,
@@ -15,6 +17,7 @@ import {
   type HookRecord,
   type Json,
 } from "./bench.ts";
+import { cloudJourney } from "./cloud.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
@@ -41,6 +44,12 @@ function script({ marker, results, tools }: ModelRequest): Step {
   switch (marker) {
     case "read":
       return run("echo synthetic");
+    case "look":
+      return run("cat notes.txt");
+    case "write":
+      return run("printf synthetic > made.txt");
+    case "test":
+      return run(`${process.execPath} --test sample.test.mjs`);
     case "touch":
       return run("touch made.txt");
     case "escalate":
@@ -114,6 +123,24 @@ function configure(bench: Bench, options: Options) {
   return { home, env: { HOME: home, CODEX_HOME: join(home, ".codex") } };
 }
 
+/** What setup installed, for the managed policy that Codex trusts. */
+function installedHooks(matka: Matka): string {
+  const installed = JSON.parse(
+    readFileSync(join(matka.home, ".codex/hooks.json"), "utf8"),
+  ) as {
+    hooks: Record<string, { hooks: { command: string; timeout: number }[] }[]>;
+  };
+  return Object.entries(installed.hooks)
+    .map(([event, [group]]) => {
+      const { command, timeout } = group?.hooks[0] ?? {};
+      return (
+        `[[hooks.${event}]]\n[[hooks.${event}.hooks]]\ntype = "command"\n` +
+        `command = ${JSON.stringify(command)}\ntimeout = ${String(timeout)}\n`
+      );
+    })
+    .join("");
+}
+
 type Transport = {
   messages: (Json & { receivedAt: number })[];
   send(message: Json): void;
@@ -156,6 +183,16 @@ class Client {
     this.notifications("item/commandExecution/requestApproval").at(0);
   answer(decision: string) {
     this.transport.send({ id: this.asked()?.["id"], result: { decision } });
+  }
+  private readonly allowed = new Set<unknown>();
+  allowAll() {
+    for (const { id } of this.notifications(
+      "item/commandExecution/requestApproval",
+    ))
+      if (!this.allowed.has(id)) {
+        this.allowed.add(id);
+        this.transport.send({ id, result: { decision: "accept" } });
+      }
   }
   async thread(bench: Bench, options: Options = {}): Promise<string> {
     const result = await this.call("thread/start", {
@@ -375,23 +412,7 @@ await runLab(
       const bench = new Bench();
       const matka = new Matka(bench, "codex");
       await matka.startDaemon();
-      const installed = JSON.parse(
-        readFileSync(join(matka.home, ".codex/hooks.json"), "utf8"),
-      ) as {
-        hooks: Record<
-          string,
-          { hooks: { command: string; timeout: number }[] }[]
-        >;
-      };
-      const extraHooks = Object.entries(installed.hooks)
-        .map(([event, [group]]) => {
-          const { command, timeout } = group?.hooks[0] ?? {};
-          return (
-            `[[hooks.${event}]]\n[[hooks.${event}.hooks]]\ntype = "command"\n` +
-            `command = ${JSON.stringify(command)}\ntimeout = ${String(timeout)}\n`
-          );
-        })
-        .join("");
+      const extraHooks = installedHooks(matka);
       const options = { home: matka.home, extraHooks };
       const {
         client,
@@ -448,6 +469,45 @@ await runLab(
         ...{ afterExit, afterResume, daemonExit, withoutDaemon },
         uninstall: matka.run("uninstall").code,
       };
+    },
+    /** Needs the server that lab/launch.ts bridges for the cloud lab. */
+    async slowCloudSharesOnlyA() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options: Options = {
+        home: matka.home,
+        extraHooks: installedHooks(matka),
+        policy: "untrusted",
+      };
+      const { client, thread, finish } = await start(bench, options);
+      const other = await client.thread(bench, options);
+      const session = (
+        from: Client,
+        id: string,
+        close: () => Promise<void>,
+      ) => ({
+        turn: async (text: string) => {
+          const before = from.completed(id).length;
+          await from.begin(id, text);
+          await until("turn " + text, () => {
+            from.allowAll();
+            return from.completed(id).length > before;
+          });
+        },
+        id: () => id,
+        close,
+      });
+      return cloudJourney(bench, matka, {
+        a: session(client, thread, finish),
+        // One app-server serves both, so A's exit closes B too.
+        b: session(client, other, () => Promise.resolve()),
+        start: "$matka start",
+        resume: async (id) => {
+          const again = await start(bench, options);
+          await again.client.call("thread/resume", { threadId: id });
+          return session(again.client, id, again.finish);
+        },
+      });
     },
     async lifecycle() {
       const bench = new Bench();
@@ -830,6 +890,106 @@ await runLab(
         };
       } finally {
         shared.stop();
+      }
+    },
+    /**
+     * The thread lives in an app-server on the default control socket, where
+     * the terminal keeps its sessions. A second process reaches it with the
+     * documented commands alone.
+     */
+    async idleThreadThroughControlSocket() {
+      const bench = new Bench();
+      const { env } = configure(bench, {});
+      const server = spawn("codex", ["app-server", "--listen", "unix://"], {
+        cwd: bench.project,
+        env: { ...process.env, ...env },
+        stdio: "ignore",
+      });
+      const socket = join(
+        env.CODEX_HOME,
+        "app-server-control/app-server-control.sock",
+      );
+      await until("socket", () => existsSync(socket));
+      const open = async () => {
+        const messages: Transport["messages"] = [];
+        const connection = new UnixWebSocket(`ws+unix://${socket}:/`, {
+          perMessageDeflate: false,
+        });
+        connection.on("message", (data: Buffer) => {
+          messages.push({
+            ...(JSON.parse(data.toString("utf8")) as Json),
+            receivedAt: Date.now(),
+          });
+        });
+        await once(connection, "open");
+        const client = new Client({
+          messages,
+          send: (message) => {
+            connection.send(JSON.stringify(message));
+          },
+        });
+        await client.initialize();
+        return client;
+      };
+      const run = (args: string[]) => {
+        const { status, stdout, stderr } = spawnSync("codex", args, {
+          env: { ...process.env, ...env },
+          cwd: bench.project,
+          encoding: "utf8",
+          timeout: 10_000,
+        });
+        return { status, output: (stdout + stderr).trim().slice(0, 300) };
+      };
+      try {
+        const owner = await open();
+        const a = await owner.thread(bench);
+        const b = await owner.thread(bench);
+        await owner.turn(a, "LAB:plain");
+        await owner.turn(b, "LAB:plain");
+        const other = await open();
+        const loaded = field(
+          await other.call("thread/loaded/list"),
+          "data",
+        ) as string[];
+        const text = "LAB:queued exact  ünï\nsecond line";
+        const queued = run(["queue", "--thread", a, "--message", text]);
+        await until("queued turn", () => owner.completed(a).length > 1);
+        const prompts = bench
+          .hooks("UserPromptSubmit")
+          .filter(({ payload }) => payload?.["prompt"] === text)
+          .map(({ payload }) => payload?.["session_id"] === a);
+        const unknown = run([
+          ...["queue", "--message", "LAB:lost"],
+          ...["--thread", "00000000-0000-4000-8000-00000000dead"],
+        ]);
+        // Queued while a turn runs.
+        await owner.begin(a, "LAB:hang");
+        const busy = run(["queue", "--thread", a, "--message", "LAB:busy"]);
+        await sleep(1_500);
+        const ranDuringTurn = requestsWith("LAB:busy").length > 0;
+        const turn = field(
+          owner.notifications("turn/started").at(-1),
+          "params",
+          "turn",
+          "id",
+        );
+        await owner.call("turn/interrupt", {
+          threadId: a,
+          turnId: String(turn),
+        });
+        await sleep(2_000);
+        return {
+          bothLoaded: [a, b].every((id) => loaded.includes(id)),
+          queued,
+          exactPromptInA: prompts,
+          turnsInB: owner.completed(b).length,
+          unknown,
+          busy,
+          ranDuringTurn,
+          ranAfterInterrupt: requestsWith("LAB:busy").length > 0,
+        };
+      } finally {
+        server.kill("SIGKILL");
       }
     },
     async queueCommand() {

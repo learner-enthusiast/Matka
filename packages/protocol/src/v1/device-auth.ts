@@ -10,6 +10,8 @@ export const paths = {
   poll: "/v1/device-auth/poll",
   me: "/v1/device/me",
   logout: "/v1/device/logout",
+  events: "/v1/events",
+  endRun: "/v1/runs/end",
 } as const;
 
 const codePattern = new RegExp(

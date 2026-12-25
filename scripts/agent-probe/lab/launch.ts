@@ -102,6 +102,9 @@ function isolated(root: string, index: number): Command {
     agent === "codex"
       ? ["--ro-bind", dirname(dirname(binary)), `${home}/agent`]
       : ["--ro-bind", binary, `${home}/agent/bin/claude`];
+  // A directory shared with a server outside. Only the cloud lab sets it.
+  const outside = process.env["LAB_BRIDGE"];
+  const bridge = outside ? ["--bind", outside, `${home}/bridge`] : [];
   const env = {
     HOME: home,
     LAB_ROOT: home,
@@ -115,6 +118,7 @@ function isolated(root: string, index: number): Command {
     ...["--tmpfs", "/etc", ...etc, "--dir", "/etc/codex"],
     ...["--ro-bind", repo, repo, "--ro-bind", node, node, ...mount],
     ...["--bind", join(root, "out"), `${home}/out`, "--dir", `${home}/work`],
+    ...bridge,
     ...["--unshare-net", "--unshare-pid", "--unshare-ipc"],
     ...["--die-with-parent", "--new-session", "--clearenv"],
     ...Object.entries(env).flatMap(([key, value]) => ["--setenv", key, value]),
