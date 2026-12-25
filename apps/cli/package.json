@@ -8,15 +8,22 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/main.js',0o755)\"",
-    "dev": "node src/main.ts",
+    "dev": "tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },
   "devDependencies": {
-    "vitest": "^4.0.0",
+    "@types/node": "^24",
+    "@types/react": "19.3.4",
+    "ink-testing-library": "4.0.0",
+    "tsx": "4.23.16",
     "typescript": "~5.9.3",
-    "@types/node": "^24"
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "ink": "8.0.0",
+    "react": "19.3.1"
   }
 }

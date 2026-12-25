@@ -16,3 +16,15 @@ test.each([
   expect(status ? child.stdout : child.stderr).toBe("");
   expect((status ? child.stderr : child.stdout).trim()).toMatch(expected);
 });
+
+test("piped stdin and stdout yield plain help without consuming input", () => {
+  const child = spawnSync(
+    process.execPath,
+    [import.meta.dirname + "/../dist/main.js"],
+    { cwd: tmpdir(), encoding: "utf8", input: "/status\n", timeout: 3000 },
+  );
+  expect(child.status).toBe(0);
+  expect(child.stderr).toBe("");
+  expect(child.stdout).toMatch(/^Usage: matka/);
+  expect(child.stdout).not.toContain("\x1b");
+});

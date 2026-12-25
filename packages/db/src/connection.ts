@@ -1,5 +1,6 @@
 import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import * as schema from "./schema/index.ts";
 
 const { Pool } = pg;
 
@@ -26,8 +27,10 @@ export type ConnectDatabaseConfig = {
   createPool?: (options: pg.PoolConfig) => pg.Pool;
 };
 
+export type MatkaDatabase = NodePgDatabase<typeof schema>;
+
 export type DatabaseHandle = {
-  db: NodePgDatabase;
+  db: MatkaDatabase;
   pool: pg.Pool;
   close: () => Promise<void>;
 };
@@ -91,7 +94,7 @@ export async function connectDatabase(
         client.release();
       }
       logger.log("database connected", { attempt, maxRetries });
-      const db = drizzle(pool);
+      const db = drizzle(pool, { schema });
       return { db, pool, close };
     } catch {
       logger.log("database connection failed", { attempt, maxRetries });

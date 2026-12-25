@@ -1,11 +1,24 @@
-export function run(args: string[], version: string) {
-  if (args.length === 1 && args[0] === "--version")
-    return { code: 0, message: version };
-  if (!args.length || (args.length === 1 && args[0] === "--help"))
-    return {
-      code: 0,
-      message:
-        "Usage: matka [--help | --version]\n  --help     Show usage\n  --version  Print version",
-    };
-  return { code: 1, message: "Unknown command. Run matka --help for usage." };
+import { execute, localContext } from "./commands/registry.ts";
+
+export function run(args: readonly string[], version: string) {
+  return execute(args, localContext(version, "direct"));
+}
+
+export function shouldLaunch(
+  args: readonly string[],
+  input: { isTTY?: boolean; setRawMode?: (enabled: boolean) => unknown },
+  output: { isTTY?: boolean },
+  env: NodeJS.ProcessEnv,
+) {
+  return (
+    args.length === 0 &&
+    input.isTTY === true &&
+    output.isTTY === true &&
+    typeof input.setRawMode === "function" &&
+    env.TERM !== "dumb" &&
+    !env.CI &&
+    !env.CONTINUOUS_INTEGRATION &&
+    !env.GITHUB_ACTIONS &&
+    !env.BUILD_NUMBER
+  );
 }

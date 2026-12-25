@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rewriteRelativeImportExtensions": true },
-  "include": ["src", "test"]
+  "include": ["src", "test", "drizzle.config.ts", "vitest.config.ts"]
 }

@@ -6,15 +6,30 @@ The five-app foundation runs locally. The clients explain where tracked sessions
 
 Use Node 24 LTS (tested on 24.10.0) with Corepack available. From a clean checkout run `corepack pnpm install --frozen-lockfile`. Use pnpm 10.20.0 as pinned, or prefix pnpm commands with `corepack`. Do not install in individual app directories.
 
-| Directory    | Run from the root                                 | Expected result                                                                                                                                                        |
-| ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| apps/cli     | `pnpm dev:cli --help` or `pnpm dev:cli --version` | Usage or 0.1.0 and exit. Unknown commands exit 1.                                                                                                                      |
-| apps/server  | `pnpm db:up` then `pnpm dev:server`               | Postgres must be reachable at `DATABASE_URL`. Hono listens on 127.0.0.1:4000 after `SELECT 1` succeeds. `curl http://127.0.0.1:4000/health` returns `{"status":"ok"}`. |
-| apps/web     | `pnpm dev:web`                                    | Open http://127.0.0.1:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
-| apps/desktop | `pnpm dev:desktop`                                | Tauri opens Matka with Vite at 127.0.0.1:1420.                                                                                                                         |
-| apps/mobile  | `pnpm dev:mobile`                                 | Expo Go on your phone over Wi-Fi. Scan the Metro QR code.                                                                                                              |
+| Directory    | Run from the root                   | Expected result                                                                                                                                                        |
+| ------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| apps/cli     | `pnpm dev:cli`                      | Open the interactive command prompt.                                                                                                                                   |
+| apps/server  | `pnpm db:up` then `pnpm dev:server` | Postgres must be reachable at `DATABASE_URL`. Hono listens on 127.0.0.1:4000 after `SELECT 1` succeeds. `curl http://127.0.0.1:4000/health` returns `{"status":"ok"}`. |
+| apps/web     | `pnpm dev:web`                      | Open http://127.0.0.1:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
+| apps/desktop | `pnpm dev:desktop`                  | Tauri opens Matka with Vite at 127.0.0.1:1420.                                                                                                                         |
+| apps/mobile  | `pnpm dev:mobile`                   | Expo Go on your phone over Wi-Fi. Scan the Metro QR code.                                                                                                              |
 
 Run each independently. Stop with Ctrl+C and rerun to restart. Close the native window or phone app too. To exercise offline behavior, keep the server stopped for two launches. The browser button targets the default local server. Use the exact web origin above for CORS. The server accepts an IPv4 HOST and decimal PORT (0 selects a free port). Free occupied default ports or use `PORT=4100 pnpm dev:server` for a separate HTTP test.
+
+## Terminal CLI
+
+Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
+
+| Interactive | Direct            | Output or action      |
+| ----------- | ----------------- | --------------------- |
+| `/help`     | `matka --help`    | Available commands    |
+| `/version`  | `matka --version` | Package version       |
+| `/status`   | `matka status`    | Local hostname and OS |
+| `/exit`     |                   | Close the interface   |
+
+Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
+
+For development, `pnpm dev:cli --help` and `pnpm dev:cli --version` forward arguments. For scripts, build with `pnpm --filter @matka/cli build`, then use `node apps/cli/dist/main.js status`. With redirected stdin or stdout, a bare invocation prints help. Direct commands write results to stdout and return 0. Invalid commands and arguments write usage errors to stderr and return 1.
 
 ## Preview on a phone
 
@@ -39,7 +54,7 @@ The API requires PostgreSQL. Clients still work without the database when the se
 2. `pnpm db:up` — starts Postgres 17 on `127.0.0.1:5432` with profile `local`, a named volume and `pg_isready` health checks.
 3. `pnpm dev:server` — loads `.env`, connects through `@matka/db` (retries with backoff), then listens for HTTP.
 
-Other database commands: `pnpm db:logs`, `pnpm db:down` (does not remove the named volume). `docker compose --env-file .env --profile local config -q` validates Compose.
+Other database commands: `pnpm db:migrate` (apply Drizzle migrations), `pnpm db:generate` (regenerate SQL after schema edits), `pnpm db:studio`, `pnpm db:logs`, `pnpm db:down` (does not remove the named volume). Schema reference: [docs/database-schema.md](docs/database-schema.md). `docker compose --env-file .env --profile local config -q` validates Compose.
 
 Connection pooling, Drizzle initialization and retries live in `packages/db`. There are no migrations or application tables yet.
 

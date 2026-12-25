@@ -23,7 +23,10 @@
     "dev:web": "turbo run build --filter=@matka/web^... && pnpm --filter @matka/web dev",
     "db:up": "docker compose --env-file .env --profile local up -d --wait postgres",
     "db:down": "docker compose --env-file .env --profile local down",
-    "db:logs": "docker compose --env-file .env --profile local logs -f postgres"
+    "db:logs": "docker compose --env-file .env --profile local logs -f postgres",
+    "db:generate": "pnpm --filter @matka/db db:generate",
+    "db:migrate": "pnpm --filter @matka/db db:migrate",
+    "db:studio": "pnpm --filter @matka/db db:studio"
   },
   "devDependencies": {
     "turbo": "2.11.17",

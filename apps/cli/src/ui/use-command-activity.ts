@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from "react";
+import { useApp, useStdout } from "ink";
+import { execute, type Context } from "../commands/registry.ts";
+import { activityText, type Activity } from "./panels.tsx";
+
+export function useCommandActivity(context: Context, dispatch: typeof execute) {
+  const { exit } = useApp();
+  const { write } = useStdout();
+  const [entry, setEntry] = useState<Activity>();
+  const active = useRef<AbortController | undefined>(undefined);
+  useEffect(
+    () => () => {
+      active.current?.abort();
+    },
+    [],
+  );
+
+  async function submit(args: readonly string[], name?: string) {
+    if (active.current) return;
+    if (entry) write(activityText(entry) + "\n");
+    const controller = new AbortController();
+    active.current = controller;
+    // Fast local commands should complete without flashing a loading frame.
+    const timer = setTimeout(() => {
+      if (!controller.signal.aborted)
+        setEntry({ kind: "loading", text: name ? "/" + name : "Command" });
+    }, 100);
+    setEntry(undefined);
+    try {
+      const result = await dispatch(args, {
+        ...context,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result.exit) exit();
+      else
+        setEntry({
+          kind: result.code ? "error" : (result.kind ?? "result"),
+          text: result.message.slice(0, 16384),
+        });
+    } catch {
+      if (!controller.signal.aborted)
+        setEntry({ kind: "error", text: "Command failed." });
+    } finally {
+      clearTimeout(timer);
+      if (active.current === controller) active.current = undefined;
+    }
+  }
+  function cancel() {
+    active.current?.abort();
+    active.current = undefined;
+    setEntry({ kind: "warning", text: "Cancelled." });
+  }
+  return {
+    entry,
+    submit,
+    cancel,
+    isBusy: () => Boolean(active.current),
+    clear: () => setEntry(undefined),
+  };
+}

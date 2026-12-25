@@ -9,6 +9,12 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Record actual commands, evidence and gaps in docs/build-progress.md. Stop at the requested task.
 - Keep every interface dark-only from launch. Use semantic Tailwind utilities from @matka/design-tokens and extend existing components first. Preserve keyboard focus, contrast, reduced motion, screen reader labels and scalable text. See [design system](docs/design-system.md).
 
+## Terminal CLI
+
+- Keep argument and terminal capability detection in apps/cli/src/main.ts and run.ts. Load Ink only for a bare interactive invocation. Hooks and daemon entry points must stay on the direct path.
+- Register commands in apps/cli/src/commands/registry.ts. Supply a name, usage, description, optional aliases and availability predicate. Validate arguments in the shared handler. Both direct invocation and the slash menu dispatch through the registry. Pass the context AbortSignal through to cancellable work.
+- Keep UI components under apps/cli/src/ui. Only return public, bounded display text from command handlers. Handle credentials and service errors within the command or service layer. Preserve stdin modes and stream/exit-code behavior. Test handlers independently and cover keyboard behavior with Ink tests.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

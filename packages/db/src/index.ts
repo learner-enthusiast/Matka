@@ -4,4 +4,8 @@ export {
   type DatabaseHandle,
   type DatabaseLogger,
   type DatabaseLogEvent,
+  type MatkaDatabase,
 } from "./connection.ts";
+export { runMigrations } from "./migrate.ts";
+export * as schema from "./schema/index.ts";
+export type * from "./schema/types.ts";
