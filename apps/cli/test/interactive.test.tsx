@@ -18,6 +18,11 @@ const context: Context = {
   os: "Linux",
   mode: "interactive",
   signal: new AbortController().signal,
+  auth: {
+    login: () => Promise.resolve({ code: 0, message: "Paired." }),
+    status: () => Promise.resolve({ code: 0, message: "Not paired." }),
+    logout: () => Promise.resolve({ code: 0, message: "Logged out." }),
+  },
 };
 afterEach(cleanup);
 
@@ -25,13 +30,18 @@ test("registry, argument validation and safe errors are shared across entry poin
   expect(availableCommands(context).map((item) => item.name)).toEqual([
     "help",
     "version",
+    "login",
     "status",
+    "logout",
     "exit",
   ]);
   expect(suggestions("/Ve", context).map((item) => item.name)).toEqual([
     "version",
   ]);
-  expect(suggestions("/lo", context)).toEqual([]);
+  expect(suggestions("/lo", context).map((item) => item.name)).toEqual([
+    "login",
+    "logout",
+  ]);
   const direct = { ...context, mode: "direct" } as const;
   expect(await execute(parseLine(" /STATUS "), context)).toEqual(
     await execute(["status"], direct),
@@ -100,7 +110,7 @@ test("welcome, discovery, completion, submission, history and clearing activity"
   await vi.waitFor(() => expect(ui.lastFrame()).not.toContain("/version"));
   ui.stdin.write("\x0c");
   await vi.waitFor(() => expect(ui.lastFrame()).not.toContain("Result"));
-  ui.stdin.write("/lo");
+  ui.stdin.write("/lz");
   await shows("No matching commands");
   ui.stdin.write("\r");
   await shows("Error  Unknown command");
@@ -116,9 +126,7 @@ test("Escape cancels pending work, ignores its late result and accepts new input
   );
   const ui = render(<App context={context} dispatch={dispatch} />);
   ui.stdin.write("/status");
-  await vi.waitFor(() =>
-    expect(ui.lastFrame()).toContain("Show local machine"),
-  );
+  await vi.waitFor(() => expect(ui.lastFrame()).toContain("Show this machine"));
   ui.stdin.write("\r");
   await vi.waitFor(() => expect(ui.lastFrame()).toContain("Working  /status"));
   ui.stdin.write("\x1b");
@@ -141,4 +149,64 @@ test("pasted arguments are masked and excluded from results and command history"
   ui.stdin.write("\x1b[A");
   expect(ui.frames.join("\n")).not.toContain("sensitive-example");
   expect(ui.lastFrame()).not.toContain("› /status");
+});
+
+test("/login shows the code, reports success and cancels cleanly", async () => {
+  let finish: ((result: Result) => void) | undefined;
+  const signals: AbortSignal[] = [];
+  const login = vi.fn<NonNullable<Context["auth"]>["login"]>((options) => {
+    signals.push(options.signal);
+    options.onPairing?.({
+      userCode: "BCDF-GHJK",
+      verificationUri: "https://matka.example/device/activate",
+      deadline: Date.now() + 600_000,
+      phase: "waiting",
+    });
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  const auth = context.auth;
+  if (!auth) throw new Error("missing auth stub");
+  const ui = render(<App context={{ ...context, auth: { ...auth, login } }} />);
+  const shows = (fragment: string) =>
+    vi.waitFor(() => expect(ui.lastFrame()).toContain(fragment));
+  const submit = async () => {
+    ui.stdin.write("/login");
+    await shows("Pair this machine with");
+    ui.stdin.write("\r");
+  };
+
+  await submit();
+  await shows("BCDF-GHJK");
+  await shows("https://matka.example/device/activate");
+  await shows("Waiting for approval");
+  await shows("Esc or Ctrl+C cancel");
+  ui.stdin.write("\x1b");
+  await shows("Notice  Cancelled.");
+  expect(ui.lastFrame()).not.toContain("BCDF-GHJK");
+  expect(signals[0]?.aborted).toBe(true);
+  finish?.({ code: 0, message: "late" });
+
+  await submit();
+  await shows("BCDF-GHJK");
+  finish?.({ code: 0, message: "Paired.", kind: "success" });
+  await shows("Done  Paired.");
+  expect(ui.lastFrame()).not.toContain("BCDF-GHJK");
+
+  await submit();
+  await shows("BCDF-GHJK");
+  ui.unmount();
+  expect(signals[2]?.aborted).toBe(true);
+});
+
+test("login arguments are validated once for both entry points", async () => {
+  for (const args of [["--server"], ["extra"], ["--open", "--open"]])
+    expect(await execute(["login", ...args], context)).toEqual({
+      code: 1,
+      message: "Usage: login [--server URL] [--open]",
+    });
+  expect(
+    (await execute(["login", "--server", "https://a.example"], context)).code,
+  ).toBe(0);
 });

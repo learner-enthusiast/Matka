@@ -6,13 +6,21 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@types/node": "^24",
     "typescript": "~5.9.3",
-    "@types/node": "^24"
+    "vitest": "^4.0.0"
   },
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./auth": "./dist/auth.js"
+  },
+  "dependencies": {
+    "@matka/core": "workspace:*",
+    "@matka/db": "workspace:*",
+    "@matka/protocol": "workspace:*"
   }
 }

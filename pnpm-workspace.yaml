@@ -1,2 +1,2 @@
-packages: ["apps/*", "packages/*"]
+packages: ["apps/*", "packages/*", "scripts/agent-probe"]
 onlyBuiltDependencies: [esbuild, sharp]

@@ -1,6 +1,14 @@
 import ts from "typescript-eslint";
 import { builtinModules } from "node:module";
 
+// Backend layers, outermost first. See docs/backend-architecture.md.
+const layer = (files, patterns, paths = []) => ({
+  files,
+  rules: { "no-restricted-imports": ["error", { paths, patterns }] },
+});
+const transport = ["hono", "hono/*", "@hono/*", "@trpc/*", "@matka/trpc/*"];
+const database = ["drizzle-orm", "drizzle-orm/*", "@matka/db/*", "pg"];
+
 export default [
   {
     ignores: [
@@ -32,7 +40,11 @@ export default [
     },
   },
   {
-    files: ["packages/db/test/**/*.ts"],
+    files: [
+      "packages/{db,logger,trpc}/test/**/*.ts",
+      "apps/server/test/**/*.ts",
+      "scripts/agent-probe/{lab,test}/**/*.ts",
+    ],
     rules: {
       "@typescript-eslint/no-unsafe-type-assertion": "off",
     },
@@ -48,8 +60,10 @@ export default [
         {
           paths: [
             ...builtinModules,
+            "@matka/core",
             "@matka/logger",
             "@matka/services",
+            "@matka/services/auth",
             "@matka/trpc/server",
             "@matka/db",
           ],
@@ -58,4 +72,40 @@ export default [
       ],
     },
   },
+  {
+    files: ["apps/cli/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["@matka/*", "!@matka/protocol"] },
+      ],
+    },
+  },
+  layer(
+    ["packages/{protocol,core}/src/**/*.ts"],
+    ["node:*", "@matka/*", ...transport, ...database],
+    [...builtinModules],
+  ),
+  layer(
+    ["packages/logger/src/**/*.ts"],
+    ["@matka/*", ...transport, ...database],
+  ),
+  layer(
+    ["packages/db/src/**/*.ts"],
+    ["@matka/*", "@clerk/*", "winston", "morgan", ...transport],
+  ),
+  layer(
+    ["packages/services/src/**/*.ts"],
+    ["@clerk/*", "winston", "morgan", ...transport, ...database],
+    [{ name: "@matka/db", importNames: ["schema"], message: "Use a model." }],
+  ),
+  layer(
+    ["packages/trpc/src/**/*.ts"],
+    ["hono", "hono/*", "@hono/*", "@matka/db", "winston", ...database],
+  ),
+  // Only the composition files connect the server to the database.
+  layer(
+    ["apps/server/src/{controllers,routes,middleware,utils}/**/*.ts"],
+    ["@matka/db", "@clerk/*", "winston", ...database],
+  ),
 ];

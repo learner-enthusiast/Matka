@@ -1,0 +1,21 @@
+{
+  "name": "@matka/agent-probe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lab": "node lab/launch.ts",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "zod": "^4"
+  }
+}

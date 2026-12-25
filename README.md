@@ -1,6 +1,6 @@
 # Matka
 
-The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. There is no agent integration or log collection yet.
+The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. There is no agent integration or log collection yet.
 
 ## Start here
 
@@ -10,26 +10,40 @@ Use Node 24 LTS (tested on 24.10.0) with Corepack available. From a clean checko
 | ------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | apps/cli     | `pnpm dev:cli`                      | Open the interactive command prompt.                                                                                                                                   |
 | apps/server  | `pnpm db:up` then `pnpm dev:server` | Postgres must be reachable at `DATABASE_URL`. Hono listens on 127.0.0.1:4000 after `SELECT 1` succeeds. `curl http://127.0.0.1:4000/health` returns `{"status":"ok"}`. |
-| apps/web     | `pnpm dev:web`                      | Open http://127.0.0.1:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
+| apps/web     | `pnpm dev:web`                      | Open http://localhost:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
 | apps/desktop | `pnpm dev:desktop`                  | Tauri opens Matka with Vite at 127.0.0.1:1420.                                                                                                                         |
 | apps/mobile  | `pnpm dev:mobile`                   | Expo Go on your phone over Wi-Fi. Scan the Metro QR code.                                                                                                              |
 
-Run each independently. Stop with Ctrl+C and rerun to restart. Close the native window or phone app too. To exercise offline behavior, keep the server stopped for two launches. The browser button targets the default local server. Use the exact web origin above for CORS. The server accepts an IPv4 HOST and decimal PORT (0 selects a free port). Free occupied default ports or use `PORT=4100 pnpm dev:server` for a separate HTTP test.
+Run each independently. Stop with Ctrl+C and rerun to restart. Close the native window or phone app too. To exercise offline behavior, keep the server stopped for two launches. The browser button targets the default local server. CORS allows http://localhost:3000 and http://127.0.0.1:3000 by default. The server accepts an IPv4 HOST and decimal PORT (0 selects a free port). Free occupied default ports or use `PORT=4100 pnpm dev:server` for a separate HTTP test.
 
 ## Terminal CLI
 
 Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
 
-| Interactive | Direct            | Output or action      |
-| ----------- | ----------------- | --------------------- |
-| `/help`     | `matka --help`    | Available commands    |
-| `/version`  | `matka --version` | Package version       |
-| `/status`   | `matka status`    | Local hostname and OS |
-| `/exit`     |                   | Close the interface   |
+| Interactive | Direct            | Output or action    |
+| ----------- | ----------------- | ------------------- |
+| `/help`     | `matka --help`    | Available commands  |
+| `/version`  | `matka --version` | Package version     |
+| `/login`    | `matka login`     | Pair this machine   |
+| `/status`   | `matka status`    | Machine and pairing |
+| `/logout`   | `matka logout`    | Revoke this machine |
+| `/exit`     |                   | Close the interface |
 
 Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
 
 For development, `pnpm dev:cli --help` and `pnpm dev:cli --version` forward arguments. For scripts, build with `pnpm --filter @matka/cli build`, then use `node apps/cli/dist/main.js status`. With redirected stdin or stdout, a bare invocation prints help. Direct commands write results to stdout and return 0. Invalid commands and arguments write usage errors to stderr and return 1.
+
+## Sign in and pair a machine
+
+You need a Clerk development application. [Authentication and device pairing](docs/device-authentication.md) lists the variables for `.env` and `apps/web/.env.local`, the API contracts and the security limits.
+
+1. `pnpm db:up`, then `pnpm db:migrate`
+2. `pnpm dev:server` and `pnpm dev:web`, each in its own terminal
+3. `pnpm dev:cli`, then `/login` (or `pnpm dev:cli login`)
+4. Open the printed link, sign in, enter the code and approve the machine
+5. Manage machines at http://localhost:3000/devices
+
+Without Clerk keys the apps still build and run. Account pages say that sign-in is not configured, and protected API routes return 503.
 
 ## Preview on a phone
 
@@ -56,15 +70,15 @@ The API requires PostgreSQL. Clients still work without the database when the se
 
 Other database commands: `pnpm db:migrate` (apply Drizzle migrations), `pnpm db:generate` (regenerate SQL after schema edits), `pnpm db:studio`, `pnpm db:logs`, `pnpm db:down` (does not remove the named volume). Schema reference: [docs/database-schema.md](docs/database-schema.md). `docker compose --env-file .env --profile local config -q` validates Compose.
 
-Connection pooling, Drizzle initialization and retries live in `packages/db`. There are no migrations or application tables yet.
+Connection pooling, Drizzle initialization and retries live in `packages/db`.
 
 ### `@matka/db` tests
 
 - Unit: `pnpm --filter @matka/db test`
 - Server unit (mocked DB): `pnpm --filter @matka/server test`
-- Integration (real `DATABASE_URL`, skipped when the probe fails): set `DATABASE_URL` and run server tests after `pnpm db:up`
+- Integration: run after `pnpm db:up`. Each suite creates and drops its own database, and is skipped when PostgreSQL cannot be reached.
 
-See [architecture](docs/architecture/overview.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
+See [architecture](docs/architecture/overview.md), [agent capabilities](docs/agent-capabilities.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
 
 ## Interface development
 

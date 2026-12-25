@@ -1,18 +1,45 @@
 {
   "globalDependencies": ["tsconfig.base.json", "eslint.config.js"],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
     "@matka/web#build": {
       "dependsOn": ["^build", "typecheck", "lint"],
-      "outputs": [".next/**", "!.next/cache/**"]
+      "outputs": [".next/**", "!.next/cache/**"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "passThroughEnv": ["CLERK_SECRET_KEY"]
     },
-    "lint": { "dependsOn": ["^build"] },
-    "typecheck": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"] },
-    "@matka/cli#test": { "dependsOn": ["build"] },
-    "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true },
-    "@matka/server#test": { "dependsOn": ["build"] },
-    "@matka/design-tokens#test": { "dependsOn": ["build"] },
-    "@matka/db#test": { "dependsOn": ["build"] }
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "@matka/cli#test": {
+      "dependsOn": ["build"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "@matka/server#test": {
+      "dependsOn": ["build", "@matka/cli#build"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "MATKA_TEST_DATABASE_URL"]
+    },
+    "@matka/design-tokens#test": {
+      "dependsOn": ["build"]
+    },
+    "@matka/db#test": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "MATKA_TEST_DATABASE_URL"]
+    }
   }
 }

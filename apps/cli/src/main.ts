@@ -12,8 +12,18 @@ if (shouldLaunch(args, process.stdin, process.stdout, process.env)) {
     process.exitCode = 1;
   }
 } else {
-  const result = await run(args, metadata.version);
-  process.exitCode = result.code;
+  const controller = new AbortController();
+  let interrupted = 0;
+  const stop = (code: number) => () => {
+    // A second signal stops waiting for cleanup.
+    if (interrupted) process.exit(code);
+    interrupted = code;
+    controller.abort();
+  };
+  process.on("SIGINT", stop(130));
+  process.on("SIGTERM", stop(143));
+  const result = await run(args, metadata.version, controller.signal);
+  process.exitCode = interrupted || result.code;
   if (result.code) console.error(result.message);
   else console.log(result.message);
 }

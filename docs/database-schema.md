@@ -2,7 +2,7 @@
 
 PostgreSQL 17 stores Matka’s durable state in **15 application tables** defined with **Drizzle ORM** in `@matka/db`. Migrations live under `packages/db/drizzle/` and are applied with Drizzle Kit; migration history is recorded in `drizzle.__drizzle_migrations` (not in `public`).
 
-This document describes the data model only. Authentication middleware, HTTP routes, CLI pairing, hooks, WebSockets, and notification dispatch are implemented in later tasks.
+This document describes the data model only. [Authentication and device pairing](device-authentication.md) use tables 01–04. Hooks, WebSockets, and notification dispatch are implemented in later tasks.
 
 ## Identity glossary
 

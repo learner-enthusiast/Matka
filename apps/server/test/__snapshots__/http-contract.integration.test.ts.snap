@@ -1,0 +1,402 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`HTTP contract > health 1`] = `
+{
+  "body": "{"status":"ok"}",
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > logout 1`] = `
+{
+  "body": "{"status":"revoked"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > logout again 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > me 1`] = `
+{
+  "body": "{"device":{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null},"credentialExpiresAt":"<time>"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > me anonymous 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > me human token 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > poll unknown 1`] = `
+{
+  "body": "{"error":"invalid_request"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > rate limits 1`] = `
+{
+  "body": "{"error":"rate_limited"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "retry-after": "<wait>",
+  },
+  "status": 429,
+}
+`;
+
+exports[`HTTP contract > rate limits 2`] = `
+{
+  "body": "{"error":{"message":"Too many attempts","code":-32029,"data":{"code":"TOO_MANY_REQUESTS","httpStatus":429,"path":"deviceAuth.lookup"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 429,
+}
+`;
+
+exports[`HTTP contract > start 1`] = `
+{
+  "body": "{"userCode":"<code>","deviceCode":"<dc>","verificationUri":"http://127.0.0.1:3000/device/activate","expiresAt":"<time>","expiresIn":600,"interval":5}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 201,
+}
+`;
+
+exports[`HTTP contract > start malformed 1`] = `
+{
+  "body": "{"error":"invalid_request"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > start too large 1`] = `
+{
+  "body": "{"error":"payload_too_large"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 413,
+}
+`;
+
+exports[`HTTP contract > start without JSON type 1`] = `
+{
+  "body": "{"error":"invalid_request"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > trpc allowed origin 1`] = `
+{
+  "body": "{"result":{"data":{"status":"ok"}}}",
+  "headers": {
+    "access-control-allow-origin": "http://127.0.0.1:3000",
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > trpc anonymous 1`] = `
+{
+  "body": "{"error":{"message":"Sign in required","code":-32001,"data":{"code":"UNAUTHORIZED","httpStatus":401,"path":"devices.list"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > trpc batch 1`] = `
+{
+  "body": "{"error":{"message":"Invalid request","code":-32600,"data":{"code":"BAD_REQUEST","httpStatus":400}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > trpc health 1`] = `
+{
+  "body": "{"result":{"data":{"status":"ok"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > trpc invalid code 1`] = `
+{
+  "body": "{"result":{"data":{"status":"invalid"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > trpc invalid input 1`] = `
+{
+  "body": "{"error":{"message":"Invalid request","code":-32600,"data":{"code":"BAD_REQUEST","httpStatus":400,"path":"devices.revoke"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > trpc list 1`] = `
+{
+  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null}]}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > trpc list cross-origin 1`] = `
+{
+  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null}]}}",
+  "headers": {
+    "access-control-allow-origin": "http://127.0.0.1:3000",
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > trpc missing device 1`] = `
+{
+  "body": "{"error":{"message":"Device not found","code":-32004,"data":{"code":"NOT_FOUND","httpStatus":404,"path":"devices.revoke"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 404,
+}
+`;
+
+exports[`HTTP contract > trpc other origin 1`] = `
+{
+  "body": "{"error":"Origin not allowed"}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 403,
+}
+`;
+
+exports[`HTTP contract > trpc preflight 1`] = `
+{
+  "body": "",
+  "headers": {
+    "access-control-allow-headers": "Authorization,Content-Type",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-origin": "http://127.0.0.1:3000",
+    "access-control-max-age": "600",
+    "vary": "Origin, Access-Control-Request-Headers",
+  },
+  "status": 204,
+}
+`;
+
+exports[`HTTP contract > trpc too large 1`] = `
+{
+  "body": "{"error":"payload_too_large"}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 413,
+}
+`;
+
+exports[`HTTP contract > trpc unknown procedure 1`] = `
+{
+  "body": "{"error":{"message":"No procedure found on path \\"nope\\"","code":-32004,"data":{"code":"NOT_FOUND","httpStatus":404,"path":"nope"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 404,
+}
+`;
+
+exports[`HTTP contract > unconfigured /trpc/devices.list 1`] = `
+{
+  "body": "{"error":{"message":"Authentication is not configured","code":-32603,"data":{"code":"SERVICE_UNAVAILABLE","httpStatus":503,"path":"devices.list"}}}",
+  "headers": {
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 503,
+}
+`;
+
+exports[`HTTP contract > unconfigured /v1/device/me 1`] = `
+{
+  "body": "{"error":"auth_unavailable"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 503,
+}
+`;
+
+exports[`HTTP contract > unconfigured /v1/device-auth/start 1`] = `
+{
+  "body": "{"error":"auth_unavailable"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 503,
+}
+`;
+
+exports[`HTTP contract > unconfigured /v1/nope 1`] = `
+{
+  "body": "{"error":"auth_unavailable"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 503,
+}
+`;
+
+exports[`HTTP contract > unexpected failures 1`] = `
+{
+  "body": "{"error":"Internal server error"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 500,
+}
+`;
+
+exports[`HTTP contract > unexpected failures 2`] = `
+{
+  "body": "{"error":{"message":"Internal server error","code":-32603,"data":{"code":"INTERNAL_SERVER_ERROR","httpStatus":500,"path":"devices.list"}}}",
+  "headers": {
+    "access-control-allow-origin": "http://127.0.0.1:3000",
+    "content-type": "application/json",
+    "vary": "trpc-accept, accept, Origin",
+  },
+  "status": 500,
+}
+`;
+
+exports[`HTTP contract > unknown device path 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > unknown path 1`] = `
+{
+  "body": "404 Not Found",
+  "headers": {
+    "content-type": "text/plain; charset=UTF-8",
+  },
+  "status": 404,
+}
+`;
+
+exports[`HTTP contract > unknown v1 path 1`] = `
+{
+  "body": "404 Not Found",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "text/plain; charset=UTF-8",
+  },
+  "status": 404,
+}
+`;
+
+exports[`HTTP contract > wrong method 1`] = `
+{
+  "body": "404 Not Found",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "text/plain; charset=UTF-8",
+  },
+  "status": 404,
+}
+`;

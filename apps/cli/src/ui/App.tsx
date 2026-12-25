@@ -11,6 +11,7 @@ import {
 } from "../commands/registry.ts";
 import { Editor, graphemes } from "./editor.ts";
 import { ActivityLog, CommandInput, CommandMenu } from "./panels.tsx";
+import { PairingPanel } from "./pairing.tsx";
 import { useCommandActivity } from "./use-command-activity.ts";
 import { theme } from "./theme.ts";
 
@@ -28,7 +29,7 @@ export function App({
   const [editor] = useState(() => new Editor());
   const [, redraw] = useReducer((frame: number) => frame + 1, 0);
   const activity = useCommandActivity(context, dispatch);
-  const { entry } = activity;
+  const { entry, pairing } = activity;
   const menuOpen = () => !editor.dismissed && /^\/\S*$/u.test(editor.line);
   function submit(line: string) {
     const args = parseLine(line);
@@ -105,7 +106,11 @@ export function App({
         </Text>
         <Text>{machineStatus(context)}</Text>
       </Box>
-      {entry && <ActivityLog entry={entry} />}
+      {pairing ? (
+        <PairingPanel pairing={pairing} />
+      ) : (
+        entry && <ActivityLog entry={entry} />
+      )}
       <Box flexDirection="column">
         <CommandInput
           editor={editor}
@@ -120,7 +125,7 @@ export function App({
           />
         )}
         <Text dimColor>
-          {entry?.kind === "loading"
+          {pairing || entry?.kind === "loading"
             ? "Esc or Ctrl+C cancel"
             : open
               ? "↑↓ select · Tab complete · Enter run · Esc close"

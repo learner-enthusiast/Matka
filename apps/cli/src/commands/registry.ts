@@ -1,5 +1,6 @@
 import { hostname, type } from "node:os";
 import { stripVTControlCharacters } from "node:util";
+import type { AuthService, Pairing } from "../auth/service.ts";
 
 export type Mode = "direct" | "interactive";
 export interface Context {
@@ -8,6 +9,9 @@ export interface Context {
   os: string;
   mode: Mode;
   signal: AbortSignal;
+  /** Injected by tests. Otherwise loaded on first use. */
+  auth?: AuthService;
+  onPairing?: (pairing: Pairing) => void;
 }
 export function localContext(
   version: string,
@@ -48,7 +52,7 @@ export interface Command {
 // Commands with arguments validate them in their typed handler.
 function noArgs(
   usage: string,
-  handler: (context: Context) => Result,
+  handler: (context: Context) => Result | Promise<Result>,
 ): Command["execute"] {
   return (args, context) =>
     args.length ? { code: 1, message: "Usage: " + usage } : handler(context);
@@ -56,6 +60,28 @@ function noArgs(
 export function machineStatus(context: Context) {
   return [context.machine, context.os].filter(Boolean).join(" · ");
 }
+// Loaded lazily so --help, --version and future hooks stay fast.
+async function authService(context: Context): Promise<AuthService> {
+  if (context.auth) return context.auth;
+  const { createAuthService } = await import("../auth/service.ts");
+  return createAuthService();
+}
+
+const LOGIN_USAGE = "login [--server URL] [--open]";
+function parseLogin(args: readonly string[]) {
+  const options: { server?: string; open?: boolean } = {};
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    const value = args[index + 1];
+    if (arg === "--open" && !options.open) options.open = true;
+    else if (arg === "--server" && value && options.server === undefined) {
+      options.server = value;
+      index++;
+    } else return undefined;
+  }
+  return options;
+}
+
 const commands: readonly Command[] = [
   {
     name: "help",
@@ -88,13 +114,41 @@ const commands: readonly Command[] = [
     })),
   },
   {
+    name: "login",
+    description: "Pair this machine with your Matka account",
+    usage: LOGIN_USAGE,
+    async execute(args, context) {
+      const options = parseLogin(args);
+      if (!options) return { code: 1, message: "Usage: " + LOGIN_USAGE };
+      return (await authService(context)).login({
+        ...options,
+        machineName: context.machine,
+        os: context.os,
+        cliVersion: context.version,
+        signal: context.signal,
+        onPairing: context.onPairing,
+      });
+    },
+  },
+  {
     name: "status",
-    description: "Show local machine and operating system",
+    description: "Show this machine and its pairing",
     usage: "status",
-    execute: noArgs("status", (context) => ({
-      code: 0,
-      message: machineStatus(context),
-    })),
+    execute: noArgs("status", async (context) => {
+      const result = await (await authService(context)).status(context.signal);
+      return {
+        ...result,
+        message: machineStatus(context) + "\n" + result.message,
+      };
+    }),
+  },
+  {
+    name: "logout",
+    description: "Revoke this machine's access",
+    usage: "logout",
+    execute: noArgs("logout", async (context) =>
+      (await authService(context)).logout(),
+    ),
   },
   {
     name: "exit",

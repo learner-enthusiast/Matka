@@ -58,3 +58,31 @@
 - Ran `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm check` successfully. Initial workspace formatting and lint runs encountered concurrent database edits and passed on rerun. The workspace test run skipped 12 PostgreSQL integration cases. macOS and Windows terminal behavior remains unverified.
 - `pnpm check:desktop:native` and `pnpm --filter @matka/desktop compile` stop at Rust version checks. The installed rustc is 1.86.0 and the locked native dependencies require a newer compiler. The portable desktop build passed.
 - Graphify 0.9.108 rejected `graphify update . --code-only`. Its code-only operation, `graphify update .`, regenerated the graph with 916 nodes and 1,281 edges. The installed extractor skipped SQL syntax because its optional SQL parser is absent.
+
+## Authentication and device pairing
+
+- Added Clerk sign-in to the web app, verified tRPC procedures, `/v1` pairing and device endpoints, the approval and Devices pages, and CLI `login`, `status` and `logout` in the shared registry. New package @matka/protocol. Added @clerk/nextjs 7.15.3, @clerk/ui 1.48.0 and @clerk/backend 3.41.0. The existing tables were sufficient, so there is no migration. Details are in [device authentication](device-authentication.md).
+- **Automated, without Clerk's service.** Token verification runs Clerk's backend SDK against locally signed tokens. Pairing, races, ownership and the compiled CLI run against disposable PostgreSQL 17 databases with a fake identity verifier that only tests can inject. These suites are skipped when PostgreSQL is unreachable, as in the current CI workflow.
+- **Live, against a Clerk development instance on 2026-12-25.** Headless Chromium signed in with a password and Clerk's emailed-code step, using a `+clerk_test` address. It approved and denied pairings, listed and revoked a machine, signed out, and was sent to `/devices` when given hostile return URLs. Direct `matka login` and `/login` in a pseudo-terminal both paired and verified. Revoked access was rejected. Repeated against the production web build. The test user and database were deleted afterwards.
+- The live run found two defects that the automated tests had missed. With Clerk's middleware, `next dev -H 127.0.0.1` proxied to itself and every page returned 500, so the dev server now uses `localhost`. The Devices page also requested data before Clerk had activated a new session, so it now waits, with a regression test.
+- Unverified: GitHub and Google sign-in, sign-up, production Clerk keys, HTTPS deployment, `--open`, and CLI storage on macOS and Windows.
+
+## Backend architecture refactor
+
+- Split the server, services and tRPC packages into routes, middleware, controllers, services and models. Added @matka/core for application errors, Winston 3.19.0 behind @matka/logger, and Morgan 1.12.1 on the Node listener. Rules and examples are in [backend architecture](backend-architecture.md), and AGENTS.md makes them mandatory.
+- Recorded 36 snapshots of statuses, headers and bodies before the refactor. They pass unmodified afterwards. The only addition to responses is the `X-Request-Id` header, which the snapshots leave out.
+- Log lines now carry a timestamp, level and service. Tests that compared whole lines compare the parsed record instead. This is a change for anything that parses the server's stdout.
+- SHA-256 checksums of the schema modules, migrations, journal, snapshots, connection, migration runner and Drizzle configuration are identical before and after. No migration was generated or run against the configured database.
+- `pnpm install --frozen-lockfile --offline` and an uncached `pnpm check` passed (51/51 tasks, 203 tests, 121 of them in the server, with PostgreSQL 17 reachable). The compiled server was started against the local database, answered requests with one correlated record each, and exited with code 0 on SIGTERM. No built client bundle contains Winston or Morgan.
+- Not repeated: the live Clerk walkthrough. `pnpm check:desktop:native` still needs a newer Rust compiler. The CI workflow has no PostgreSQL, so integration tests, including the contract snapshots, are skipped there.
+
+## 05–09 · Agent hook capabilities
+
+- 05: Added scripts/agent-probe, a development-only workspace with a neutral hook, sanitized fixtures and tests. It is not part of the shipped CLI. **Fixture tests:** 53, covering malformed, oversized, mismatched and missing-session input, a stdin that never closes, concurrent processes and two sessions in one directory. They test only our code.
+- 06–09: **Live experiments** with the installed Claude Code 2.1.358 (37) and codex-cli 0.180.0 (32) on Linux, through their headless protocols, with a scripted local model and no account. They ran in disposable namespaces, or with a temporary home where the agents' own sandboxes were tested. Results and decisions are in [agent capabilities](agent-capabilities.md).
+- Both agents give every session its own ID, also in a shared directory, and let a hook consume an exact control command without a model call. Hooks reached a local socket with sandboxing on, while Codex's sandbox blocked the model's shell.
+- A waiting PermissionRequest hook leaves the prompt visible in Claude Code but holds it back in Codex. Exit code 2 denies in Codex only. Matka's hook must answer at once and stay neutral.
+- UserPromptSubmit cannot prove that a person typed the text. A prompt scheduled by the model looked identical in Claude Code. The capability document has the resulting activation rules.
+- Remote permission replies and idle wake-up stay disabled. Metadata monitoring needs neither.
+- The live run found a defect that the first fixtures would have hidden: the probe rejected every real payload because a Zod 4 schema treated an absent field as an error. Fixed, and the fixtures now come from captured payloads.
+- Unverified: everything that exists only in the terminal interfaces, the block on sockets by Claude Code's sandbox (it could not start on this machine), macOS and Windows. The [terminal checklist](agent-capabilities.md#terminal-checklist) has the manual steps. No real agent settings were changed and nothing was installed. Stopped before 10.

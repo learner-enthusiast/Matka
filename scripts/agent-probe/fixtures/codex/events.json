@@ -1,0 +1,118 @@
+{
+  "version": "codex-cli 0.180.0",
+  "events": {
+    "Interrupt": {
+      "session_id": "00000000-0000-4000-8000-000000000005",
+      "turn_id": "00000000-0000-4000-8000-000000000006",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000005.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "Interrupt",
+      "model": "gpt-5.5",
+      "permission_mode": "default"
+    },
+    "PermissionRequest": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "turn_id": "00000000-0000-4000-8000-000000000002",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "PermissionRequest",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "touch made.txt"
+      }
+    },
+    "PostToolUse": {
+      "session_id": "00000000-0000-4000-8000-000000000003",
+      "turn_id": "00000000-0000-4000-8000-000000000004",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000003.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-5.5",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "touch made.txt"
+      },
+      "tool_response": "",
+      "tool_use_id": "call_lab_3"
+    },
+    "PreToolUse": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "turn_id": "00000000-0000-4000-8000-000000000002",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "touch made.txt"
+      },
+      "tool_use_id": "call_lab_1"
+    },
+    "SessionEnd": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SessionEnd",
+      "reason": "other"
+    },
+    "SessionStart": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SessionStart",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "source": "startup"
+    },
+    "Stop": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "turn_id": "00000000-0000-4000-8000-000000000002",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "Stop",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "stop_hook_active": false,
+      "last_assistant_message": "done"
+    },
+    "SubagentStart": {
+      "session_id": "00000000-0000-4000-8000-000000000005",
+      "turn_id": "00000000-0000-4000-8000-000000000006",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000007.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SubagentStart",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "agent_id": "00000000-0000-4000-8000-000000000007",
+      "agent_type": "default"
+    },
+    "SubagentStop": {
+      "session_id": "00000000-0000-4000-8000-000000000005",
+      "turn_id": "00000000-0000-4000-8000-000000000006",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000005.jsonl",
+      "agent_transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000007.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SubagentStop",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "stop_hook_active": false,
+      "agent_id": "00000000-0000-4000-8000-000000000007",
+      "agent_type": "default",
+      "last_assistant_message": "done"
+    },
+    "UserPromptSubmit": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "turn_id": "00000000-0000-4000-8000-000000000002",
+      "transcript_path": "/synthetic/home/.codex/sessions/2000/01/01/rollout-2000-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-5.5",
+      "permission_mode": "default",
+      "prompt": "LAB:touch"
+    }
+  }
+}

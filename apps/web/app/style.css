@@ -1,3 +1,5 @@
+/* Clerk's styles sit below utilities so ours can override them. */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "@matka/design-tokens/theme.css";
 @source "../../../packages/welcome/src";

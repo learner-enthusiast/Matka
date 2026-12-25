@@ -1,3 +1,1 @@
-export function health() {
-  return { status: "ok" } as const;
-}
+export { health } from "./health.service.ts";

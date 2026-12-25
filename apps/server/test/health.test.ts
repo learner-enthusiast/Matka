@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
-import { createApp } from "../src/app.ts";
 import { parseConfig } from "../src/config.ts";
+import { unconfiguredApp } from "./helpers/harness.ts";
+import { parseLog } from "./helpers/logs.ts";
 
 const main = import.meta.dirname + "/../dist/main.js";
 const host = "127.0.0.1";
@@ -9,7 +10,7 @@ const databaseUrl =
   "postgresql://matka:local_development_password@127.0.0.1:5432/matka";
 
 test("health works in process", async () => {
-  const response = await createApp().request("/health");
+  const response = await unconfiguredApp().request("/health");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toContain("application/json");
   expect(await response.json()).toEqual({ status: "ok" });
@@ -39,13 +40,14 @@ function failedStart(env: Record<string, string>) {
 }
 
 test("invalid configuration stays private", () => {
-  expect(
-    failedStart({
-      PORT: "private-value",
-      HOST: host,
-      DATABASE_URL: databaseUrl,
-    }),
-  ).toBe('{"event":"invalid configuration"}\n');
+  const stdout = failedStart({
+    PORT: "private-value",
+    HOST: host,
+    DATABASE_URL: databaseUrl,
+  });
+  expect(parseLog(stdout)).toEqual([
+    { level: "error", event: "invalid configuration" },
+  ]);
 });
 
 test("exits when the database is unreachable", () => {
@@ -57,6 +59,9 @@ test("exits when the database is unreachable", () => {
     DB_MAX_RETRIES: "1",
     DB_RETRY_DELAY_MS: "0",
   });
-  expect(stdout).toContain('{"event":"database startup failed"}\n');
+  expect(parseLog(stdout)).toContainEqual({
+    level: "error",
+    event: "database startup failed",
+  });
   expect(stdout).not.toContain("local_development_password");
 });

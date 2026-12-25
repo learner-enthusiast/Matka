@@ -1,18 +1,21 @@
-import { createAdaptorServer } from "@hono/node-server";
+import type { Server } from "node:http";
 import {
   connectDatabase,
   type ConnectDatabaseConfig,
   type DatabaseHandle,
 } from "@matka/db";
-import { log } from "@matka/logger";
+import { createLogger, type Logger } from "@matka/logger";
 import { createApp } from "./app.ts";
+import { createAuthRuntime } from "./auth.ts";
+import { createClerkVerifier } from "./clerk.ts";
 import { parseConfig, type ServerConfig } from "./config.ts";
+import { createHttpServer } from "./http-server.ts";
 
 export type ServerRuntimeDeps = {
   connectDatabase: (config: ConnectDatabaseConfig) => Promise<DatabaseHandle>;
+  /** Replaces the process logger. Used to capture output in tests. */
+  logger?: Logger;
 };
-
-type HttpServer = ReturnType<typeof createAdaptorServer>;
 
 const defaultDeps: ServerRuntimeDeps = { connectDatabase };
 
@@ -21,8 +24,14 @@ export async function startServer(
   deps: ServerRuntimeDeps = defaultDeps,
 ): Promise<void> {
   const parsed = parseConfig(env);
+  const logger =
+    deps.logger ??
+    createLogger({
+      service: "matka-server",
+      level: parsed.data?.LOG_LEVEL ?? "info",
+    });
   if (!parsed.success) {
-    log("invalid configuration");
+    logger.error("invalid configuration");
     process.exitCode = 1;
     return;
   }
@@ -36,52 +45,71 @@ export async function startServer(
       retryDelayMs: config.DB_RETRY_DELAY_MS,
       logger: {
         log(event, metadata) {
-          if (metadata) log(event, metadata);
-          else log(event);
+          const failed =
+            event === "database connection failed" ||
+            event === "database pool error";
+          logger[failed ? "warn" : "info"](event, metadata);
         },
       },
     });
   } catch {
-    log("database startup failed");
+    logger.error("database startup failed");
     process.exitCode = 1;
     return;
   }
 
-  const httpServer = createAdaptorServer({ fetch: createApp().fetch });
-  attachShutdown(httpServer, database);
+  if (!config.auth) logger.warn("authentication disabled");
+  const auth =
+    config.auth &&
+    createAuthRuntime({
+      db: database.db,
+      verifier: createClerkVerifier(config.auth),
+      webOrigins: config.auth.webOrigins,
+      device: config.auth.device,
+    });
+  const httpServer = createHttpServer(createApp({ auth, logger }), logger);
+  attachShutdown(httpServer, database, logger);
   try {
-    await listen(httpServer, config);
+    await listen(httpServer, config, logger);
   } catch {
     await database.close();
   }
 }
 
-function listen(server: HttpServer, config: ServerConfig): Promise<void> {
+function listen(
+  server: Server,
+  config: ServerConfig,
+  logger: Logger,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     server.once("error", () => {
-      log("listener failed");
+      logger.error("listener failed");
       process.exitCode = 1;
       reject(new Error("listener failed"));
     });
     server.listen(config.PORT, config.HOST, () => {
       const address = server.address();
       if (address && typeof address !== "string") {
-        log("listening", { port: address.port });
+        logger.info("listening", { port: address.port });
       }
       resolve();
     });
   });
 }
 
-function attachShutdown(server: HttpServer, database: DatabaseHandle) {
+function attachShutdown(
+  server: Server,
+  database: DatabaseHandle,
+  logger: Logger,
+) {
   let stopping = false;
 
   async function stop() {
     if (stopping) return;
     stopping = true;
-    log("stopping");
+    logger.info("stopping");
     const deadline = setTimeout(() => {
-      log("shutdown failed");
+      logger.error("shutdown failed");
       process.exit(1);
     }, 5000);
     deadline.unref();
@@ -90,7 +118,7 @@ function attachShutdown(server: HttpServer, database: DatabaseHandle) {
       server.close((error) => {
         clearTimeout(deadline);
         if (error) {
-          log("shutdown failed");
+          logger.error("shutdown failed");
           process.exitCode = 1;
         }
         resolve();

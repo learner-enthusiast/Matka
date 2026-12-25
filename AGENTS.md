@@ -15,6 +15,24 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Register commands in apps/cli/src/commands/registry.ts. Supply a name, usage, description, optional aliases and availability predicate. Validate arguments in the shared handler. Both direct invocation and the slash menu dispatch through the registry. Pass the context AbortSignal through to cancellable work.
 - Keep UI components under apps/cli/src/ui. Only return public, bounded display text from command handlers. Handle credentials and service errors within the command or service layer. Preserve stdin modes and stream/exit-code behavior. Test handlers independently and cover keyboard behavior with Ink tests.
 
+## Backend architecture
+
+This structure is mandatory for all backend work. Read [backend architecture](docs/backend-architecture.md) before you add or change an endpoint.
+
+- Follow controller or tRPC procedure → service → model → schema. Never skip a layer or import upwards. ESLint enforces the main boundaries, so do not disable those rules.
+- **Routes** declare paths, middleware order, validators and controllers, and nothing else. **Controllers** read validated input and the verified principal, call a service and return the response. They never use the database or build error responses.
+- **Services** own business rules, ownership checks and transactions. They know nothing about Hono, tRPC or HTTP status codes. **Models** hold every Drizzle query, take the database or the service's transaction as their first argument, scope by owner, and never open a transaction.
+- Wrap every asynchronous HTTP controller in `asyncHandler`. Throw `AppError` from @matka/core for expected failures, and let anything else reach the global handler. Only `error.middleware.ts` in apps/server and in packages/trpc translate errors.
+- Create the logger once in `bootstrap.ts` and pass it on. Use fixed event names and the allowlisted metadata of @matka/logger. Never log URLs, queries, headers, bodies, codes, tokens or error messages, and never use `console`. Morgan writes the only access log.
+- Name files by role: `device.controller.ts`, `device.routes.ts`, `device-auth.middleware.ts`, `device.service.ts`, `device.model.ts`, `device.router.ts`. Do not add empty files or layers for later.
+- Keep Hono. Do not add Express, a second logger or a universal response envelope. `http-contract.integration.test.ts` records the public API, so a changed snapshot is an API change.
+
+## Authentication
+
+- Keep Clerk session tokens and Matka device tokens separate. Take the owner from the verified principal, never from input. See [device authentication](docs/device-authentication.md).
+- Inject identity only through `createAuthRuntime` in tests. Do not add a runtime bypass.
+- Lock authorization requests before devices in any transaction that touches both.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

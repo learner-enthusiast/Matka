@@ -1,0 +1,299 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "activateOneOfTwo": {
+      "activatedCount": 1,
+      "activatedIsA": true,
+      "sameDirectory": true
+    },
+    "asyncStopHookDoesNotWake": {
+      "turnsAfterHookFinished": 1
+    },
+    "exactCommandBlockedLocally": {
+      "promptSeenByHook": "$matka start",
+      "status": "completed",
+      "sequence": ["SessionStart", "UserPromptSubmit"],
+      "modelCalls": 0,
+      "feedbackShown": true,
+      "blockedPromptInLaterContext": false,
+      "nextTurn": "completed"
+    },
+    "hookSocketWithSandboxOn": {
+      "hookReachedSocket": true
+    },
+    "hookWaitBlocksPrompt": {
+      "askedDuringWait": false,
+      "askedAfterHookSeconds": 2.5,
+      "commandRan": false
+    },
+    "interruptWhileHookWaits": {
+      "status": "interrupted",
+      "stoppedWithinOneSecond": true,
+      "hookAlive": false,
+      "hookSignals": [],
+      "hookRanToEnd": false,
+      "commandRan": false,
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Interrupt"
+      ]
+    },
+    "interruptWhileStreaming": {
+      "sequence": ["SessionStart", "UserPromptSubmit", "Interrupt"],
+      "nextTurn": "completed",
+      "sessionIds": 1
+    },
+    "lifecycle": {
+      "afterThreadStart": [],
+      "beforeExit": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "UserPromptSubmit",
+        "Stop"
+      ],
+      "afterExit": ["SessionEnd"],
+      "sessionIdIsThreadId": true,
+      "distinctTurnIds": 2
+    },
+    "modeNever": {
+      "hookAlive": false,
+      "permissionHookRan": false,
+      "hostWasAsked": false,
+      "commandRan": true,
+      "hookSignals": [],
+      "hookStatus": []
+    },
+    "modeOnRequestEscalation": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["completed"]
+    },
+    "modeOnRequestPlainCommand": {
+      "hookAlive": false,
+      "permissionHookRan": false,
+      "hostWasAsked": false,
+      "commandRan": true,
+      "hookSignals": [],
+      "hookStatus": []
+    },
+    "otherClientAnswersApproval": {
+      "bothClientsAsked": true,
+      "ownerToldResolved": true,
+      "commandRan": false
+    },
+    "permissionAllow": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": false,
+      "commandRan": true,
+      "hookSignals": [],
+      "hookStatus": ["completed"]
+    },
+    "permissionDeny": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": false,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["blocked"]
+    },
+    "permissionExitTwo": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": false,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["blocked"]
+    },
+    "permissionHookTimeout": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["failed"]
+    },
+    "permissionMalformedOutput": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["failed"]
+    },
+    "permissionNoDecision": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["completed"]
+    },
+    "permissionReservedField": {
+      "hookAlive": false,
+      "permissionHookRan": true,
+      "hostWasAsked": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookStatus": ["failed"]
+    },
+    "probeAsManagedHook": {
+      "reported": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "UserPromptSubmit",
+        "Interrupt",
+        "SessionEnd"
+      ],
+      "rejected": [],
+      "sessions": 1,
+      "leaksIdOrPrompt": false,
+      "hookStatuses": ["completed"],
+      "commandRan": false,
+      "sample": {
+        "at": "2000-01-01T00:00:00.000Z",
+        "agent": "codex",
+        "event": "Stop",
+        "session": "4e33bb240b103169",
+        "turn": "dd0cd9a2e3648abb",
+        "transcriptPath": "present",
+        "values": {
+          "permission_mode": "default",
+          "stop_hook_active": false
+        },
+        "fields": {
+          "session_id": "string",
+          "turn_id": "string",
+          "transcript_path": "string",
+          "cwd": "string",
+          "hook_event_name": "string",
+          "model": "string",
+          "permission_mode": "string",
+          "stop_hook_active": "boolean",
+          "last_assistant_message": "string"
+        },
+        "otherFields": 0
+      }
+    },
+    "processSignals": {
+      "SIGTERM": ["SessionEnd"],
+      "SIGKILL": []
+    },
+    "promptLikeText": {
+      "prompts": [
+        "Discuss this: $matka start LAB:plain",
+        "$matka start and then LAB:plain",
+        "```\n$matka start\n```\nLAB:plain"
+      ]
+    },
+    "queueCommand": {
+      "output": "Queued message 00000000-0000-4000-8000-000000000001 for thread 00000000-0000-4000-8000-000000000002.",
+      "ranOnIdleThread": true,
+      "turns": 2,
+      "sessionIds": 1
+    },
+    "queueFromSeparateProcess": {
+      "output": "Queued message 00000000-0000-4000-8000-000000000001 for thread 00000000-0000-4000-8000-000000000002.\n",
+      "ranWhileIdle": false,
+      "ranAfterNextTurn": true
+    },
+    "secondClientWakesIdleThread": {
+      "threadVisibleToOther": true,
+      "sameConversation": true,
+      "hookSawPrompt": true,
+      "sessionIds": 1,
+      "startDuringActiveTurn": "joined active turn",
+      "staleSteer": "rejected"
+    },
+    "sessionIdInCommands": {
+      "variablesHoldingSessionId": ["CODEX_SESSION_ID", "CODEX_THREAD_ID"]
+    },
+    "skillRunsAsPrompt": {
+      "promptSeenByHook": "$matka status",
+      "requiresModelCall": true,
+      "loadedFromTextAlone": true,
+      "claudePlaceholderSubstituted": false,
+      "sessionIdVisibleToModel": false
+    },
+    "stopHookBlocks": {
+      "completedWhileWaiting": 0,
+      "turns": 1,
+      "stopActiveFlags": [false, true],
+      "continuedModel": true
+    },
+    "subagentIdentity": {
+      "sessionIds": 1,
+      "hooks": [
+        {
+          "label": "SessionStart",
+          "insideSubagent": false
+        },
+        {
+          "label": "UserPromptSubmit",
+          "insideSubagent": false
+        },
+        {
+          "label": "PreToolUse",
+          "insideSubagent": false
+        },
+        {
+          "label": "PostToolUse",
+          "insideSubagent": false
+        },
+        {
+          "label": "SubagentStart",
+          "insideSubagent": true
+        },
+        {
+          "label": "Stop",
+          "insideSubagent": false
+        },
+        {
+          "label": "SubagentStop",
+          "insideSubagent": true
+        },
+        {
+          "label": "SessionEnd",
+          "insideSubagent": false
+        }
+      ]
+    },
+    "twoSessionsOneDirectory": {
+      "distinctIds": 2,
+      "hooksReportSameIds": true,
+      "resumeKeepsId": true,
+      "resumeSource": "resume",
+      "forkGetsNewId": true,
+      "forkSource": "fork"
+    },
+    "untrustedHooksAreSkipped": {
+      "listed": [
+        {
+          "source": "user",
+          "trustStatus": "untrusted"
+        },
+        {
+          "source": "project",
+          "trustStatus": "untrusted"
+        }
+      ],
+      "hooksRun": [],
+      "turn": "completed"
+    }
+  }
+}

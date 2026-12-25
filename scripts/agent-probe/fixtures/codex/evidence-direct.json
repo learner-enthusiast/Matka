@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "platform": "linux-x64",
+  "environment": "direct",
+  "results": {
+    "directSandboxedSocket": {
+      "workspaceWrite": {
+        "reached": false,
+        "output": "socket-EPERM"
+      },
+      "readOnly": {
+        "reached": false,
+        "output": "socket-EPERM"
+      },
+      "unsandboxedControl": {
+        "reached": true
+      }
+    }
+  }
+}

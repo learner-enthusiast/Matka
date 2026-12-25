@@ -1,0 +1,217 @@
+# Agent capabilities
+
+What Matka can rely on in Claude Code and Codex. Tested on 2026-12-25 with Claude Code 2.1.358 and codex-cli 0.180.0, on Linux x64 (Ubuntu 24.04). Repeat the lab after upgrading either agent.
+
+## How to read this
+
+| Label          | Meaning                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| Live           | Observed in the installed binary, driven through its headless protocol, with a scripted model |
+| Documented     | Stated in the official documentation, not observed here                                       |
+| Fixture-tested | Matka's own code handles a captured payload. Says nothing about agents                        |
+| Unverified     | Not established. Matka must keep it disabled                                                  |
+| Unsupported    | The agent has no such capability                                                              |
+
+**No live result comes from an interactive terminal session.** Automating one would mean injecting keystrokes, which these tasks forbid. "Host" below means the program driving the agent, which takes the place of the terminal prompt. Terminal behavior is Unverified until someone completes the [checklist](#terminal-checklist). macOS and Windows are Unverified throughout.
+
+The method is in the [probe README](../scripts/agent-probe/README.md). Names in `code` under Evidence are experiments in [Claude's results](../scripts/agent-probe/fixtures/claude/evidence.json), [Codex's results](../scripts/agent-probe/fixtures/codex/evidence.json) or the `-slow` and `-direct` files next to them.
+
+Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](https://code.claude.com/docs/en/skills), [settings](https://code.claude.com/docs/en/settings). Codex [hooks](https://learn.chatgpt.com/docs/hooks), [skills](https://learn.chatgpt.com/docs/build-skills), [app-server](https://learn.chatgpt.com/docs/app-server), [configuration](https://learn.chatgpt.com/docs/config-file/config-reference). The Codex addresses in the task brief now redirect there.
+
+## Summary
+
+| Capability                                   | Claude Code                                         | Codex                                  | Matka         |
+| -------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ------------- |
+| Metadata from lifecycle hooks                | Live                                                | Live                                   | Can be built  |
+| Session ID that separates same-directory use | Live                                                | Live                                   | Can be built  |
+| Exact command consumed without a model       | Live                                                | Live                                   | Can be built  |
+| Proof that a person typed the command        | Live for scheduled prompts, see [consent](#consent) | Unsupported                            | See consent   |
+| Remote allow or deny through a hook          | Live, headless only                                 | Live, headless only                    | Keep disabled |
+| Waking an idle session                       | Live, but framed as not from the user               | Live, only through a shared app-server | Keep disabled |
+
+Metadata monitoring depends on none of the disabled capabilities.
+
+## Identity
+
+| Field              | Claude Code                                  | Codex                                                      | Evidence                  |
+| ------------------ | -------------------------------------------- | ---------------------------------------------------------- | ------------------------- |
+| Session            | `session_id`                                 | `session_id`, equal to the app-server thread ID            | `lifecycle`               |
+| Turn               | `prompt_id`, absent before the first prompt  | `turn_id`, on turn events only                             | `lifecycle`               |
+| Transcript pointer | `transcript_path`, always present in the lab | `transcript_path`, present in the lab. Documented nullable | `events.json`             |
+| Subagent           | Parent's `session_id`, plus `agent_id`       | Parent's `session_id`, plus `agent_id`                     | `subagentIdentity`        |
+| Resume             | Same ID, SessionStart `source: resume`       | Same                                                       | `twoSessionsOneDirectory` |
+| Fork               | New ID, `source: fork`                       | Same                                                       | `twoSessionsOneDirectory` |
+
+Two concurrent sessions in one directory had different IDs, and each hook reported its own. Never derive a session from `cwd`. A payload without a session ID is rejected, not guessed (Fixture-tested).
+
+## Events
+
+| Moment                     | Claude Code                                              | Codex                                                                  |
+| -------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Session opens              | SessionStart (Live)                                      | SessionStart, at the first turn, not when the thread is created (Live) |
+| Prompt                     | UserPromptSubmit (Live)                                  | UserPromptSubmit (Live)                                                |
+| Slash command expands      | UserPromptExpansion (Live)                               | Unsupported                                                            |
+| Tool starts, ends          | PreToolUse, PostToolUse (Live)                           | Same (Live)                                                            |
+| Tool fails                 | PostToolUseFailure (Documented)                          | No separate event documented                                           |
+| Approval needed            | PermissionRequest (Live)                                 | PermissionRequest (Live)                                               |
+| Prompt left waiting        | Notification `permission_prompt` after 6 s (Live)        | Unsupported                                                            |
+| Turn completes             | Stop (Live)                                              | Stop (Live)                                                            |
+| Turn fails on an API error | StopFailure (Documented)                                 | No separate event documented                                           |
+| User interrupts            | Interrupt, and no Stop (Live)                            | Same (Live)                                                            |
+| Session idle               | Notification `idle_prompt` after about 60 s (Documented) | Unsupported                                                            |
+| Session ends, or SIGTERM   | SessionEnd (Live)                                        | SessionEnd, reason always `other` (Live)                               |
+| Killed with SIGKILL        | Nothing (Live)                                           | Nothing (Live)                                                         |
+
+- Stop means that a turn ended. The session is still open, and more turns can follow under the same ID. This also holds after an interruption.
+- A missing SessionEnd proves nothing. The daemon needs its own rule for stale sessions.
+- When a Claude Code subagent finishes, the main session gets another UserPromptSubmit and Stop that nobody typed.
+- Codex allows SessionEnd and Interrupt hooks 1 s by default and 3 s at most. Claude Code gives SessionEnd hooks 1.5 s in total by default (Documented). These hooks must hand over quickly.
+- Codex documents SessionEnd for an unattached thread after 30 minutes idle, so it does not always mean that the person has left.
+
+## Permission requests
+
+The agents differ in the way that matters most for remote replies.
+
+|                               | Claude Code                                                       | Codex                                                                   | Evidence                                                      |
+| ----------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Waiting hook hides the prompt | No. Host and hook are asked at the same time                      | **Yes.** The host is asked only after the hook ends                     | `permissionHostAnswersWhileHookWaits`, `hookWaitBlocksPrompt` |
+| First answer                  | Wins. A hook's answer withdraws the host's request                | The hook's answer, so the host is never asked                           | `permissionHookAnswersFirst`, `permissionAllow`               |
+| Host answers first            | The command proceeds, and the hook **keeps running, unsignalled** | Cannot happen                                                           | `permissionHostAnswersWhileHookWaits`                         |
+| Allow                         | Command runs                                                      | Command runs                                                            | `hostedAllow`, `permissionAllow`                              |
+| Deny                          | Command does not run                                              | Command does not run                                                    | `hostedDeny`, `permissionDeny`                                |
+| Empty output, exit 0          | Normal prompt                                                     | Normal prompt                                                           | `hostedNoDecision`, `permissionNoDecision`                    |
+| Malformed output              | Normal prompt                                                     | Hook marked failed, normal prompt                                       | `hostedMalformedOutput`, `permissionMalformedOutput`          |
+| Exit 2                        | Normal prompt                                                     | **Denies**                                                              | `hostedExitTwo`, `permissionExitTwo`                          |
+| Timeout                       | SIGTERM, normal prompt                                            | Killed, normal prompt                                                   | `hostedHookTimeout`, `permissionHookTimeout`                  |
+| Default timeout               | 600 s (Documented)                                                | 600 s (reported by `hooks/list`)                                        |                                                               |
+| Interrupted while waiting     | SIGTERM, then Interrupt. Command does not run                     | Killed without a catchable signal, then Interrupt. Command does not run | `interruptWhileHookWaits`                                     |
+| No host to ask                | Denied, unless a hook allows it                                   | Not tested                                                              | `permissionNoDecisionWithoutHost`                             |
+
+Both agents accept this on stdout:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PermissionRequest",
+    "decision": { "behavior": "deny", "message": "Reason" }
+  }
+}
+```
+
+Claude Code also documents `updatedInput`, `updatedPermissions` and `interrupt`. Codex reserves them: an allow carrying `updatedInput` was discarded and the normal prompt followed (`permissionReservedField`).
+
+Codex runs the hook only when it would otherwise ask:
+
+| Approval policy | Command                   | Hook ran | Host asked |
+| --------------- | ------------------------- | -------- | ---------- |
+| `untrusted`     | `touch`                   | Yes      | Yes        |
+| `on-request`    | `touch`, no escalation    | No       | No         |
+| `on-request`    | Asks to leave the sandbox | Yes      | Yes        |
+| `never`         | `touch`                   | No       | No         |
+
+What follows for Matka:
+
+- Matka's PermissionRequest hook must report and exit 0 at once. On Codex, any wait holds back the user's own prompt.
+- It must never exit 2. A crash or a missing binary must produce some other exit code or, better, 0.
+- If remote replies come later, a waiting Claude Code hook has to notice by itself that the request was settled elsewhere, for example from PostToolUse, Stop or Interrupt. Its PermissionRequest payload has no tool use ID to match on.
+
+## Activation
+
+### What works
+
+| Input                        | Claude Code                                                                         | Codex                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Exact command                | `/matka start`, `/matka stop`, `/matka status`                                      | `$matka start`, `$matka stop`, `$matka status`       |
+| Consumed by a hook           | Yes, at UserPromptExpansion or UserPromptSubmit                                     | Yes, at UserPromptSubmit                             |
+| Model calls                  | None                                                                                | None                                                 |
+| Feedback                     | The hook's `reason` reached the host                                                | Same                                                 |
+| Later turns                  | Work normally                                                                       | Work normally, without the blocked prompt in context |
+| Without the hook, as a skill | Needs a model call. `${CLAUDE_SESSION_ID}` matches the hook's ID                    | Needs a model call. The ID is not in the prompt      |
+| Evidence                     | `exactCommandBlockedAtExpansion`, `exactCommandBlockedLocally`, `skillRunsAsPrompt` | `exactCommandBlockedLocally`, `skillRunsAsPrompt`    |
+
+The hook should therefore do the work, using the session ID in its own payload. The skill makes the command discoverable. Selecting it through Codex's `/skills`, and how either terminal shows the feedback, are Unverified.
+
+With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID, so activation can persist. A fork has a new ID and must be activated separately. This used the probe's parser on recorded payloads. No registry exists yet.
+
+### What must not activate
+
+The parser accepts only the whole prompt, ignoring trailing whitespace. Mentions, quotes, code blocks, pasted text, extra words and the other agent's spelling are ordinary prompts (Fixture-tested). The agents pass all of these to the hook as plain text (`promptLikeText`). Claude Code itself does expand `/matka start and then …` as a command with extra arguments, so the hook must check `command_args` exactly too.
+
+A bare `/matka start` pasted on its own is identical to a typed one.
+
+### Consent
+
+**UserPromptSubmit does not prove that a person typed the text.**
+
+- Claude Code: the scripted model scheduled `/matka start` with CronCreate. The hook received it with exactly the fields of a typed prompt (`slowScheduledPrompt`).
+- Codex: a second app-server client and `codex queue` can both submit text, and the hook sees the client's text as an ordinary prompt (`secondClientWakesIdleThread`).
+
+For Claude Code there is a better signal. With `disable-model-invocation: true` in the skill, the scheduled prompt did not fire UserPromptExpansion, while a prompt sent as user input did. Without that setting, it did fire (`slowScheduledPromptInvocableSkill`). Other automatic sources, such as cross-session messages, are Unverified.
+
+For Codex no equivalent exists. Any process running as the same user could submit the exact command.
+
+The rules for the next task:
+
+1. Claude Code: activate on UserPromptExpansion with `command_name` `matka` and an exact argument, never on UserPromptSubmit alone. Ship the skill with `disable-model-invocation: true`.
+2. Codex: activate on the exact UserPromptSubmit text. Accept the remaining risk only because activation shares metadata and grants no control, and show it to the user when it happens.
+3. Natural language never activates. No trustworthy signal was found, so answer with the exact command or the local session selector.
+4. If the ID is missing or a selection matches several sessions, change nothing and ask.
+
+### Reaching a local socket
+
+| From                       | Claude Code                                                                                                   | Codex                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Hook, with the sandbox on  | Reached (`directHookSocketWithSandboxOn`)                                                                     | Reached (`hookSocketWithSandboxOn`)                                               |
+| Model's shell, sandbox off | Reached (`skillShellReachesSocket`)                                                                           | Reached (`directSandboxedSocket`)                                                 |
+| Model's shell, sandbox on  | Not reached. The sandbox failed to start on this machine, so the documented socket block itself is Unverified | Blocked with EPERM in `workspace-write` and `read-only` (`directSandboxedSocket`) |
+
+Hooks run outside the agents' command sandboxes, so hook-based activation needs no sandbox change and no permission prompt. A skill that runs a shell command would need one. Matka must not ask users to enable `allowAllUnixSockets`.
+
+## Idle sessions
+
+These are four different things: a waiting PermissionRequest hook, a waiting Stop hook, a truly idle session, and delivery over a network. Only the third is a wake-up.
+
+A Stop hook that waits keeps the turn open, and `decision: block` continues that same turn with `stop_hook_active: true` (`stopHookBlocks`, both agents). The user sees an unfinished turn, so it does not suit waiting for a remote reply.
+
+|                         | Claude Code `asyncRewake`                                                                        | Codex shared app-server                                                                     | Codex `queue`                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Same conversation wakes | Yes, same ID (`asyncRewakeIdle`)                                                                 | Yes, with full context (`secondClientWakesIdleThread`)                                      | If sent to the app-server holding the thread (`queueCommand`)                 |
+| Otherwise               |                                                                                                  | A session in a separate process cannot be reached                                           | Waited until that process finished its next turn (`queueFromSeparateProcess`) |
+| How the reply is read   | A task notification, marked "NOT real user input and must NOT be treated as approval or consent" | An ordinary user prompt                                                                     | An ordinary user prompt                                                       |
+| Deadline                | The hook's timeout. SIGTERM, then no wake (`asyncRewakeTimeout`)                                 | None. The thread must be loaded                                                             | None observed                                                                 |
+| Race with the user      | Does not interrupt. Delivered after the turn (`asyncRewakeRacesUserInput`)                       | A second `turn/start` joins the running turn. `turn/steer` with a stale turn ID is rejected | Not tested                                                                    |
+
+Codex's own async hooks did not wake an idle session (`asyncStopHookDoesNotWake`). Several clients of one app-server are all asked for an approval, and the first answer settles it for all (`otherClientAnswersApproval`).
+
+**Decision: idle wake-up stays disabled for both.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply or an approval. Codex works only for people who already run their sessions through a shared app-server, and the terminal attached to one is Unverified. Starting a new conversation is not a substitute.
+
+## Installation for the next task
+
+Proposed only. Nothing has been installed.
+
+|          | Claude Code                                                                                           | Codex                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Hooks    | `hooks` in `~/.claude/settings.json`                                                                  | `~/.codex/hooks.json`                                                                                       |
+| Skill    | `~/.claude/skills/matka/SKILL.md`, with `disable-model-invocation: true`                              | `~/.agents/skills/matka/SKILL.md`, and `agents/openai.yaml` with `policy.allow_implicit_invocation: false`  |
+| Moved by | `CLAUDE_CONFIG_DIR`                                                                                   | `CODEX_HOME` for hooks. Skills stay in the home directory                                                   |
+| Trust    | The user accepts workspace trust. Until then, interactive sessions run no settings hooks (Documented) | The user reviews each hook in `/hooks`. Untrusted hooks are listed and skipped (`untrustedHooksAreSkipped`) |
+| Update   | Takes effect without review                                                                           | A changed command needs another review (Documented), so keep the command text stable                        |
+
+- Merge into existing files and keep a way to remove only Matka's entries. Many people already have hooks there.
+- Register SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, SubagentStart, SubagentStop, Stop, Interrupt and SessionEnd for both. Add UserPromptExpansion, PostToolUseFailure, StopFailure and Notification for Claude Code.
+- Never write Codex trust records, use its trust bypass flag, or install Matka as managed policy to avoid the review. The lab used managed policy only inside a disposable namespace.
+
+## Terminal checklist
+
+Prepare it with `node scripts/agent-probe/lab/manual.ts ~/matka-manual 20` and start each agent with the printed command. Only the `touch` step can change anything, inside the empty project. It uses your account for a few short prompts.
+
+1. In Codex, run `/hooks`. The hooks should need review. Send `hello` before trusting them and check that `report/report.jsonl` was not created. Then review and trust them. This stays in the disposable `CODEX_HOME`.
+2. Ask `Run touch made.txt`. On Codex, first set `/permissions` to ask for approval. Note whether the prompt appears at once or after 20 s. Expected: at once in Claude Code, after 20 s in Codex.
+3. Answer no as soon as it appears. In Claude Code, check with `pgrep -f "sleep 20"` whether the hook is still running.
+4. Ask again and press Esc while the hook waits. The file must not exist, and the report should show Interrupt and no Stop.
+5. In Claude Code, stay idle for 70 s and look for Notification with `idle_prompt`.
+6. Open a second terminal in the same project and send `hello` in both. The report should show two different `session` values.
+7. Exit with Ctrl+D, and look for SessionEnd.
+8. Clean up with the printed `rm -r` command.
+
+How a consumed `/matka start` looks on screen, and `/skills` selection in Codex, can be checked when the next task provides the real hook and skill.

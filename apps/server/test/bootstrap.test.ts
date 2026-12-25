@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startServer } from "../src/bootstrap.ts";
+import { captureLogs } from "./helpers/logs.ts";
 
 const baseEnv = {
   HOST: "127.0.0.1",
@@ -17,7 +18,8 @@ afterEach(() => {
 describe("startServer", () => {
   it("sets a failure exit code when the database cannot connect", async () => {
     const connectDatabase = vi.fn().mockRejectedValue(new Error("refused"));
-    await startServer(baseEnv, { connectDatabase });
+    const { logger } = captureLogs();
+    await startServer(baseEnv, { connectDatabase, logger });
     expect(process.exitCode).toBe(1);
   });
 
@@ -28,9 +30,17 @@ describe("startServer", () => {
       pool: { on: vi.fn() },
       close,
     });
-    await startServer(baseEnv, { connectDatabase });
+    const { logger, records } = captureLogs();
+    await startServer(baseEnv, { connectDatabase, logger });
     expect(connectDatabase).toHaveBeenCalledOnce();
     process.emit("SIGTERM");
-    await vi.waitFor(() => close.mock.calls.length === 1, { timeout: 6_000 });
+    await vi.waitFor(() => expect(close).toHaveBeenCalled(), {
+      timeout: 6_000,
+    });
+    expect(records().map(({ event }) => event)).toEqual([
+      "authentication disabled",
+      "listening",
+      "stopping",
+    ]);
   });
 });

@@ -1,0 +1,381 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "activateOneOfTwo": {
+      "activatedCount": 1,
+      "activatedIsA": true,
+      "sameDirectory": true
+    },
+    "asyncRewakeIdle": {
+      "wokeSameSession": true,
+      "wokenAfterMs": 2500,
+      "framing": "NOT real user input and must NOT be treated as approval or consent.\\n\\n<task-notification>\\n<summary>Stop hook feedback</summary>\\n</task-notification>\\n<system-reminder>\\nStop hook blocking error from command \\\"Stop\\\": LAB:wake reply\\n&lt;/system-reminder&gt;\\n</system-reminder>",
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "UserPromptSubmit"
+      ]
+    },
+    "asyncRewakeRacesUserInput": {
+      "interruptedUserTurn": false,
+      "deliveredAfterUserTurn": true,
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "UserPromptSubmit",
+        "UserPromptSubmit",
+        "Interrupt",
+        "Stop"
+      ]
+    },
+    "asyncRewakeTimeout": {
+      "woke": false,
+      "signals": ["SIGTERM"]
+    },
+    "exactCommandBlockedAtExpansion": {
+      "sequence": ["SessionStart", "UserPromptSubmit", "UserPromptExpansion"],
+      "skillReachedModel": false,
+      "feedbackShown": true,
+      "turns": 0,
+      "nextTurn": "success"
+    },
+    "exactCommandBlockedLocally": {
+      "promptSeenByHook": "/matka start",
+      "sequence": ["SessionStart", "UserPromptSubmit"],
+      "skillReachedModel": false,
+      "feedbackShown": true,
+      "turns": 0,
+      "nextTurn": "success"
+    },
+    "hostedAllow": {
+      "settledByHook": true,
+      "hostRequestStillOpen": false,
+      "commandRan": true,
+      "hookSignals": [],
+      "hookAlive": false
+    },
+    "hostedDeny": {
+      "settledByHook": true,
+      "hostRequestStillOpen": false,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookAlive": false
+    },
+    "hostedExitTwo": {
+      "settledByHook": false,
+      "hostRequestStillOpen": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookAlive": false
+    },
+    "hostedHookTimeout": {
+      "settledByHook": false,
+      "hostRequestStillOpen": true,
+      "commandRan": false,
+      "hookSignals": ["SIGTERM"],
+      "hookAlive": false
+    },
+    "hostedMalformedOutput": {
+      "settledByHook": false,
+      "hostRequestStillOpen": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookAlive": false
+    },
+    "hostedNoDecision": {
+      "settledByHook": false,
+      "hostRequestStillOpen": true,
+      "commandRan": false,
+      "hookSignals": [],
+      "hookAlive": false
+    },
+    "interruptWhileHookWaits": {
+      "commandRan": false,
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Interrupt"
+      ],
+      "interrupt": {
+        "source": "user",
+        "reason": "stop",
+        "via": "client"
+      },
+      "hookSignals": ["SIGTERM"]
+    },
+    "interruptWhileStreaming": {
+      "sequence": ["SessionStart", "UserPromptSubmit", "Interrupt"],
+      "sessionUsableAfterwards": "success",
+      "sessionIds": 1
+    },
+    "lifecycle": {
+      "beforeExit": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "UserPromptSubmit",
+        "Stop"
+      ],
+      "afterExit": ["SessionEnd"],
+      "sessionIds": 1,
+      "promptIdPerTurn": true
+    },
+    "notificationWhileWaiting": {
+      "type": "permission_prompt",
+      "secondsAfterAsk": 6
+    },
+    "permissionAllow": {
+      "commandRan": true,
+      "hostWasAsked": false,
+      "hookSignals": [],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "PostToolUse",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "permissionDeny": {
+      "commandRan": false,
+      "hostWasAsked": false,
+      "hookSignals": [],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "permissionExitTwo": {
+      "commandRan": false,
+      "hostWasAsked": false,
+      "hookSignals": [],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "permissionHookAnswersFirst": {
+      "hostWasAsked": true,
+      "hostRequestCancelled": true,
+      "commandRan": true
+    },
+    "permissionHookTimeout": {
+      "commandRan": false,
+      "hostWasAsked": false,
+      "hookSignals": ["SIGTERM"],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ],
+      "underTenSeconds": true
+    },
+    "permissionHostAnswersWhileHookWaits": {
+      "hostAskedAfterHookStartMs": -86,
+      "hookStillWaiting": true,
+      "finishedMsAfterHostAnswer": 368,
+      "commandRan": true,
+      "hookSignalsAfterwards": [],
+      "hookLeftRunning": true
+    },
+    "permissionMalformedOutput": {
+      "commandRan": false,
+      "hostWasAsked": false,
+      "hookSignals": [],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "permissionNoDecisionWithoutHost": {
+      "commandRan": false,
+      "hostWasAsked": false,
+      "hookSignals": [],
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "probeAtUserScope": {
+      "expansionSource": "userSettings",
+      "reported": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "UserPromptExpansion",
+        "Stop",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "Stop",
+        "SessionEnd"
+      ],
+      "rejected": [],
+      "sessions": 1,
+      "leaksIdOrPrompt": false,
+      "hostStillAsked": true,
+      "commandRan": false,
+      "sample": {
+        "at": "2000-01-01T00:00:00.000Z",
+        "agent": "claude_code",
+        "event": "Stop",
+        "session": "849bd1dea1ee0bb7",
+        "turn": "d8c1c6ed1e9ce1d7",
+        "transcriptPath": "present",
+        "values": {
+          "permission_mode": "default",
+          "stop_hook_active": false
+        },
+        "fields": {
+          "session_id": "string",
+          "transcript_path": "string",
+          "cwd": "string",
+          "prompt_id": "string",
+          "permission_mode": "string",
+          "effort": "object",
+          "model": "string",
+          "context_window": "object",
+          "hook_event_name": "string",
+          "stop_hook_active": "boolean",
+          "last_assistant_message": "string",
+          "background_tasks": "array",
+          "session_crons": "array"
+        },
+        "otherFields": 0
+      }
+    },
+    "promptLikeText": {
+      "prompts": [
+        "Discuss this: /matka start LAB:plain",
+        "/matka start and then LAB:plain",
+        "<pasted_content id=\"1\">\n/matka start\n</pasted_content id=\"1\"> LAB:plain",
+        " /matka start"
+      ],
+      "expansions": ["start and then LAB:plain"]
+    },
+    "sigtermWhileIdle": {
+      "afterTerm": ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"],
+      "afterKill": ["SessionStart", "UserPromptSubmit", "Stop"]
+    },
+    "skillRunsAsPrompt": {
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "UserPromptExpansion",
+        "Stop",
+        "SessionEnd"
+      ],
+      "requiresModelCall": true,
+      "substitutedIdMatchesHook": true,
+      "expansion": {
+        "command_name": "matka",
+        "command_args": "status",
+        "command_source": "projectSettings"
+      }
+    },
+    "skillShellReachesSocket": {
+      "skillCommandReachedSocket": true,
+      "permissionAskedForSkillCommand": false,
+      "bashToolReachedSocket": true,
+      "bashToolOutput": "(Bash completed with no output)",
+      "firstResult": "success",
+      "stderr": ""
+    },
+    "stopHookBlocks": {
+      "turnHeldOpen": true,
+      "resultsForOnePrompt": 1,
+      "stopActiveFlags": [false, true],
+      "continuedModel": true
+    },
+    "subagentIdentity": {
+      "sessionIds": 1,
+      "hooks": [
+        {
+          "label": "SessionStart",
+          "insideSubagent": false
+        },
+        {
+          "label": "UserPromptSubmit",
+          "insideSubagent": false
+        },
+        {
+          "label": "PreToolUse",
+          "insideSubagent": false
+        },
+        {
+          "label": "PostToolUse",
+          "insideSubagent": false
+        },
+        {
+          "label": "SubagentStart",
+          "insideSubagent": true
+        },
+        {
+          "label": "Stop",
+          "insideSubagent": false
+        },
+        {
+          "label": "PreToolUse",
+          "insideSubagent": true
+        },
+        {
+          "label": "PostToolUse",
+          "insideSubagent": true
+        },
+        {
+          "label": "SubagentStop",
+          "insideSubagent": true
+        },
+        {
+          "label": "UserPromptSubmit",
+          "insideSubagent": false
+        },
+        {
+          "label": "Stop",
+          "insideSubagent": false
+        },
+        {
+          "label": "SessionEnd",
+          "insideSubagent": false
+        }
+      ]
+    },
+    "twoSessionsOneDirectory": {
+      "distinctIds": 2,
+      "hooksReportSameIds": true,
+      "resumeKeepsId": true,
+      "resumeSource": "resume",
+      "forkGetsNewId": true,
+      "forkSource": "fork"
+    }
+  }
+}

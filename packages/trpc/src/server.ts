@@ -1,5 +1,14 @@
-import { initTRPC } from "@trpc/server";
 import { health } from "@matka/services";
-const t = initTRPC.create({ isDev: false });
-export const router = t.router({ health: t.procedure.query(health) });
+import { publicProcedure } from "./middleware/auth.middleware.ts";
+import { deviceAuthRouter } from "./routers/auth.router.ts";
+import { deviceRouter } from "./routers/device.router.ts";
+import { t } from "./trpc.ts";
+
+export type { HumanServices, TrpcContext } from "./context.ts";
+
+export const router = t.router({
+  health: publicProcedure.query(health),
+  deviceAuth: deviceAuthRouter,
+  devices: deviceRouter,
+});
 export type AppRouter = typeof router;

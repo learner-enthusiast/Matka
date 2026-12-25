@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp, useStdout } from "ink";
 import { execute, type Context } from "../commands/registry.ts";
+import type { Pairing } from "../auth/service.ts";
 import { activityText, type Activity } from "./panels.tsx";
 
 export function useCommandActivity(context: Context, dispatch: typeof execute) {
   const { exit } = useApp();
   const { write } = useStdout();
   const [entry, setEntry] = useState<Activity>();
+  const [pairing, setPairing] = useState<Pairing>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(
     () => () => {
@@ -30,12 +32,15 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
       const result = await dispatch(args, {
         ...context,
         signal: controller.signal,
+        onPairing: (next) => {
+          if (active.current === controller) setPairing(next);
+        },
       });
       if (controller.signal.aborted) return;
       if (result.exit) exit();
       else
         setEntry({
-          kind: result.code ? "error" : (result.kind ?? "result"),
+          kind: result.kind ?? (result.code ? "error" : "result"),
           text: result.message.slice(0, 16384),
         });
     } catch {
@@ -43,16 +48,21 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
         setEntry({ kind: "error", text: "Command failed." });
     } finally {
       clearTimeout(timer);
-      if (active.current === controller) active.current = undefined;
+      if (active.current === controller) {
+        active.current = undefined;
+        setPairing(undefined);
+      }
     }
   }
   function cancel() {
     active.current?.abort();
     active.current = undefined;
+    setPairing(undefined);
     setEntry({ kind: "warning", text: "Cancelled." });
   }
   return {
     entry,
+    pairing,
     submit,
     cancel,
     isBusy: () => Boolean(active.current),

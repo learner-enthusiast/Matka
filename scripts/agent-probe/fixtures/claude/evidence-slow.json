@@ -1,0 +1,20 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "slowScheduledPrompt": {
+      "skillIsUserOnly": true,
+      "prompts": ["LAB:cron", "/matka start"],
+      "fieldsOnlyInScheduled": [],
+      "expansionHookFired": false
+    },
+    "slowScheduledPromptInvocableSkill": {
+      "skillIsUserOnly": false,
+      "prompts": ["LAB:cron", "/matka start"],
+      "fieldsOnlyInScheduled": [],
+      "expansionHookFired": true
+    }
+  }
+}

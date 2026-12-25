@@ -1,7 +1,36 @@
 import { execute, localContext } from "./commands/registry.ts";
+import type { Pairing } from "./auth/service.ts";
 
-export function run(args: readonly string[], version: string) {
-  return execute(args, localContext(version, "direct"));
+/** Progress goes to stderr, so stdout holds only a successful result. */
+export function pairingPrinter(write: (line: string) => void) {
+  let shown = false;
+  return ({ userCode, verificationUri, deadline }: Pairing) => {
+    if (shown) return;
+    shown = true;
+    const minutes = Math.max(1, Math.round((deadline - Date.now()) / 60_000));
+    write(
+      [
+        "Open this page in any browser and sign in:",
+        "  " + verificationUri,
+        "Then enter this code and approve the machine:",
+        "  " + userCode,
+        `The code expires in ${String(minutes)} min. Waiting… Ctrl+C cancels.`,
+      ].join("\n"),
+    );
+  };
+}
+
+export function run(
+  args: readonly string[],
+  version: string,
+  signal?: AbortSignal,
+) {
+  return execute(args, {
+    ...localContext(version, "direct", signal),
+    onPairing: pairingPrinter((line) => {
+      console.error(line);
+    }),
+  });
 }
 
 export function shouldLaunch(

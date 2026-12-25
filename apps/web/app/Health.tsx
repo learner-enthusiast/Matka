@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@matka/trpc/client";
+import { trpcUrl } from "../lib/config";
+import { Button } from "./ui";
 
-const client = createClient("http://127.0.0.1:4000/trpc");
+const client = createClient(trpcUrl);
 export default function Health() {
   const [message, setMessage] = useState("");
   const pending = message === "Checking…";
@@ -23,13 +25,13 @@ export default function Health() {
   }
   return (
     <section className="mt-6" aria-label="Local server">
-      <button
-        className="min-h-10 w-full cursor-pointer rounded-control bg-primary px-4 py-2 text-body font-medium text-primary-foreground transition-colors duration-(--duration-controls) enabled:hover:bg-primary-hover enabled:active:bg-primary-pressed focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:bg-input disabled:text-foreground motion-reduce:transition-none forced-colors:border"
+      <Button
+        className="w-full"
         disabled={pending}
         onClick={() => void check()}
       >
         Check server
-      </button>
+      </Button>
       <p
         className="text-body leading-5 text-muted-foreground [&:not(:empty)]:mt-3"
         role="status"

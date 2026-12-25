@@ -1,0 +1,27 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "direct",
+  "results": {
+    "directHookSocketWithSandboxOn": {
+      "hookReachedSocket": true
+    },
+    "directSandboxedSocket": {
+      "skillCommandReachedSocket": false,
+      "permissionAskedForSkillCommand": false,
+      "bashToolReachedSocket": false,
+      "bashToolOutput": "Exit code 1\\napply-seccomp: write /proc/self/setgroups (nested userns is capability-restricted; caller must provide CAP_SYS_ADMIN): Permission denied",
+      "firstResult": "success",
+      "stderr": ""
+    },
+    "directSandboxedSocketAllowed": {
+      "skillCommandReachedSocket": true,
+      "permissionAskedForSkillCommand": false,
+      "bashToolReachedSocket": true,
+      "bashToolOutput": "(Bash completed with no output)",
+      "firstResult": "success",
+      "stderr": ""
+    }
+  }
+}

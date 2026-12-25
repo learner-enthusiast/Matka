@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 import { connectDatabase } from "@matka/db";
 import { createClient } from "@matka/trpc/client";
+import { parseLog } from "./helpers/logs.ts";
 
 const main = import.meta.dirname + "/../dist/main.js";
 const host = "127.0.0.1";
@@ -55,9 +56,14 @@ describe.runIf(databaseReady)("PostgreSQL integration", () => {
       try {
         let listeningPort: string | undefined;
         for await (const line of lines) {
-          const match = /^\{"event":"listening","port":(\d+)\}$/.exec(line);
-          if (match?.[1]) {
-            listeningPort = match[1];
+          const [record] = parseLog(line);
+          if (record?.["event"] === "listening") {
+            expect(record).toEqual({
+              level: "info",
+              event: "listening",
+              port: expect.any(Number) as number,
+            });
+            listeningPort = String(record["port"]);
             break;
           }
           if (line.includes("database startup failed")) {
