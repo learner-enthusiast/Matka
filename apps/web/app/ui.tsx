@@ -1,4 +1,11 @@
-import type { ComponentProps, ReactNode } from "react";
+"use client";
+import {
+  useEffect,
+  useId,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
 const styles = {
   primary:
@@ -41,3 +48,82 @@ const systems: Record<string, string> = {
   Windows_NT: "Windows",
 };
 export const osName = (os: string) => systems[os] ?? os;
+
+/** A failure next to what it affects, and a way to try again. */
+export function Problem({
+  text,
+  retry,
+  children,
+}: {
+  text: string;
+  retry: () => Promise<void>;
+  /** What is still shown despite the failure. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className={text ? "mt-3" : undefined}>
+      <p role="alert" className="text-body leading-5">
+        {text} {text && children}
+      </p>
+      {text && (
+        <Button
+          variant="secondary"
+          className="mt-3"
+          onClick={() => void retry()}
+        >
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function Select({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly (readonly [string, string])[];
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="block text-body text-muted-foreground">
+        {label}
+      </label>
+      <select
+        id={id}
+        name={label.toLowerCase()}
+        className="mt-1 block min-h-10 w-full rounded-field border border-border bg-input px-3 text-body text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        value={value}
+        onChange={(event) => {
+          onChange(event.currentTarget.value);
+        }}
+      >
+        {options.map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Lets relative times move on without reading anything again. */
+export function useNow(intervalMs = 10_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, intervalMs);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [intervalMs]);
+  return now;
+}

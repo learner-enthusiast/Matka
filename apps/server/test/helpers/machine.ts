@@ -1,0 +1,217 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import type { AgentKind, InterventionDecision } from "@matka/protocol";
+import type { CodexThreads } from "../../../cli/src/remote/codex-thread.ts";
+import type { RemoteOptions } from "../../../cli/src/remote/answers.ts";
+import type { buildHarness } from "./harness.ts";
+
+// The compiled CLI, exactly as it is installed.
+const dist = (path: string) =>
+  new URL(`../../../cli/dist/${path}`, import.meta.url).href;
+const { startDaemon } = (await import(
+  dist("local/daemon.js")
+)) as typeof import("../../../cli/src/local/daemon.ts");
+const { createDaemonClient, DaemonError } = (await import(
+  dist("local/client.js")
+)) as typeof import("../../../cli/src/local/client.ts");
+const { handleHook } = (await import(
+  dist("local/hook.js")
+)) as typeof import("../../../cli/src/local/hook.ts");
+const { Store } = (await import(
+  dist("auth/store.js")
+)) as typeof import("../../../cli/src/auth/store.ts");
+
+type Payload = Record<string, unknown>;
+const captured = (agent: string) =>
+  (
+    JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../../scripts/agent-probe/fixtures/${agent}/events.json`,
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as { events: Record<string, Payload> }
+  ).events;
+const fixtures = { claude_code: captured("claude"), codex: captured("codex") };
+
+export type FakeThreads = CodexThreads & {
+  sent: { threadId: string; text: string }[];
+  idle: Set<string>;
+  result: Awaited<ReturnType<CodexThreads["send"]>>;
+};
+/** Stands in for Codex's shared server. The live lab tests the real one. */
+export function fakeThreads(): FakeThreads {
+  const threads: FakeThreads = {
+    ...{ sent: [], idle: new Set(), result: "started" },
+    isIdle: (id) => Promise.resolve(threads.idle.has(id)),
+    send(threadId, text) {
+      if (!threads.idle.has(threadId)) return Promise.resolve("unavailable");
+      if (threads.result !== "unavailable")
+        threads.sent.push({ threadId, text });
+      return Promise.resolve(threads.result);
+    },
+  };
+  return threads;
+}
+
+type Options = {
+  remote?: RemoteOptions;
+  token?: string;
+  /** Another machine's home, to restart its daemon. */
+  home?: string;
+};
+
+/**
+ * A paired machine with its own home, socket, credential and daemon. Hooks run
+ * the shipped code against the real local socket, in this process for speed.
+ * Payloads were captured from the real agents.
+ */
+export async function machine(
+  harness: ReturnType<typeof buildHarness>,
+  origin: string,
+  owner: string,
+  options: Options = {},
+) {
+  const base = options.home ?? mkdtempSync(join(tmpdir(), "matka-"));
+  const home = join(base, "m");
+  const store = new Store(home);
+  const paired = await harness.pair(owner);
+  const deviceId = (paired.body["device"] as { id: string }).id;
+  await store.saveCredentials({
+    ...{ version: 1, server: origin, webOrigin: "http://127.0.0.1:3000" },
+    ...{ token: paired.token, deviceId },
+    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+  });
+  const codex = fakeThreads();
+  const start = () =>
+    startDaemon({
+      home,
+      sharing: { minIntervalMs: 1 },
+      remote: { codex, cooldownMs: 200, ...options.remote },
+    });
+  let daemon = await start();
+  const client = createDaemonClient(home);
+  const destination = { server: origin, deviceId };
+
+  /** Why hooks gave up. The agents never learn of it, but a test should. */
+  const gaveUp = new Map<string, { code: string; ms: number }>();
+  function hook(
+    agent: AgentKind,
+    event: string,
+    session: string,
+    changes: Payload = {},
+  ) {
+    const body = {
+      ...fixtures[agent][event],
+      ...{ hook_event_name: event, session_id: session, ...changes },
+    };
+    const started = performance.now();
+    return handleHook(
+      ...([agent, event] as const),
+      Readable.from([Buffer.from(JSON.stringify(body))]),
+      client,
+      { home: "/home/person" },
+      // As in runHook: the agent gets no answer, and never an error.
+    ).catch((error: unknown) => {
+      const code = error instanceof DaemonError ? error.code : String(error);
+      gaveUp.set(session, { code, ms: performance.now() - started });
+      return undefined;
+    });
+  }
+  return {
+    ...{
+      home,
+      client,
+      codex,
+      deviceId,
+      hook,
+      gaveUp,
+      store,
+      token: paired.token,
+    },
+    destination,
+    daemon: () => daemon,
+    /** Tracked, shared and open to remote answers, as far as asked. */
+    async session(
+      agent: AgentKind = "claude_code",
+      level: "seen" | "track" | "share" | "remote" = "remote",
+    ) {
+      const id = randomUUID();
+      await hook(agent, "SessionStart", id, { source: "startup" });
+      const selector = { agent, id };
+      if (level === "seen") return id;
+      await client.request("track", { selector });
+      if (level === "track") return id;
+      await client.request("share", { selector, destination });
+      if (level === "share") return id;
+      await client.request("remote", { selector, destination });
+      return id;
+    },
+    /** Runs the hook like an agent does, including the last confirmation. */
+    async ask(
+      agent: AgentKind,
+      session: string,
+      changes: Payload = {},
+    ): Promise<string | undefined> {
+      const output = await hook(agent, "PermissionRequest", session, changes);
+      await output?.written?.().catch(() => undefined);
+      return output?.text;
+    },
+    async runId(session: string) {
+      const { sessions } = await client.request("sessions", {});
+      return sessions.find(({ sessionId }) => sessionId === session)?.sharing
+        ?.runId;
+    },
+    status: () => client.request("status", {}),
+    async restart() {
+      await daemon.close();
+      daemon = await start();
+    },
+    async stop() {
+      await daemon.close();
+      if (!options.home) rmSync(base, { recursive: true, force: true });
+    },
+  };
+}
+export type Machine = Awaited<ReturnType<typeof machine>>;
+
+export const askInput = (text = "Which color?") => ({
+  tool_name: "AskUserQuestion",
+  tool_input: {
+    questions: [
+      {
+        ...{ question: text, header: "Color", multiSelect: false },
+        options: [{ label: "Red", description: "Warm" }],
+      },
+    ],
+  },
+});
+export const bash = (command: string) => ({
+  tool_name: "Bash",
+  tool_input: { command },
+});
+/** What the agent reads from the hook. */
+export const spoken = (text: string | undefined) =>
+  text === undefined
+    ? undefined
+    : (
+        JSON.parse(text) as {
+          hookSpecificOutput: {
+            decision: {
+              behavior: string;
+              updatedInput?: { answers: Record<string, string> };
+            };
+          };
+        }
+      ).hookSpecificOutput.decision;
+export const expected = (decision: InterventionDecision) =>
+  decision.kind === "permission"
+    ? decision.action === "approve"
+      ? "allow"
+      : "deny"
+    : "allow";

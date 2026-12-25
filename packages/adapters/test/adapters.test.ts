@@ -63,7 +63,11 @@ describe.each(agentKindSchema.options)("%s", (agent) => {
     const names = hooks.map(({ event }) => event);
     expect(capabilities.toolFailure).toBe(names.includes("PostToolUseFailure"));
     expect(capabilities.turnFailure).toBe(names.includes("StopFailure"));
-    expect(capabilities.remoteIntervention).toBe(false);
+    expect(capabilities.remote).toEqual(
+      agent === "codex"
+        ? { permission: true, question: false, reply: true }
+        : { permission: true, question: true, reply: false },
+    );
   });
 
   it("has a meaning for every hook it registers", () => {

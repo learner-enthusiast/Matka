@@ -1,0 +1,29 @@
+{
+  "name": "@matka/gate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gate": "node src/main.ts",
+    "lab": "node lab/dashboard.ts",
+    "load": "node --expose-gc src/load.ts",
+    "sensitivity": "node src/sensitivity.ts",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@clerk/backend": "^3.41.0",
+    "@matka/adapters": "workspace:*",
+    "@matka/core": "workspace:*",
+    "@matka/db": "workspace:*",
+    "@matka/protocol": "workspace:*",
+    "@types/node": "^24",
+    "@types/ws": "^8.18.2",
+    "axe-core": "^4",
+    "esbuild": "^0.28.2",
+    "fast-check": "^4",
+    "playwright-core": "^1",
+    "typescript": "~5.9.3",
+    "ws": "^8.23.4"
+  }
+}

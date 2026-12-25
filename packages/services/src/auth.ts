@@ -12,3 +12,6 @@ export type {
   Principal,
 } from "./principal.ts";
 export { RateLimiter } from "./utils/rate-limiter.ts";
+export { InterventionService } from "./intervention.service.ts";
+export { SessionService } from "./session.service.ts";
+export { Signals, type DeviceNotice } from "./utils/signals.ts";

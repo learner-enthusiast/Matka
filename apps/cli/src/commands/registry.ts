@@ -219,11 +219,13 @@ const commands: readonly Command[] = [
       ["events", "Show the events of a tracked session"],
       ["share", "Send a tracked session's metadata to your account"],
       ["unshare", "Stop sending a session and delete unsent events"],
+      ["remote", "Answer a shared session's questions from the dashboard"],
+      ["unremote", "Turn off remote answers for a session"],
     ] as const
   ).map(([name, description]) => ({
     name,
     description,
-    usage: `${name} <session>${name === "share" ? " [--yes]" : ""}`,
+    usage: `${name} <session>${name === "share" || name === "remote" ? " [--yes]" : ""}`,
     execute: async (args: readonly string[], context: Context) =>
       (await import("./sessions.ts")).sessionCommand(name, args, context),
   })),

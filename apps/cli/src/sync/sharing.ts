@@ -28,7 +28,7 @@ export type SharingOptions = Partial<
 export class Sharing {
   private readonly outbox: Outbox | undefined;
   private readonly uploader: Uploader | undefined;
-  private readonly credentials: UploaderDeps["credentials"];
+  readonly credentials: UploaderDeps["credentials"];
   /** Tracking runs that lost an event and must never get another one. */
   private readonly broken = new Set<string>();
 

@@ -99,6 +99,142 @@ exports[`HTTP contract > rate limits 2`] = `
 }
 `;
 
+exports[`HTTP contract > remote answers > ask extra field 1`] = `
+{
+  "body": "{"error":"invalid_request"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > remote answers > ask human token 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > remote answers > ask too large 1`] = `
+{
+  "body": "{"error":"payload_too_large"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 413,
+}
+`;
+
+exports[`HTTP contract > remote answers > ask unknown run 1`] = `
+{
+  "body": "{"status":"refused","reason":"disabled"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 409,
+}
+`;
+
+exports[`HTTP contract > remote answers > remote human token 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > remote answers > remote invalid 1`] = `
+{
+  "body": "{"error":"invalid_request"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`HTTP contract > remote answers > remote off 1`] = `
+{
+  "body": "{"status":"updated"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > remote answers > report unknown 1`] = `
+{
+  "body": "{"status":"unknown"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`HTTP contract > remote answers > stream anonymous 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > remote answers > stream device token 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 401,
+}
+`;
+
+exports[`HTTP contract > remote answers > stream other origin 1`] = `
+{
+  "body": "{"error":"Origin not allowed"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 403,
+}
+`;
+
+exports[`HTTP contract > remote answers > stream token in the address 1`] = `
+{
+  "body": "{"error":"unauthorized"}",
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "vary": "Origin",
+  },
+  "status": 401,
+}
+`;
+
 exports[`HTTP contract > start 1`] = `
 {
   "body": "{"userCode":"<code>","deviceCode":"<dc>","verificationUri":"http://127.0.0.1:3000/device/activate","expiresAt":"<time>","expiresIn":600,"interval":5}",

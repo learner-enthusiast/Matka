@@ -8,7 +8,7 @@ export const metadata = { title: "Devices · Matka" };
 export default async function DevicesPage() {
   if (clerkEnabled) await requireSignIn(DEVICES_PATH);
   return (
-    <AccountPage>
+    <AccountPage current={DEVICES_PATH}>
       <Devices />
     </AccountPage>
   );

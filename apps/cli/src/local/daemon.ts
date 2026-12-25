@@ -17,8 +17,11 @@ import {
   type LocalResponse,
   type LocalResult,
   type LocalRequestType,
+  type SessionView,
 } from "@matka/protocol";
 import { z } from "zod";
+import { createApi } from "../auth/api.ts";
+import { RemoteAnswers, type RemoteOptions } from "../remote/answers.ts";
 import { Sharing, type SharingOptions } from "../sync/sharing.ts";
 import { ensurePrivateDirectory, errorCode, StorageError } from "./files.ts";
 import { encodeFrame, FrameDecoder, FrameTooLarge } from "./frames.ts";
@@ -37,6 +40,7 @@ export type DaemonOptions = {
   registry?: SessionRegistry;
   idleMs?: number;
   sharing?: SharingOptions;
+  remote?: RemoteOptions;
 };
 export type Daemon = {
   socket: string;
@@ -45,14 +49,27 @@ export type Daemon = {
   close: () => Promise<void>;
 };
 
-function handler(registry: SessionRegistry, sharing: Sharing) {
+/**
+ * Keeps the connection open for a slow answer. The signal fires when the
+ * client goes away.
+ */
+type Hold = () => AbortSignal;
+
+function handler(
+  registry: SessionRegistry,
+  sharing: Sharing,
+  remote: RemoteAnswers,
+) {
   const startedAt = new Date().toISOString();
+  const decorate = (session: SessionView) =>
+    remote.decorate(sharing.decorate(session));
   const decorated = (change: Change) => ({
     ...change,
-    session: sharing.decorate(change.session),
+    session: decorate(change.session),
   });
   return async (
     request: LocalRequest,
+    hold: Hold,
   ): Promise<LocalResult<LocalRequestType>> => {
     switch (request.type) {
       case "observe":
@@ -64,7 +81,7 @@ function handler(registry: SessionRegistry, sharing: Sharing) {
         );
       case "sessions":
         return {
-          sessions: registry.list().map((item) => sharing.decorate(item)),
+          sessions: registry.list().map(decorate),
         };
       case "track":
         return decorated(registry.track(request.selector));
@@ -72,12 +89,31 @@ function handler(registry: SessionRegistry, sharing: Sharing) {
         return registry.untrack(request.selector);
       case "share":
         return sharing.share(registry, request.selector, request.destination);
-      case "unshare":
+      case "unshare": {
+        const { tracking } = registry.get(request.selector);
+        if (tracking) remote.revoke(tracking.runId, "sharing_ended");
         return sharing.unshare(registry, request.selector);
+      }
+      case "remote":
+        return remote.enable(registry, request.selector, request.destination);
+      case "unremote":
+        return remote.disable(registry, request.selector);
+      case "ask":
+        registry.observe(request.id, request.observation);
+        return remote.ask(registry, request.observation, request.request);
+      case "await":
+        return { decision: await remote.wait(request.interventionId, hold()) };
+      case "handed":
+        remote.handed(request.interventionId);
+        return {};
       case "withdraw":
+        remote.withdraw();
         return sharing.withdraw();
       case "status":
-        return { startedAt, ...registry.counts(), sync: sharing.status() };
+        return {
+          ...{ startedAt, ...registry.counts() },
+          ...{ sync: sharing.status(), remote: remote.status() },
+        };
       case "events":
         return registry.events(request.selector, request.limit);
     }
@@ -90,6 +126,7 @@ const head = z.looseObject({ v: z.unknown(), id: z.unknown() });
 async function answer(
   frame: string,
   handle: ReturnType<typeof handler>,
+  hold: Hold,
 ): Promise<LocalResponse> {
   const v = LOCAL_PROTOCOL_VERSION;
   let id: string | null = null;
@@ -110,7 +147,7 @@ async function answer(
     if (start.data.v !== v) return fail("unsupported_version");
     const request = localRequestSchema.safeParse(json);
     if (!request.success) return fail("invalid_request");
-    const result = await handle(request.data);
+    const result = await handle(request.data, hold);
     return { v, id: request.data.id, ok: true, result };
   } catch (error) {
     return fail(error instanceof TrackingError ? error.code : "internal");
@@ -128,15 +165,29 @@ function serve(
   const respond = (response: LocalResponse) =>
     socket.write(encodeFrame(response));
   socket.on("error", () => undefined);
+  const closed = new AbortController();
   socket.on("close", () => {
     clearTimeout(deadline);
+    closed.abort();
   });
+  let held = false;
+  const hold: Hold = () => {
+    clearTimeout(deadline);
+    held = true;
+    // Only a socket that reads notices that the other side went away.
+    socket.resume();
+    return closed.signal;
+  };
   async function receive(chunk: Buffer) {
     try {
       for (const frame of decoder.push(chunk)) {
         clearTimeout(deadline);
         deadline = setTimeout(() => socket.destroy(), idleMs);
-        const accepted = respond(await answer(frame, handle));
+        const accepted = respond(await answer(frame, handle, hold));
+        if (held) {
+          socket.end();
+          return;
+        }
         // A client that does not read its answers is cut off.
         if (!accepted && socket.writableLength > 2 ** 21) socket.destroy();
       }
@@ -151,6 +202,11 @@ function serve(
   }
   socket.on("data", (chunk: Buffer) => {
     if (socket.writableEnded) return;
+    // Nothing may follow a request that is still being answered.
+    if (held) {
+      socket.destroy();
+      return;
+    }
     // Paused meanwhile, so answers keep their order and requests cannot pile
     // up in memory.
     socket.pause();
@@ -273,6 +329,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   await ensurePrivateDirectory(place.directory);
   let handle: ReturnType<typeof handler>;
   let sharing: Sharing | undefined;
+  let remote: RemoteAnswers | undefined;
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
@@ -286,15 +343,33 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     chmodSync(place.socket, 0o600);
     // Only the daemon that owns the socket may touch the outbox. This runs
     // before the first connection is accepted.
-    sharing = new Sharing(options.home, options.sharing);
+    const share = new Sharing(options.home, options.sharing);
+    sharing = share;
+    const answers = new RemoteAnswers(options.home, share, {
+      credentials: share.credentials,
+      api: (server) => createApi(server),
+      ...options.remote,
+    });
+    remote = answers;
     const registry =
       options.registry ??
       new SessionRegistry({
         newId: randomUUID,
         keepProjectNames: options.keepProjectNames ?? false,
-        listener: sharing.listener,
+        listener: {
+          event: (...args) => {
+            share.listener.event(...args);
+            answers.listener.event(...args);
+          },
+          ended: (...args) => {
+            // No answer may arrive for a run that just ended.
+            answers.listener.ended(...args);
+            share.listener.ended(...args);
+          },
+        },
       });
-    handle = handler(registry, sharing);
+    answers.connect(registry);
+    handle = handler(registry, share, answers);
   });
   server.on("error", () => undefined);
 
@@ -327,7 +402,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   }
   const finished = closed.then(async (reason) => {
     // A daemon that was replaced leaves delivery to its successor.
-    await sharing?.stop(reason === "stopped" ? FLUSH_MS : 0);
+    const flushMs = reason === "stopped" ? FLUSH_MS : 0;
+    await Promise.all([remote?.stop(flushMs), sharing?.stop(flushMs)]);
     return reason;
   });
   return {

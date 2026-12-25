@@ -18,8 +18,8 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Local monitoring
 
 - Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
-- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command. Never add an allow or deny decision, a network request or a wait to it. It is dispatched in main.ts and is not in the command registry.
-- Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a protocol field for prompts, commands, output, paths or transcripts.
+- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer that a person gave under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
+- Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a field for prompts, commands, output, paths or transcripts to events. Only a question of a session with remote answers may carry what it asks about.
 - Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked.
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
@@ -27,11 +27,21 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Sharing with the server
 
 - Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.
-- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. It grants no remote control.
+- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. It does not turn on remote answers.
 - Change what is sent only in packages/protocol/src/v1/ingestion.ts. When you do, also change what `matka share` shows, and the table in the document. Never add free text, tool names or paths.
 - Give an event its sequence only in the transaction that stores it. Delete it only after the server confirmed it, or when consent ends. If one is lost, end the run.
 - Never put a token in the outbox, a log or an error. Never upload from `matka hook`.
 - After changes to hooks, the outbox or ingestion, run the live lab for both agents.
+
+## Remote answers
+
+- Read [remote answers](docs/remote-answers.md) before you change `apps/cli/src/remote`, interventions, the device socket or the page stream.
+- Each needs its own choice for one shared session, never made by an agent, setup or login. If anything is missing, late or broken, let the agent ask by itself.
+- Use only channels that the live lab proved for that agent. Never type into a terminal, start a session, weaken an approval policy or repeat an unclear delivery.
+- Offer approval only when the person sees everything. Store an answer before anyone hears of it. The first one wins.
+- Never report more than is known. An answer that was passed on is not an action that was done.
+- Never put a token in an address, or a question or an answer in a log or a page signal.
+- Run the affected families with `pnpm test:matka:gate --family NAME`, then the live lab. See the [test plan](docs/testing/test-plan.md).
 
 ## Backend architecture
 

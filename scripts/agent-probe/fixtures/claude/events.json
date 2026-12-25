@@ -87,13 +87,13 @@
         "noOutputExpected": true
       },
       "tool_use_id": "toolu_lab_1",
-      "duration_ms": 45
+      "duration_ms": 21
     },
     "PostToolUseFailure": {
       "session_id": "00000000-0000-4000-8000-000000000001",
       "transcript_path": "/synthetic/home/.claude/projects/-synthetic-project/00000000-0000-4000-8000-000000000001.jsonl",
       "cwd": "/synthetic/project",
-      "prompt_id": "00000000-0000-4000-8000-000000000006",
+      "prompt_id": "00000000-0000-4000-8000-000000000007",
       "permission_mode": "default",
       "effort": {
         "level": "medium"
@@ -111,7 +111,7 @@
       "tool_use_id": "toolu_lab_8",
       "error": "Exit code 2\nls: cannot access 'missing-file': No such file or directory",
       "is_interrupt": false,
-      "duration_ms": 11
+      "duration_ms": 9
     },
     "PreToolUse": {
       "session_id": "00000000-0000-4000-8000-000000000001",
@@ -172,7 +172,7 @@
       "session_id": "00000000-0000-4000-8000-000000000001",
       "transcript_path": "/synthetic/home/.claude/projects/-synthetic-project/00000000-0000-4000-8000-000000000001.jsonl",
       "cwd": "/synthetic/project",
-      "prompt_id": "00000000-0000-4000-8000-000000000007",
+      "prompt_id": "00000000-0000-4000-8000-000000000008",
       "effort": {
         "level": "medium"
       },
@@ -224,17 +224,17 @@
       "session_crons": []
     },
     "UserPromptExpansion": {
-      "session_id": "00000000-0000-4000-8000-000000000005",
-      "transcript_path": "/lab/.claude/projects/-synthetic-project/00000000-0000-4000-8000-000000000005.jsonl",
+      "session_id": "00000000-0000-4000-8000-000000000003",
+      "transcript_path": "/lab/.claude/projects/-synthetic-project/00000000-0000-4000-8000-000000000003.jsonl",
       "cwd": "/synthetic/project",
-      "prompt_id": "00000000-0000-4000-8000-000000000006",
+      "prompt_id": "00000000-0000-4000-8000-000000000004",
       "permission_mode": "default",
       "hook_event_name": "UserPromptExpansion",
       "expansion_type": "slash_command",
       "command_name": "matka",
-      "command_args": "status",
+      "command_args": "start",
       "command_source": "projectSettings",
-      "prompt": "/matka status"
+      "prompt": "/matka start"
     },
     "UserPromptSubmit": {
       "session_id": "00000000-0000-4000-8000-000000000001",

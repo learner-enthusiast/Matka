@@ -15,6 +15,8 @@ export type LogMetadata = {
   aborted?: boolean | undefined;
   /** A shared run. Random, and useless without the owner's account. */
   runId?: string | undefined;
+  /** A question to a person. Random as well. */
+  interventionId?: string | undefined;
   /** A fixed word such as committed or gap. */
   outcome?: string | undefined;
   accepted?: number | undefined;
@@ -44,6 +46,7 @@ const rules: Record<keyof LogMetadata, (value: unknown) => boolean> = {
   maxRetries: integer(1, 1_000),
   requestId: uuid,
   runId: uuid,
+  interventionId: uuid,
   outcome: matches(/^[a-z_]{1,32}$/u),
   accepted: integer(0, 1_000),
   duplicates: integer(0, 1_000),

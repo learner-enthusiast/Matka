@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  interventionDecisionSchema,
+  interventionRequestSchema,
+} from "./intervention.ts";
 
 /**
  * Local protocol between the hook, the CLI and the daemon on one machine.
@@ -6,7 +10,7 @@ import { z } from "zod";
  */
 export const LOCAL_PROTOCOL_VERSION = 1;
 /** Largest frame a client may send, and the largest it must accept. */
-export const MAX_REQUEST_BYTES = 16 * 1024;
+export const MAX_REQUEST_BYTES = 64 * 1024;
 export const MAX_RESPONSE_BYTES = 512 * 1024;
 export const MAX_LISTED_SESSIONS = 200;
 export const MAX_LISTED_EVENTS = 200;
@@ -128,6 +132,8 @@ export const sessionViewSchema = z.strictObject({
       queued: z.int().nonnegative(),
     })
     .optional(),
+  /** Set when its questions can also be answered from the dashboard. */
+  remote: z.literal(true).optional(),
 });
 export type SessionView = z.infer<typeof sessionViewSchema>;
 
@@ -156,6 +162,11 @@ export const observationSchema = z.strictObject({
   hook: hookNameSchema.optional(),
   /** The agent's ID for one tool call, only used to drop duplicates. */
   toolCallId: z.string().min(1).max(200).optional(),
+  /** Pairs a permission request with its tool. Neither shows the input. */
+  toolKey: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/u)
+    .optional(),
   event: lifecycleEventSchema.optional(),
 });
 export type Observation = z.infer<typeof observationSchema>;
@@ -206,6 +217,37 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("unshare"),
     selector: sessionSelectorSchema,
   }),
+  /** Lets the paired account answer this session's questions. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("remote"),
+    selector: sessionSelectorSchema,
+    destination: destinationSchema,
+  }),
+  z.strictObject({
+    ...envelope,
+    type: z.literal("unremote"),
+    selector: sessionSelectorSchema,
+  }),
+  /** A hook reports a question and learns whether to wait for an answer. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("ask"),
+    observation: observationSchema,
+    request: interventionRequestSchema,
+  }),
+  /** Held open until there is an answer or a reason to stop waiting. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("await"),
+    interventionId: z.uuid(),
+  }),
+  /** The hook wrote the answer to the agent. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("handed"),
+    interventionId: z.uuid(),
+  }),
   /** Stops all sharing and deletes everything not yet sent. */
   z.strictObject({ ...envelope, type: z.literal("withdraw") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
@@ -246,6 +288,14 @@ export const syncStatusSchema = z.strictObject({
   retryAt: time.nullable(),
 });
 export type SyncStatus = z.infer<typeof syncStatusSchema>;
+export const remoteStatusSchema = z.strictObject({
+  sessions: z.int().nonnegative(),
+  /** Questions that wait for an answer from the dashboard. */
+  waiting: z.int().nonnegative(),
+  /** `closed` is normal while nothing waits. */
+  connection: z.enum(["closed", "connecting", "open", "refused"]),
+});
+export type RemoteStatus = z.infer<typeof remoteStatusSchema>;
 
 export const localResults = {
   observe: z.strictObject({}),
@@ -257,12 +307,22 @@ export const localResults = {
   untrack: change,
   share: change,
   unshare: change,
+  remote: change,
+  unremote: change,
+  ask: z.strictObject({
+    /** Null when nobody may answer from elsewhere. */
+    interventionId: z.uuid().nullable(),
+    waitMs: z.int().nonnegative(),
+  }),
+  await: z.strictObject({ decision: interventionDecisionSchema.nullable() }),
+  handed: z.strictObject({}),
   withdraw: z.strictObject({ runs: z.int().nonnegative() }),
   status: z.strictObject({
     startedAt: time,
     sessions: z.int().nonnegative(),
     tracked: z.int().nonnegative(),
     sync: syncStatusSchema,
+    remote: remoteStatusSchema,
   }),
   events: z.strictObject({
     session: sessionViewSchema,
@@ -277,6 +337,7 @@ export const localErrorCodeSchema = z.enum([
   ...["unsupported_version", "invalid_request", "too_large", "internal"],
   ...["not_found", "ambiguous", "not_live", "not_tracked", "limit_reached"],
   ...["not_paired", "destination_changed", "storage_failed"],
+  ...["not_shared", "unreachable"],
 ] as const);
 export type LocalErrorCode = z.infer<typeof localErrorCodeSchema>;
 

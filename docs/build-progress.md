@@ -110,3 +110,13 @@
 - Found on the way: the outbox accepted a session ID that the contract refuses, which would have stopped delivery for every run. The daemon never produces one, but the outbox now refuses it at the start. Requests on one local connection are now answered strictly in order, because sharing is the first asynchronous one.
 - The uncached `pnpm check` passed (59/59 tasks, 422 tests with PostgreSQL reachable). One adapter test is skipped by design, because it applies to Claude Code only. `pnpm install --frozen-lockfile --offline` passed. `pnpm check:desktop:native` was not run. It still needs a newer Rust compiler.
 - Unverified: a real Clerk sign-in followed by sharing, the agents' terminal interfaces, a real power failure, macOS and Windows. CI has no PostgreSQL, so the integration suites are skipped there. Nothing was set up in the real home directory. Stopped before Part 02.
+
+## Part 02 · Dashboard, remote answers and verification
+
+- Built: the signed-in dashboard with live updates, answers from the dashboard to Claude Code and Codex, and one connection per machine while something can be answered. It is off until chosen for one shared session. See [remote answers](remote-answers.md). The database schema is unchanged.
+- **Automated, simulated agents:** 12,064 distinct scenarios passed in 12,241 attempts (seed 20261225), every family above its minimum. All 12 planted defects were noticed, and the load limits were met. The uncached `pnpm check` passed (61/61 tasks, 510 tests, one skipped by design).
+- **Live agents:** 40 of 40 journeys with Claude Code 2.1.358 and codex-cli 0.180.0, three logical machines and two people signed in with Clerk. The model was a script, so **no model-backed session was run**. See [live evidence](testing/live-evidence.md).
+- Eight defects were found and repaired, each with a test. The last three appeared only in the final runs: a race that turned remote answers off, a page that used up the server's request limit, and a question given up after a lost reply. See the [journal](testing/failure-journal.md).
+- Not supported by the agents, and shown as such: answering Codex's own questions, and messages to an idle Claude Code session.
+- Unverified: real models, the agents' terminal interfaces, screen readers, two physical computers, macOS and Windows. The security review was not independent. CI has no PostgreSQL, so integration tests are skipped there.
+- The conditions of the [release gate](testing/results.md#release-gate) are met, except for one decision of the owner: whether a scripted model is enough. Stopped before mobile development.

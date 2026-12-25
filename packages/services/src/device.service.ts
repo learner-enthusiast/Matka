@@ -5,8 +5,10 @@ import {
   type DeviceMeResponse,
   type DeviceView,
 } from "@matka/protocol";
+import { cancelWaiting } from "./intervention.service.ts";
 import type { DevicePrincipal } from "./principal.ts";
 import { digestSecret } from "./utils/device-secrets.ts";
+import type { Signals } from "./utils/signals.ts";
 
 export function toDeviceView(row: DeviceRow): DeviceView {
   return {
@@ -23,8 +25,10 @@ export function toDeviceView(row: DeviceRow): DeviceView {
 
 export class DeviceService {
   private readonly db: MatkaDatabase;
-  constructor(db: MatkaDatabase) {
+  private readonly signals: Signals | undefined;
+  constructor(db: MatkaDatabase, signals?: Signals) {
     this.db = db;
+    this.signals = signals;
   }
 
   async list(userId: string): Promise<DeviceView[]> {
@@ -69,20 +73,21 @@ export class DeviceService {
    *
    * Its shared runs end too, because the machine can no longer do that itself.
    *
-   * Lock order is authorization requests, the device, credentials, then runs.
+   * Lock order is authorization requests, the device, credentials, runs, then
+   * questions.
    * Redemption uses the same order, so it either finishes first and has its
    * new credential revoked here, or finds its approval cancelled.
    *
    * With `credentialId`, nothing happens unless that credential is still
    * unrevoked. This stops a stale logout from revoking a replacement.
    */
-  private revokeAccess(target: {
+  private async revokeAccess(target: {
     userId: string;
     deviceId: string;
     credentialId?: string;
   }): Promise<boolean> {
     const { userId, deviceId, credentialId } = target;
-    return this.db.transaction(async (tx) => {
+    const revoked = await this.db.transaction(async (tx) => {
       const machineId = await models.findOwnedMachineId(tx, target);
       if (!machineId) return false;
       const approvals = await models.lockUnredeemedApprovals(tx, {
@@ -99,7 +104,13 @@ export class DeviceService {
       await models.markDeviceRevoked(tx, target);
       await models.revokeDeviceCredentials(tx, deviceId);
       await models.endDeviceTracking(tx, deviceId, "access_revoked");
+      await cancelWaiting(tx, { deviceId }, "access_revoked", "system");
       return true;
     });
+    if (revoked) {
+      this.signals?.devices.emit(deviceId, { type: "revoked" });
+      this.signals?.users.emit(userId, { type: "devices" });
+    }
+    return revoked;
   }
 }

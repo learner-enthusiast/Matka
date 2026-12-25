@@ -6,10 +6,10 @@ import type { AppEnv } from "../types.ts";
 
 export type JsonInput<T> = { in: { json: T }; out: { json: T } };
 
-/** `except` names a path that sets its own limit later. */
+/** `except` names paths that set their own limits later. */
 export function maxBodySize(
   maxSize: number,
-  except?: string,
+  except: readonly string[] = [],
 ): MiddlewareHandler<AppEnv> {
   const limit: MiddlewareHandler<AppEnv> = bodyLimit({
     maxSize,
@@ -17,7 +17,7 @@ export function maxBodySize(
       throw new AppError("PAYLOAD_TOO_LARGE");
     },
   });
-  return (c, next) => (c.req.path === except ? next() : limit(c, next));
+  return (c, next) => (except.includes(c.req.path) ? next() : limit(c, next));
 }
 
 /**

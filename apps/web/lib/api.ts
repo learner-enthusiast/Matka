@@ -1,6 +1,18 @@
 import { errorCode, type MatkaClient } from "@matka/trpc/client";
 
-export type Api = Pick<MatkaClient, "deviceAuth" | "devices">;
+export type Api = Pick<
+  MatkaClient,
+  "deviceAuth" | "devices" | "sessions" | "interventions"
+>;
+export const isSignedOut = (error: unknown) =>
+  errorCode(error) === "UNAUTHORIZED";
+
+/** No answer came. Reading again is harmless and may work. */
+export const isUnreached = (error: unknown) => errorCode(error) === undefined;
+
+/** The server refused to read more for now. */
+export const isLimited = (error: unknown) =>
+  errorCode(error) === "TOO_MANY_REQUESTS";
 
 export const deadline = () => ({ signal: AbortSignal.timeout(10_000) });
 
@@ -13,7 +25,7 @@ export function problem(error: unknown): string {
     case "SERVICE_UNAVAILABLE":
       return "The Matka server has no authentication configured.";
     case "NOT_FOUND":
-      return "That device no longer exists. Reload the page.";
+      return "That no longer exists, or belongs to another account. Reload the page.";
     case undefined:
       return "Cannot reach the Matka server. Check that it is running, then try again.";
     default:

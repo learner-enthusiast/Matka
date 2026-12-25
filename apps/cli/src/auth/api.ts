@@ -6,9 +6,15 @@ import {
   logoutResponseSchema,
   paths,
   pollResponseSchema,
+  registerResponseSchema,
+  remoteResponseSchema,
+  reportResponseSchema,
   startResponseSchema,
   type EndRunRequest,
   type IngestRequest,
+  type RegisterRequest,
+  type RemoteRequest,
+  type ReportRequest,
   type StartRequest,
 } from "@matka/protocol";
 import type { z } from "zod";
@@ -139,6 +145,14 @@ export function createApi(
       call(paths.events, ingestResponseSchema, { token, body, signal }),
     endRun: (token: string, body: EndRunRequest, signal: AbortSignal) =>
       call(paths.endRun, endRunResponseSchema, { token, body, signal }),
+    remote: (token: string, body: RemoteRequest, signal: AbortSignal) =>
+      call(paths.remote, remoteResponseSchema, { token, body, signal }),
+    register: (token: string, body: RegisterRequest, signal: AbortSignal) =>
+      call(paths.interventions, registerResponseSchema, {
+        ...{ token, body, signal },
+      }),
+    report: (token: string, body: ReportRequest, signal: AbortSignal) =>
+      call(paths.report, reportResponseSchema, { token, body, signal }),
     logout: (token: string) =>
       call(paths.logout, logoutResponseSchema, { token }),
   };

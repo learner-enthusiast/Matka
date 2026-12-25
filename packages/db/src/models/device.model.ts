@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { deviceCredentials, devices } from "../schema/index.ts";
 import { activeCredential } from "./device-credential.model.ts";
 import { clock, type DatabaseExecutor } from "./executor.ts";
@@ -130,4 +130,26 @@ export async function recordDeviceActivity(
       credentialExpiresAt: row.device_credentials.expiresAt,
     }
   );
+}
+
+/** The machine's own consent to accept answers at all. */
+export async function setRemoteAnswers(
+  tx: DatabaseExecutor,
+  deviceId: string,
+  enabled: boolean,
+): Promise<void> {
+  await tx
+    .update(devices)
+    .set({ remoteAnswersEnabled: enabled, updatedAt: clock })
+    .where(eq(devices.id, deviceId));
+}
+export async function acceptsRemoteAnswers(
+  db: DatabaseExecutor,
+  deviceId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ enabled: devices.remoteAnswersEnabled })
+    .from(devices)
+    .where(and(eq(devices.id, deviceId), isNull(devices.revokedAt)));
+  return row?.enabled ?? false;
 }

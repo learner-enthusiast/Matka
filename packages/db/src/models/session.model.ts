@@ -1,5 +1,16 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { sessions } from "../schema/index.ts";
+import {
+  and,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
+import { devices, events, pendingInputs, sessions } from "../schema/index.ts";
+import { before, position, type Page } from "./cursor.ts";
 import { clock, type DatabaseExecutor } from "./executor.ts";
 
 export type SessionRow = typeof sessions.$inferSelect;
@@ -93,4 +104,112 @@ export async function endDeviceTracking(
     .where(
       and(eq(sessions.deviceId, deviceId), isNull(sessions.trackingEndedAt)),
     );
+}
+
+const lastEvent = sql<{
+  type: string;
+  payload: unknown;
+} | null>`(
+  SELECT jsonb_build_object('type', e.type, 'payload', e.payload)
+  FROM ${events} e WHERE e.session_id = ${sessions.id}
+  ORDER BY e.seq DESC LIMIT 1
+)`;
+const waiting = sql<number>`(
+  SELECT count(*)::int FROM ${pendingInputs} p
+  WHERE p.session_id = ${sessions.id} AND p.status = 'waiting'
+    AND p.type <> 'reply'
+    AND p.expires_at > clock_timestamp()
+)`;
+const selectSummaries = (db: DatabaseExecutor) =>
+  db
+    .select({
+      session: sessions,
+      machine: {
+        id: devices.id,
+        name: devices.name,
+        revokedAt: devices.revokedAt,
+      },
+      lastEvent,
+      waiting,
+      position: position(sessions.lastEventAt),
+    })
+    .from(sessions)
+    .innerJoin(devices, eq(sessions.deviceId, devices.id));
+export type SessionSummaryRow = Awaited<
+  ReturnType<typeof selectSummaries>
+>[number];
+
+export type SessionFilter = {
+  status?: SessionRow["status"][] | undefined;
+  agent?: SessionRow["agent"] | undefined;
+  deviceId?: string | undefined;
+  trackingOnly?: boolean | undefined;
+  search?: string | undefined;
+};
+const contains = (text: string) =>
+  `%${text.replaceAll(/[\\%_]/gu, String.raw`\$&`)}%`;
+
+export function listOwnedSessions(
+  db: DatabaseExecutor,
+  userId: string,
+  filter: SessionFilter,
+  page: Page,
+): Promise<SessionSummaryRow[]> {
+  const { status, agent, deviceId, trackingOnly, search } = filter;
+  return selectSummaries(db)
+    .where(
+      and(
+        eq(devices.userId, userId),
+        status?.length ? inArray(sessions.status, status) : undefined,
+        agent ? eq(sessions.agent, agent) : undefined,
+        deviceId ? eq(sessions.deviceId, deviceId) : undefined,
+        trackingOnly
+          ? and(isNull(sessions.trackingEndedAt), isNull(sessions.endedAt))
+          : undefined,
+        search
+          ? or(
+              ilike(devices.name, contains(search)),
+              ilike(sessions.agentSessionId, contains(search)),
+            )
+          : undefined,
+        before(sessions.lastEventAt, sessions.id, page),
+      ),
+    )
+    .orderBy(desc(sessions.lastEventAt), desc(sessions.id))
+    .limit(page.limit);
+}
+
+export async function getOwnedSession(
+  db: DatabaseExecutor,
+  userId: string,
+  sessionId: string,
+): Promise<SessionSummaryRow | undefined> {
+  const [row] = await selectSummaries(db).where(
+    and(eq(devices.userId, userId), eq(sessions.id, sessionId)),
+  );
+  return row;
+}
+
+/** Newest first. Empty for a session that this person does not own. */
+export async function listOwnedEvents(
+  db: DatabaseExecutor,
+  userId: string,
+  sessionId: string,
+  page: { before?: bigint | undefined; limit: number },
+) {
+  const rows = await db
+    .select({ event: events })
+    .from(events)
+    .innerJoin(sessions, eq(events.sessionId, sessions.id))
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(
+      and(
+        eq(devices.userId, userId),
+        eq(events.sessionId, sessionId),
+        page.before === undefined ? undefined : lt(events.seq, page.before),
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(page.limit);
+  return rows.map(({ event }) => event);
 }

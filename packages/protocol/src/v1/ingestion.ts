@@ -7,6 +7,7 @@ import {
   sequenceSchema,
   startSourceSchema,
 } from "./local.ts";
+import { toolCategorySchema } from "./tools.ts";
 
 /**
  * What a paired machine sends about one session that its owner chose to share.
@@ -15,12 +16,6 @@ import {
 export const INGEST_VERSION = 1;
 export const MAX_BATCH_EVENTS = 100;
 export const MAX_BATCH_BYTES = 256 * 1024;
-
-/** Tool names can be private, so only these groups leave the machine. */
-export const toolCategorySchema = z.enum([
-  ...["shell", "read", "edit", "search", "web", "agent", "mcp", "other"],
-] as const);
-export type ToolCategory = z.infer<typeof toolCategorySchema>;
 
 // Milliseconds, as JavaScript and timestamptz both keep them. The range stops
 // dates that PostgreSQL would refuse.

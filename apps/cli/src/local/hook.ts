@@ -1,5 +1,11 @@
-import { adapters, type Adapter } from "@matka/adapters";
-import { agentKindSchema, type LocalResult } from "@matka/protocol";
+import { createHash } from "node:crypto";
+import { homedir } from "node:os";
+import { adapters, toolIdentity, type Adapter } from "@matka/adapters";
+import {
+  agentKindSchema,
+  type LocalResult,
+  type Observation,
+} from "@matka/protocol";
 import {
   createDaemonClient,
   DaemonError,
@@ -10,6 +16,8 @@ import { sessionLabel } from "./labels.ts";
 const MAX_INPUT_BYTES = 4 * 1024 * 1024;
 const INPUT_MS = 1_000;
 const REQUEST_MS = 700;
+/** The daemon ends the wait itself. This only covers a daemon that hangs. */
+const WAIT_GRACE_MS = 1_500;
 
 async function readInput(
   stream: AsyncIterable<unknown>,
@@ -48,16 +56,41 @@ function describe(
   return `Matka: ${changed ? "now tracking" : "tracking"} ${label}. Metadata only, kept on this machine. Use ${adapter.command} stop to end it.`;
 }
 
+/** Links a permission request to its tool. The input stays in this process. */
+function withToolKey(observation: Observation, payload: unknown) {
+  const { hook } = observation;
+  const identity =
+    hook === "PermissionRequest" || hook?.startsWith("PostToolUse")
+      ? toolIdentity(payload)
+      : undefined;
+  if (identity === undefined) return observation;
+  const toolKey = createHash("sha256").update(identity).digest("hex");
+  return { ...observation, toolKey: toolKey.slice(0, 32) };
+}
+
+export type HookOutput = {
+  text: string;
+  /** Call after the agent was given the text. */
+  written?: () => Promise<unknown>;
+};
+type HookOptions = {
+  /** Told how long the hook will wait, when it waits for a person. */
+  onWait?: (ms: number) => void;
+  home?: string;
+};
+
 /**
  * Handles one hook call. Returns what to print, which is nothing unless a
- * person used a Matka command. It never allows or denies anything.
+ * person used a Matka command, or answered this very request from the
+ * dashboard. It never decides anything itself.
  */
 export async function handleHook(
   agent: string | undefined,
   event: string | undefined,
   stream: AsyncIterable<unknown>,
   client: DaemonClient,
-): Promise<string | undefined> {
+  { onWait, home = homedir() }: HookOptions = {},
+): Promise<HookOutput | undefined> {
   const kind = agentKindSchema.safeParse(agent);
   if (!kind.success || !event) return undefined;
   const adapter = adapters[kind.data];
@@ -71,15 +104,36 @@ export async function handleHook(
   }
   const outcome = adapter.normalize(event, payload);
   if (outcome.kind === "ignored") return undefined;
-  const { observation } = outcome;
   const options = { timeoutMs: REQUEST_MS };
   if (outcome.kind === "observation") {
-    await client.request("observe", { observation }, options);
-    return undefined;
+    const observation = withToolKey(outcome.observation, payload);
+    const interaction = adapter.describe(event, payload, { home });
+    if (!interaction) {
+      await client.request("observe", { observation }, options);
+      return undefined;
+    }
+    const { request, reply } = interaction;
+    const { interventionId, waitMs } = await client.request(
+      ...(["ask", { observation, request }, options] as const),
+    );
+    if (!interventionId) return undefined;
+    onWait?.(waitMs + WAIT_GRACE_MS);
+    const { decision } = await client.request(
+      "await",
+      { interventionId },
+      { timeoutMs: waitMs + WAIT_GRACE_MS },
+    );
+    const text = decision && reply(decision);
+    if (!text) return undefined;
+    return {
+      text,
+      written: () => client.request("handed", { interventionId }, options),
+    };
   }
-  const { action } = outcome;
+  const { observation, action } = outcome;
+  const say = (message: string) => ({ text: adapter.controlReply(message) });
   if (!action)
-    return adapter.controlReply(
+    return say(
       `Matka: use ${adapter.command} start, ${adapter.command} stop or ${adapter.command} status.`,
     );
   try {
@@ -88,9 +142,9 @@ export async function handleHook(
       { action, observation },
       options,
     );
-    return adapter.controlReply(describe(adapter, action, result));
+    return say(describe(adapter, action, result));
   } catch (error) {
-    return adapter.controlReply(problem(error));
+    return say(problem(error));
   }
 }
 
@@ -100,13 +154,24 @@ export async function handleHook(
  */
 export async function runHook(args: readonly string[]): Promise<never> {
   process.on("uncaughtException", () => process.exit(0));
-  setTimeout(() => process.exit(0), INPUT_MS + REQUEST_MS);
+  let limit = setTimeout(() => process.exit(0), INPUT_MS + REQUEST_MS);
+  const onWait = (ms: number) => {
+    clearTimeout(limit);
+    limit = setTimeout(() => process.exit(0), ms + REQUEST_MS);
+  };
   try {
     const [agent, event, flag, home] = args;
     const client = createDaemonClient(flag === "--home" ? home : undefined);
-    const output = await handleHook(agent, event, process.stdin, client);
-    if (output)
-      await new Promise((resolve) => process.stdout.write(output, resolve));
+    const output = await handleHook(agent, event, process.stdin, client, {
+      onWait,
+    });
+    if (output) {
+      const { text, written } = output;
+      const failed = await new Promise((resolve) =>
+        process.stdout.write(text, resolve),
+      );
+      if (!failed) await written?.();
+    }
   } catch {
     // The agent must never notice a problem in Matka.
   }

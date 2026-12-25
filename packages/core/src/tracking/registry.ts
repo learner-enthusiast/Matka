@@ -69,6 +69,7 @@ export type RunListener = {
     event: SessionEvent,
     status: AgentStatus,
     hook: HookName | undefined,
+    toolKey: string | undefined,
   ) => void;
   ended: (runId: string, reason: RunEnd) => void;
 };
@@ -242,7 +243,8 @@ export class SessionRegistry {
     };
     run.events.push(entry);
     if (run.events.length > limits.eventsPerRun) run.events.shift();
-    this.listener?.event(entry, session.status, observation.hook);
+    const { hook, toolKey } = observation;
+    this.listener?.event(entry, session.status, hook, toolKey);
     if (session.status === "ended") this.close(session, "session_ended");
     return session;
   }

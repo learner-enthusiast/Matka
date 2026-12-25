@@ -1,5 +1,6 @@
 import {
   controlActionSchema,
+  remoteSupport,
   startSourceSchema,
   type LifecycleEvent,
 } from "@matka/protocol";
@@ -12,6 +13,7 @@ import {
   type Adapter,
   type Payload,
 } from "./adapter.ts";
+import { createDescriber } from "./intervention.ts";
 
 /** Turn events always carry `turn_id`, which Claude Code never sends. */
 const inTurn = (toEvent: (payload: Payload) => LifecycleEvent) => {
@@ -30,15 +32,18 @@ export const codex: Adapter = {
     toolFailure: false,
     turnFailure: false,
     hostedTools: false,
-    remoteIntervention: false,
+    remote: remoteSupport.codex,
   },
   hooks: [
     ...(
       [
         ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
-        ...["PermissionRequest", "SubagentStart", "SubagentStop", "Stop"],
+        ...["SubagentStart", "SubagentStop", "Stop"],
       ] as const
     ).map((event) => ({ event, timeoutSeconds: 5 })),
+    // Codex holds back its own prompt until this hook ends, so the wait is
+    // short. Without remote answers it ends at once.
+    { event: "PermissionRequest", timeoutSeconds: 130 },
     // Codex allows at most three seconds for these two.
     { event: "Interrupt", timeoutSeconds: 3 },
     { event: "SessionEnd", timeoutSeconds: 3 },
@@ -47,8 +52,11 @@ export const codex: Adapter = {
     "Hooks run only after you review them with /hooks in Codex.",
     "Failed tools and failed turns are not reported, nor are hosted tools such as web search.",
     "Any program running as you can submit the exact $matka command.",
-    "Remote approvals and waking an idle session are disabled.",
+    "With remote answers on, Codex shows its own permission prompt only after two minutes without an answer.",
+    "An idle session can be sent a message from the dashboard only while Codex runs it in its shared local server, which is the default.",
   ],
+  waitMs: 120_000,
+  describe: createDescriber({ questions: false }),
   controlReply: blockPrompt,
   normalize: createNormalizer("codex", {
     SessionStart: (payload) => ({

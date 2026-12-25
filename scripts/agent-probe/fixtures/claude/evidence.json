@@ -28,8 +28,8 @@
         "UserPromptSubmit",
         "Stop",
         "UserPromptSubmit",
-        "Interrupt",
         "UserPromptSubmit",
+        "Interrupt",
         "Stop"
       ]
     },
@@ -225,9 +225,9 @@
       "underTenSeconds": true
     },
     "permissionHostAnswersWhileHookWaits": {
-      "hostAskedAfterHookStartMs": -80,
+      "hostAskedAfterHookStartMs": -64,
       "hookStillWaiting": true,
-      "finishedMsAfterHostAnswer": 243,
+      "finishedMsAfterHostAnswer": 182,
       "commandRan": true,
       "hookSignalsAfterwards": [],
       "hookLeftRunning": true
@@ -280,8 +280,8 @@
         "at": "2000-01-01T00:00:00.000Z",
         "agent": "claude_code",
         "event": "Stop",
-        "session": "e45d6b7f5b9d71ef",
-        "turn": "03ff5e5941537975",
+        "session": "659e71a7ebf757c7",
+        "turn": "5f7d93ab628bd32c",
         "transcriptPath": "present",
         "values": {
           "permission_mode": "default",
@@ -313,6 +313,38 @@
         " /matka start"
       ],
       "expansions": ["start and then LAB:plain"]
+    },
+    "questionAnsweredByHook": {
+      "hostAskedWhileHookWaits": true,
+      "hookFields": [
+        "context_window",
+        "cwd",
+        "effort",
+        "hook_event_name",
+        "model",
+        "permission_mode",
+        "prompt_id",
+        "session_id",
+        "tool_input",
+        "tool_name",
+        "transcript_path"
+      ],
+      "exactTextReachedModel": true,
+      "otherAnswerReachedModel": true,
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PermissionRequest",
+        "PostToolUse",
+        "Stop",
+        "SessionEnd"
+      ]
+    },
+    "questionHostAnswersFirst": {
+      "postToolUseWhileHookWaits": true,
+      "localReached": true,
+      "lateReached": false
     },
     "sigtermWhileIdle": {
       "afterTerm": ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"],
@@ -364,12 +396,12 @@
           "insideSubagent": false
         },
         {
-          "label": "PostToolUse",
-          "insideSubagent": false
-        },
-        {
           "label": "SubagentStart",
           "insideSubagent": true
+        },
+        {
+          "label": "PostToolUse",
+          "insideSubagent": false
         },
         {
           "label": "PreToolUse",

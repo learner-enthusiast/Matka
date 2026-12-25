@@ -8,6 +8,8 @@ export {
   revokeDeviceCredentials,
 } from "./device-credential.model.ts";
 export * from "./device.model.ts";
+export type { Page, Position } from "./cursor.ts";
 export * from "./event.model.ts";
+export * from "./intervention.model.ts";
 export * from "./session.model.ts";
 export * from "./user.model.ts";

@@ -1,12 +1,23 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { DEVICE_ACTIVATE_PATH, DEVICES_PATH } from "@matka/protocol";
+import {
+  ACTIVITY_PATH,
+  DEVICE_ACTIVATE_PATH,
+  DEVICES_PATH,
+  SESSIONS_PATH,
+} from "@matka/protocol";
 import { clerkEnabled } from "../lib/config";
 import { Panel } from "./ui";
 
+const pages = [
+  [SESSIONS_PATH, "Sessions"],
+  [ACTIVITY_PATH, "Activity"],
+  [DEVICES_PATH, "Devices"],
+  [DEVICE_ACTIVATE_PATH, "Pair a machine"],
+] as const;
 const link =
-  "rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex min-h-8 items-center rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function CenteredPage({ children }: { children: ReactNode }) {
   return (
@@ -30,25 +41,54 @@ export function NotConfigured() {
 }
 
 /** Frame for signed-in pages, with navigation and Clerk's account menu. */
-export function AccountPage({ children }: { children: ReactNode }) {
+export function AccountPage({
+  current,
+  children,
+}: {
+  current?: string;
+  children: ReactNode;
+}) {
   if (!clerkEnabled) return <NotConfigured />;
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex min-h-14 items-center gap-4 border-b border-border px-4">
-        <Link href="/" className={link + " font-semibold text-foreground"}>
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:p-4 focus:text-body"
+      >
+        Skip to content
+      </a>
+      <header className="flex min-h-14 items-center gap-x-4 border-b border-border px-4 py-2">
+        <Link
+          href="/"
+          translate="no"
+          className={link + " font-semibold text-foreground"}
+        >
           Matka
         </Link>
-        <nav aria-label="Account" className="flex flex-1 gap-4">
-          <Link href={DEVICES_PATH} className={link}>
-            Devices
-          </Link>
-          <Link href={DEVICE_ACTIVATE_PATH} className={link}>
-            Pair a machine
-          </Link>
+        <nav aria-label="Main" className="flex flex-1 flex-wrap gap-x-4">
+          {pages.map(([path, name]) => (
+            <Link
+              key={path}
+              href={path}
+              className={link + " aria-[current]:text-foreground"}
+              aria-current={
+                path === current
+                  ? "page"
+                  : current?.startsWith(path + "/")
+                    ? "true"
+                    : undefined
+              }
+            >
+              {name}
+            </Link>
+          ))}
         </nav>
         <UserButton />
       </header>
-      <main className="flex flex-1 flex-col items-center p-4 sm:pt-16">
+      <main
+        id="content"
+        className="flex flex-1 flex-col items-center p-4 sm:pt-10"
+      >
         {children}
       </main>
     </div>

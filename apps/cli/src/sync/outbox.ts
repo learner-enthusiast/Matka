@@ -1,4 +1,3 @@
-import { chmodSync, closeSync, constants, lstatSync, openSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import {
@@ -11,7 +10,7 @@ import {
   type TrackingEndReason,
 } from "@matka/protocol";
 import { z } from "zod";
-import { assertPrivate, errorCode, StorageError } from "../local/files.ts";
+import { openDatabase, transaction } from "./database.ts";
 
 export const outboxLimits = {
   /** For all runs together. An event is well below 1 KiB. */
@@ -91,33 +90,6 @@ const runRow = z.object({
   not_before: z.number(),
 });
 
-/** Loads Node's SQLite without its warning on the daemon's own output. */
-function sqlite() {
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- restored below
-  const original = process.emitWarning;
-  process.emitWarning = () => undefined;
-  try {
-    return process.getBuiltinModule("node:sqlite");
-  } finally {
-    process.emitWarning = original;
-  }
-}
-
-/** The file must exist privately before SQLite opens it and adds others. */
-function prepareFile(path: string) {
-  try {
-    closeSync(openSync(path, "wx", 0o600));
-    chmodSync(path, 0o600);
-  } catch (error) {
-    if (errorCode(error) !== "EEXIST") throw error;
-    const stats = lstatSync(path);
-    if (!stats.isFile())
-      throw new StorageError(`${path} is not a valid Matka file.`);
-    assertPrivate(stats, path, "600");
-    closeSync(openSync(path, constants.O_RDWR | constants.O_NOFOLLOW));
-  }
-}
-
 export const outboxPath = (home: string) => join(home, "outbox.db");
 
 /**
@@ -132,30 +104,11 @@ export class Outbox {
   /** Throws a StorageError with a message that is safe to display. */
   constructor(path: string, now: () => number = Date.now) {
     this.now = now;
-    try {
-      prepareFile(path);
-      const { DatabaseSync } = sqlite();
-      this.db = new DatabaseSync(path, { timeout: 1_000 });
-      this.db.exec(
-        // FULL survives a power failure. Withdrawn data must not linger.
-        "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;",
-      );
-      const { user_version: version } = z
-        .object({ user_version: z.number() })
-        .parse(this.db.prepare("PRAGMA user_version").get());
-      if (version === 0)
-        this.write(() => {
-          this.db.exec(SCHEMA);
-          this.db.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`);
-        });
-      else if (version !== SCHEMA_VERSION)
-        throw new StorageError(`${path} belongs to another version of Matka.`);
-    } catch (error) {
-      if (error instanceof StorageError) throw error;
-      throw new StorageError(
-        `${path} could not be opened. Nothing can be shared until it is deleted or repaired.`,
-      );
-    }
+    this.db = openDatabase(
+      path,
+      { version: SCHEMA_VERSION, sql: SCHEMA },
+      `${path} could not be opened. Nothing can be shared until it is deleted or repaired.`,
+    );
   }
 
   close() {
@@ -163,15 +116,7 @@ export class Outbox {
   }
 
   private write<T>(action: () => T): T {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = action();
-      this.db.exec("COMMIT");
-      return result;
-    } catch (error) {
-      if (this.db.isTransaction) this.db.exec("ROLLBACK");
-      throw error;
-    }
+    return transaction(this.db, action);
   }
   private run(sql: string, ...values: SQLInputValue[]) {
     return Number(this.db.prepare(sql).run(...values).changes);

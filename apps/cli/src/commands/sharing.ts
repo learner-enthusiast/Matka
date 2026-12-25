@@ -48,7 +48,7 @@ export const share = (args: readonly string[], context: Context) =>
         `${changed ? "Sharing" : "Already sharing"} ${sessionLabel(session)} with ${server} from now on.`,
         included,
         excluded,
-        "Stop with unshare. Nobody can control the session remotely.",
+        "Stop with unshare. Nobody can answer for you remotely unless you also run remote.",
       ].join("\n"),
     };
   });

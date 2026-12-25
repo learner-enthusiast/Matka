@@ -8,6 +8,7 @@ export const errorMessages = {
   UNAUTHENTICATED: "Sign in required",
   FORBIDDEN: "Not allowed",
   DEVICE_NOT_FOUND: "Device not found",
+  NOT_FOUND: "Not found",
   PAYLOAD_TOO_LARGE: "Request too large",
   RATE_LIMITED: "Too many attempts",
   AUTH_UNAVAILABLE: "Authentication is not configured",

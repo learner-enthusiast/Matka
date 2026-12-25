@@ -1,0 +1,556 @@
+{
+  "real": "Claude Code and Codex binaries, hooks, CLI, daemons, SQLite, HTTP, WebSocket, PostgreSQL in Docker, dashboard in Chromium, Clerk development accounts",
+  "simulated": "model answers; three logical machines are namespaces of one computer",
+  "versions": {
+    "claude": "2.1.358 (Claude Code)",
+    "codex": "codex-cli 0.180.0"
+  },
+  "passed": 40,
+  "failed": 0,
+  "journeys": [
+    {
+      "id": "J01",
+      "title": "pair two machines of one account in the browser",
+      "ms": 31782,
+      "passed": true,
+      "evidence": {
+        "machines": [
+          "lab-one",
+          "lab-two"
+        ],
+        "machineIds": 2
+      }
+    },
+    {
+      "id": "J02",
+      "title": "pair a machine of a second account",
+      "ms": 18010,
+      "passed": true,
+      "evidence": {
+        "accounts": 2
+      }
+    },
+    {
+      "id": "J03",
+      "title": "only sessions that were shared appear, and appear live",
+      "ms": 5666,
+      "passed": true,
+      "evidence": {
+        "empty": true,
+        "shared": 6,
+        "notShared": 2
+      }
+    },
+    {
+      "id": "J04",
+      "title": "the hooks of plain turns of Claude Code reach the timeline in order",
+      "ms": 5455,
+      "passed": true,
+      "evidence": {
+        "hooks": [
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUse",
+          "Stop",
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUseFailure",
+          "Stop",
+          "UserPromptSubmit",
+          "Stop"
+        ],
+        "rows": 11
+      }
+    },
+    {
+      "id": "J05",
+      "title": "the hooks of plain turns of Codex reach the timeline in order",
+      "ms": 6675,
+      "passed": true,
+      "evidence": {
+        "hooks": [
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PermissionRequest",
+          "PostToolUse",
+          "Stop",
+          "UserPromptSubmit",
+          "Stop"
+        ],
+        "rows": 8
+      }
+    },
+    {
+      "id": "J06",
+      "title": "approve a command of Claude Code on the dashboard",
+      "ms": 5454,
+      "passed": true,
+      "evidence": {
+        "commandRan": true,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J07",
+      "title": "deny a command of Claude Code on the dashboard",
+      "ms": 15468,
+      "passed": true,
+      "evidence": {
+        "commandRan": false,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J08",
+      "title": "approve a command of Codex on the dashboard",
+      "ms": 6450,
+      "passed": true,
+      "evidence": {
+        "commandRan": true,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J09",
+      "title": "deny a command of Codex on the dashboard",
+      "ms": 4649,
+      "passed": true,
+      "evidence": {
+        "commandRan": false,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J10",
+      "title": "free text reaches exactly the Claude Code session that asked",
+      "ms": 4384,
+      "passed": true,
+      "evidence": {
+        "reached": [
+          "a"
+        ],
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J11",
+      "title": "free text reaches exactly the idle Codex session",
+      "ms": 8313,
+      "passed": true,
+      "evidence": {
+        "reached": [
+          "x"
+        ],
+        "sameRun": true
+      }
+    },
+    {
+      "id": "J12",
+      "title": "two waiting sessions in one directory, answered in reverse",
+      "ms": 5870,
+      "passed": true,
+      "evidence": {
+        "order": [
+          "second",
+          "first"
+        ],
+        "sockets": {
+          "now": 1,
+          "most": 1,
+          "upgrades": 1
+        }
+      }
+    },
+    {
+      "id": "J13",
+      "title": "sessions on two machines ask at the same time",
+      "ms": 3447,
+      "passed": true,
+      "evidence": {
+        "machines": 2
+      }
+    },
+    {
+      "id": "J14",
+      "title": "sessions of both agents in two projects run only their own command",
+      "ms": 5018,
+      "passed": true,
+      "evidence": {
+        "projects": 2
+      }
+    },
+    {
+      "id": "J15",
+      "title": "both agents wait at once on one connection",
+      "ms": 2617,
+      "passed": true,
+      "evidence": {
+        "agents": 2,
+        "waiting": 3,
+        "mostSockets": 1
+      }
+    },
+    {
+      "id": "J16",
+      "title": "a session without remote answers asks only at the machine",
+      "ms": 4481,
+      "passed": true,
+      "evidence": {
+        "storedQuestions": 0
+      }
+    },
+    {
+      "id": "J17",
+      "title": "answering at the machine wins, and the page says so",
+      "ms": 7287,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J18",
+      "title": "two browser pages answer differently, the first one counts",
+      "ms": 11188,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J19",
+      "title": "an answer given while the machine is cut off arrives later",
+      "ms": 4916,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J20",
+      "title": "the server restarts between question and answer",
+      "ms": 6342,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J21",
+      "title": "the database fails and returns while a question waits",
+      "ms": 5822,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "J22",
+      "title": "another account sees and answers nothing of the first",
+      "ms": 6895,
+      "passed": true,
+      "evidence": {
+        "statuses": [
+          404,
+          404
+        ]
+      }
+    },
+    {
+      "id": "J23",
+      "title": "a foreign machine cannot touch another machine's question",
+      "ms": 3484,
+      "passed": true,
+      "evidence": {
+        "register": 409,
+        "report": "200 unknown",
+        "human": 401,
+        "stream": 401,
+        "socketFrame": "closed unknown",
+        "badToken": 401,
+        "withOrigin": 403
+      }
+    },
+    {
+      "id": "J24",
+      "title": "secrets in a command are hidden before they leave",
+      "ms": 4116,
+      "passed": true,
+      "evidence": {
+        "stored": "API_TOKEN=[hidden] touch secret"
+      }
+    },
+    {
+      "id": "J25",
+      "title": "unremote while a question waits hands it back to the terminal",
+      "ms": 5986,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J26",
+      "title": "unshare while a question waits hands it back to the terminal",
+      "ms": 5891,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J27",
+      "title": "untrack while a question waits hands it back to the terminal",
+      "ms": 5991,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J28",
+      "title": "interrupting the agent closes its question",
+      "ms": 16793,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J29",
+      "title": "a resumed session needs new consent",
+      "ms": 7062,
+      "passed": true,
+      "evidence": {
+        "runs": 2
+      }
+    },
+    {
+      "id": "J30",
+      "title": "every hook that Matka installs in Claude Code is kept for its session",
+      "ms": 14821,
+      "passed": true,
+      "evidence": {
+        "installed": 13,
+        "control": [
+          "UserPromptSubmit",
+          "UserPromptExpansion"
+        ],
+        "events": 28,
+        "kinds": [
+          "Interrupt",
+          "PermissionRequest",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PreToolUse",
+          "SessionEnd",
+          "SessionStart",
+          "Stop",
+          "StopFailure",
+          "SubagentStart",
+          "SubagentStop",
+          "UserPromptSubmit"
+        ]
+      }
+    },
+    {
+      "id": "J31",
+      "title": "every hook that Matka installs in Codex is kept for its session",
+      "ms": 10149,
+      "passed": true,
+      "evidence": {
+        "installed": 10,
+        "control": [
+          "UserPromptSubmit"
+        ],
+        "events": 18,
+        "kinds": [
+          "Interrupt",
+          "PermissionRequest",
+          "PostToolUse",
+          "PreToolUse",
+          "SessionEnd",
+          "Stop",
+          "SubagentStart",
+          "SubagentStop",
+          "UserPromptSubmit"
+        ]
+      }
+    },
+    {
+      "id": "J32",
+      "title": "the connection stays for messages and closes a minute after",
+      "ms": 60251,
+      "passed": true,
+      "evidence": {
+        "most": 1,
+        "upgrades": 5,
+        "seconds": 60
+      }
+    },
+    {
+      "id": "J33",
+      "title": "an unanswered Codex question returns to its own prompt",
+      "ms": 121258,
+      "passed": true,
+      "evidence": {
+        "seconds": 120,
+        "audit": [
+          "requested",
+          "expired"
+        ]
+      }
+    },
+    {
+      "id": "J34",
+      "title": "a killed daemon leaves the prompt at the machine",
+      "ms": 4498,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J35",
+      "title": "logging out ends the machine's questions",
+      "ms": 1465,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J36",
+      "title": "revoking a machine in the browser stops it at once",
+      "ms": 3808,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "J37",
+      "title": "the history shows every step",
+      "ms": 1167,
+      "passed": true,
+      "evidence": {
+        "stored": 170
+      }
+    },
+    {
+      "id": "J38",
+      "title": "pages pass automated accessibility checks, also when narrow",
+      "ms": 19198,
+      "passed": true,
+      "evidence": {
+        "pages": 8,
+        "violations": 0,
+        "axe": "4.14.1"
+      }
+    },
+    {
+      "id": "J39",
+      "title": "signing out and in as someone else shows nothing of before",
+      "ms": 9555,
+      "passed": true,
+      "evidence": {
+        "redirected": true
+      }
+    },
+    {
+      "id": "J40",
+      "title": "nothing private is in the logs or in web addresses",
+      "ms": 1,
+      "passed": true,
+      "evidence": {
+        "logBytes": 338069
+      }
+    }
+  ],
+  "cleanup": {
+    "container": "matka-lab-5826b6",
+    "removed": true,
+    "testUsers": [
+      "deleted",
+      "deleted"
+    ]
+  }
+}

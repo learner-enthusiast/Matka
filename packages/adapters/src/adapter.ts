@@ -3,11 +3,13 @@ import {
   observationSchema,
   type AgentKind,
   type HookName,
+  type InterventionKind,
   type ControlAction,
   type LifecycleEvent,
   type Observation,
 } from "@matka/protocol";
 import { z } from "zod";
+import type { DescribeOptions, Interaction } from "./intervention.ts";
 
 export type Ignored =
   "unknown_event" | "event_mismatch" | "missing_session" | "unexpected_shape";
@@ -33,8 +35,8 @@ export type Capabilities = {
   turnFailure: boolean;
   /** Every tool runs hooks, including those hosted by the provider. */
   hostedTools: boolean;
-  /** Answering or waking a session from outside. Not implemented. */
-  remoteIntervention: false;
+  /** Which questions can be answered from the dashboard. */
+  remote: Readonly<Record<InterventionKind, boolean>>;
 };
 
 /** One hook to register in the agent's settings. */
@@ -57,6 +59,14 @@ export type Adapter = {
   /** Verified gaps, in words a person can act on. */
   limitations: readonly string[];
   normalize: (event: string, payload: unknown, now?: Date) => Outcome;
+  /** How long a hook may wait for an answer from elsewhere. */
+  waitMs: number;
+  /** What a person elsewhere could answer. Undefined for everything else. */
+  describe: (
+    event: string,
+    payload: unknown,
+    options?: DescribeOptions,
+  ) => Interaction | undefined;
   /** Tells the user the result of a command and keeps it from the model. */
   controlReply: (message: string) => string;
 };

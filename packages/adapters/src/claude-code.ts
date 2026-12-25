@@ -1,4 +1,8 @@
-import { controlActionSchema, startSourceSchema } from "@matka/protocol";
+import {
+  controlActionSchema,
+  remoteSupport,
+  startSourceSchema,
+} from "@matka/protocol";
 import { z } from "zod";
 import {
   blockPrompt,
@@ -8,6 +12,7 @@ import {
   type Adapter,
   type Payload,
 } from "./adapter.ts";
+import { createDescriber } from "./intervention.ts";
 
 /** Codex puts `turn_id` on its events. Claude Code uses `prompt_id`. */
 const isClaude = (payload: Payload) => {
@@ -23,24 +28,29 @@ export const claudeCode: Adapter = {
     toolFailure: true,
     turnFailure: true,
     hostedTools: true,
-    remoteIntervention: false,
+    remote: remoteSupport.claude_code,
   },
   hooks: [
     ...(
       [
         ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
-        ...["PostToolUseFailure", "PermissionRequest", "SubagentStart"],
-        ...["SubagentStop", "Stop", "StopFailure"],
+        ...["PostToolUseFailure", "SubagentStart", "SubagentStop", "Stop"],
+        "StopFailure",
       ] as const
     ).map((event) => ({ event, timeoutSeconds: 5 })),
+    // Longer than the wait for an answer. Without remote answers it ends at
+    // once. Claude Code shows its own prompt meanwhile.
+    { event: "PermissionRequest", timeoutSeconds: 600 },
     { event: "UserPromptExpansion", matcher: "matka", timeoutSeconds: 5 },
     { event: "Interrupt", timeoutSeconds: 3 },
     { event: "SessionEnd", timeoutSeconds: 3 },
   ],
   limitations: [
     "Hooks run in interactive sessions only after you trust the folder.",
-    "Remote approvals and waking an idle session are disabled.",
+    "An idle session cannot be sent a message from the dashboard.",
   ],
+  waitMs: 570_000,
+  describe: createDescriber({ questions: true }),
   controlReply: blockPrompt,
   normalize: createNormalizer("claude_code", {
     SessionStart: (payload) => {

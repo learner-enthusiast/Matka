@@ -38,6 +38,8 @@ The agents are unmodified and are driven through their documented headless proto
 
 `--direct` runs without the namespace, because the agents' sandboxes cannot start inside another one. It still uses a temporary home and a clean environment.
 
+`lab/world.ts` is one logical machine for the [dashboard lab](../gate/README.md), which starts it. It types into the agents like a person, but never answers for the dashboard.
+
 Codex runs only hooks that a person has reviewed, or that come from managed policy. The lab uses managed policy, in the namespace's private `/etc/codex/requirements.toml`. It never writes trust records or uses the trust bypass flag.
 
 ## Checks a person must do

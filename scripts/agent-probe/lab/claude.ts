@@ -7,7 +7,6 @@ import {
   Bench,
   firstPayloads,
   isAlive,
-  JsonProcess,
   runLab,
   sleep,
   socketListener,
@@ -15,16 +14,11 @@ import {
   type HookRecord,
   type Json,
 } from "./bench.ts";
+import { ClaudeHost, events, type ClaudeOptions } from "./claude-host.ts";
 import { cloudJourney } from "./cloud.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
-const events = [
-  ...["SessionStart", "UserPromptSubmit", "UserPromptExpansion"],
-  ...["PreToolUse", "PermissionRequest", "PostToolUse", "PostToolUseFailure"],
-  ...["Notification", "SubagentStart", "SubagentStop", "Stop", "StopFailure"],
-  ...["Interrupt", "SessionEnd", "PreSkillShellCommand"],
-];
 const collected: HookRecord[] = [];
 
 function script({ marker, prompt, results, tools }: ModelRequest): Step {
@@ -90,96 +84,9 @@ const questions = ["Which color?", "Which size?"].map((question) => ({
 }));
 const model = await startModel(script);
 
-type Options = {
-  args?: string[];
-  timeout?: number;
-  hookFields?: Record<string, Json>;
-  settings?: Json;
-  host?: boolean;
-  env?: Json;
-};
-
-/** Settings go through --settings, so nothing user-scoped is needed. */
-class Claude extends JsonProcess {
-  readonly bench: Bench;
-  constructor(bench: Bench, options: Options = {}) {
-    const hooks = Object.fromEntries(
-      events.map((event) => {
-        const [command, ...args] = bench.hook(event);
-        const handler = {
-          type: "command",
-          command,
-          args,
-          ...options.hookFields?.[event],
-        };
-        return [event, [{ hooks: [handler] }]];
-      }),
-    );
-    const settings = join(bench.root, "settings.json");
-    writeFileSync(settings, JSON.stringify({ hooks, ...options.settings }));
-    super(
-      "claude",
-      [
-        ...["-p", "--input-format", "stream-json"],
-        ...["--output-format", "stream-json", "--verbose"],
-        ...["--settings", settings],
-        ...(options.host === false
-          ? []
-          : ["--permission-prompt-tool", "stdio"]),
-        ...(options.args ?? []),
-      ],
-      bench.project,
-      {
-        ANTHROPIC_BASE_URL: model.url,
-        ANTHROPIC_API_KEY: "synthetic",
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-        ENABLE_TOOL_SEARCH: "false",
-        ...options.env,
-      },
-    );
-    this.bench = bench;
-  }
-  prompt(text: string) {
-    this.send({
-      type: "user",
-      message: { role: "user", content: text },
-      parent_tool_use_id: null,
-    });
-  }
-  results = () => this.messages.filter(({ type }) => type === "result");
-  async turn(text: string): Promise<Json> {
-    const before = this.results().length;
-    this.prompt(text);
-    await until("turn " + text, () => this.results().length > before, 30_000);
-    return this.results().at(-1) ?? {};
-  }
-  interrupt() {
-    this.send({
-      type: "control_request",
-      request_id: "interrupt",
-      request: { subtype: "interrupt" },
-    });
-  }
-  asked = () =>
-    this.messages.find(
-      (message) =>
-        message["type"] === "control_request" &&
-        (message["request"] as Json)["subtype"] === "can_use_tool",
-    );
-  reply(behavior: "allow" | "deny") {
-    const ask = this.asked();
-    if (!ask) throw new Error("Nothing to answer");
-    this.send({
-      type: "control_response",
-      response: {
-        subtype: "success",
-        request_id: ask["request_id"],
-        response:
-          behavior === "allow"
-            ? { behavior, updatedInput: (ask["request"] as Json)["input"] }
-            : { behavior, message: "Denied in lab" },
-      },
-    });
+class Claude extends ClaudeHost {
+  constructor(bench: Bench, options: ClaudeOptions = {}) {
+    super(bench, model.url, options);
   }
 }
 const finish = async (claude: Claude) => {
@@ -204,7 +111,7 @@ const modelCalls = (marker: string) =>
 /** The host stays silent, so only the hook can settle the request. */
 async function permissionWithSilentHost(
   behavior: Parameters<Bench["answer"]>[1],
-  options: Options = {},
+  options: ClaudeOptions = {},
 ) {
   const bench = new Bench();
   bench.answer("PermissionRequest", behavior);
@@ -244,7 +151,7 @@ function installSkill(bench: Bench, body: string, extra = "", userOnly = true) {
 
 async function permission(
   behavior: Parameters<Bench["answer"]>[1],
-  options: Options = {},
+  options: ClaudeOptions = {},
 ) {
   const bench = new Bench();
   bench.answer("PermissionRequest", behavior);

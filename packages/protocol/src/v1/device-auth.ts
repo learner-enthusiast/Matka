@@ -12,6 +12,11 @@ export const paths = {
   logout: "/v1/device/logout",
   events: "/v1/events",
   endRun: "/v1/runs/end",
+  remote: "/v1/device/remote",
+  socket: "/v1/device/socket",
+  interventions: "/v1/interventions",
+  report: "/v1/interventions/report",
+  stream: "/v1/stream",
 } as const;
 
 const codePattern = new RegExp(

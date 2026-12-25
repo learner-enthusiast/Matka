@@ -43,7 +43,9 @@ export default [
     files: [
       "packages/{adapters,db,logger,trpc}/test/**/*.ts",
       "apps/{cli,server}/test/**/*.{ts,tsx}",
+      "apps/web/**/*.test.tsx",
       "scripts/agent-probe/{lab,test}/**/*.ts",
+      "scripts/gate/**/*.ts",
     ],
     rules: {
       "@typescript-eslint/no-unsafe-type-assertion": "off",

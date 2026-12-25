@@ -20,24 +20,26 @@ Run each independently. Stop with Ctrl+C and rerun to restart. Close the native 
 
 Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
 
-| Interactive  | Direct                    | Output or action                            |
-| ------------ | ------------------------- | ------------------------------------------- |
-| `/help`      | `matka --help`            | Available commands                          |
-| `/version`   | `matka --version`         | Package version                             |
-| `/login`     | `matka login`             | Pair this machine                           |
-| `/status`    | `matka status`            | Machine, pairing and daemon                 |
-| `/logout`    | `matka logout`            | Revoke this machine                         |
-| `/sessions`  | `matka sessions`          | Agent sessions on this machine              |
-| `/track`     | `matka track <session>`   | Follow one session                          |
-| `/untrack`   | `matka untrack <session>` | Stop and delete its events                  |
-| `/events`    | `matka events <session>`  | Events of a tracked session                 |
-| `/share`     | `matka share <session>`   | Send one session's metadata to your account |
-| `/unshare`   | `matka unshare <session>` | Stop, and delete what was not sent          |
-| `/setup`     | `matka setup [--dry-run]` | Install hooks and skills                    |
-| `/uninstall` | `matka uninstall`         | Remove them                                 |
-| `/doctor`    | `matka doctor`            | Check agents, hooks and daemon              |
-|              | `matka daemon`            | Receive agent events until stopped          |
-| `/exit`      |                           | Close the interface                         |
+| Interactive  | Direct                     | Output or action                            |
+| ------------ | -------------------------- | ------------------------------------------- |
+| `/help`      | `matka --help`             | Available commands                          |
+| `/version`   | `matka --version`          | Package version                             |
+| `/login`     | `matka login`              | Pair this machine                           |
+| `/status`    | `matka status`             | Machine, pairing and daemon                 |
+| `/logout`    | `matka logout`             | Revoke this machine                         |
+| `/sessions`  | `matka sessions`           | Agent sessions on this machine              |
+| `/track`     | `matka track <session>`    | Follow one session                          |
+| `/untrack`   | `matka untrack <session>`  | Stop and delete its events                  |
+| `/events`    | `matka events <session>`   | Events of a tracked session                 |
+| `/share`     | `matka share <session>`    | Send one session's metadata to your account |
+| `/unshare`   | `matka unshare <session>`  | Stop, and delete what was not sent          |
+| `/remote`    | `matka remote <session>`   | Let your account answer this session        |
+| `/unremote`  | `matka unremote <session>` | Stop that                                   |
+| `/setup`     | `matka setup [--dry-run]`  | Install hooks and skills                    |
+| `/uninstall` | `matka uninstall`          | Remove them                                 |
+| `/doctor`    | `matka doctor`             | Check agents, hooks and daemon              |
+|              | `matka daemon`             | Receive agent events until stopped          |
+| `/exit`      |                            | Close the interface                         |
 
 Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
 
@@ -50,6 +52,10 @@ Tracking is off until you start it for one session. `matka setup` changes your a
 ## Share a session
 
 On a paired machine, `matka share <session>` shows what would be sent, and `--yes` starts it. Only metadata is sent, never prompts, commands, file names or output. [Sharing sessions](docs/event-ingestion.md) covers consent, delivery, the API and the tests.
+
+## Answer an agent from the browser
+
+`matka remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
 
 ## Sign in and pair a machine
 

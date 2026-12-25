@@ -101,7 +101,7 @@ Other errors are the same as in [device authentication](device-authentication.md
 
 Each request locks the device, checks the credential again, then locks the run. A revocation therefore either comes first and is seen, or waits for the commit. Revoking a machine also ends its runs.
 
-The database has fewer states than the protocol: `unknown`, `interrupted` and `failed` become `idle` in `sessions.status`. The original is in the event's payload.
+The database has fewer states than the protocol: `unknown`, `interrupted` and `failed` become `idle` in `sessions.status`. The original is in the event's payload. There, `source` names the hook, and `startSource` says how a session started.
 
 ## Measured
 

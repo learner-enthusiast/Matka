@@ -11,8 +11,14 @@ export * as schema from "./schema/index.ts";
 export type * from "./schema/types.ts";
 export * as models from "./models/index.ts";
 export type {
+  AuditDetails,
   DatabaseExecutor,
   DeviceRow,
   EventRow,
+  InterventionDetails,
+  InterventionRow,
+  NewAudit,
+  Position,
+  SessionSummaryRow,
   SessionRow,
 } from "./models/index.ts";

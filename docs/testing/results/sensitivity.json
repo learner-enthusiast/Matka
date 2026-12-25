@@ -1,0 +1,62 @@
+[
+  {
+    "family": "api",
+    "defect": "what started a session is lost",
+    "noticed": "Error: Events as the owner reads them: got [[\"1\",\"working\",{\"type\":\"tracking.started\"}],[\"2\",\"working\",null],[\"3\",\"working\",null],[\"4\",\"working\",{\"category\":\"we"
+  },
+  {
+    "family": "protocol",
+    "defect": "a bearer token stays visible",
+    "noticed": "Error: Not hidden: header"
+  },
+  {
+    "family": "protocol",
+    "defect": "a cut command can be approved",
+    "noticed": "Error: Approval: got false, expected true"
+  },
+  {
+    "family": "state",
+    "defect": "an answer crosses into another run",
+    "noticed": "Error: Verdict: got \"unfit\", expected \"unknown\""
+  },
+  {
+    "family": "state",
+    "defect": "a second answer is delivered",
+    "noticed": "Error: Verdict: got \"unfit\", expected \"duplicate\""
+  },
+  {
+    "family": "api",
+    "defect": "anyone can read a question",
+    "noticed": "Error: alice interventions.get bob: got 200, expected 404"
+  },
+  {
+    "family": "api",
+    "defect": "a changed event is taken for a repeated one",
+    "noticed": "Error: Answer: got \"committed\", expected \"conflict\""
+  },
+  {
+    "family": "api",
+    "defect": "a gap is accepted",
+    "noticed": "Error: Answer: got \"committed\", expected \"gap\""
+  },
+  {
+    "family": "delivery",
+    "defect": "the daemon ignores that consent ended",
+    "noticed": "Error: Timed out: final state"
+  },
+  {
+    "family": "delivery",
+    "defect": "a known fate is delivered again",
+    "noticed": "Error: Frames of a question that is settled: got [\"decision\"], expected []"
+  },
+  {
+    "family": "delivery",
+    "defect": "another machine's question is answered as waiting",
+    "noticed": "Error: Timed out: last frame"
+  },
+  {
+    "family": "web",
+    "defect": "the owner hears nothing of reports",
+    "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('article').first() to be visible\n"
+  }
+]

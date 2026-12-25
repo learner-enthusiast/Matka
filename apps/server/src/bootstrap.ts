@@ -10,6 +10,8 @@ import { createAuthRuntime } from "./auth.ts";
 import { createClerkVerifier } from "./clerk.ts";
 import { parseConfig, type ServerConfig } from "./config.ts";
 import { createHttpServer } from "./http-server.ts";
+import { attachDeviceSocket } from "./realtime/device-socket.ts";
+import { startSweeper } from "./realtime/sweeper.ts";
 
 export type ServerRuntimeDeps = {
   connectDatabase: (config: ConnectDatabaseConfig) => Promise<DatabaseHandle>;
@@ -68,10 +70,16 @@ export async function startServer(
       device: config.auth.device,
     });
   const httpServer = createHttpServer(createApp({ auth, logger }), logger);
-  attachShutdown(httpServer, database, logger);
+  const sockets = auth && attachDeviceSocket(httpServer, auth, logger);
+  const sweeper = auth && startSweeper(auth.interventions, logger);
+  attachShutdown(httpServer, database, logger, async () => {
+    sockets?.close();
+    await sweeper?.stop();
+  });
   try {
     await listen(httpServer, config, logger);
   } catch {
+    await sweeper?.stop();
     await database.close();
   }
 }
@@ -101,6 +109,7 @@ function attachShutdown(
   server: Server,
   database: DatabaseHandle,
   logger: Logger,
+  stopRealtime: () => Promise<void>,
 ) {
   let stopping = false;
 
@@ -114,7 +123,12 @@ function attachShutdown(
     }, 5000);
     deadline.unref();
 
+    await stopRealtime();
     await new Promise<void>((resolve) => {
+      // Live streams would otherwise hold the server open.
+      setTimeout(() => {
+        server.closeAllConnections();
+      }, 1_000).unref();
       server.close((error) => {
         clearTimeout(deadline);
         if (error) {

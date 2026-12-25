@@ -70,7 +70,7 @@ function stub() {
     list: vi.fn<Api["devices"]["list"]["query"]>(),
     revoke: vi.fn<Api["devices"]["revoke"]["mutate"]>(),
   };
-  const api: Api = {
+  const api = {
     deviceAuth: {
       lookup: { mutate: calls.lookup },
       approve: { mutate: calls.approve },
@@ -80,7 +80,7 @@ function stub() {
       list: { query: calls.list },
       revoke: { mutate: calls.revoke },
     },
-  };
+  } as Partial<Api> as Api;
   return { api, calls };
 }
 const press = (name: string) => {
@@ -92,7 +92,13 @@ const enter = (value: string) => {
 };
 
 test("sign-in returns only to known internal pages", () => {
-  expect(safeReturnTo("/device/activate")).toBe("/device/activate");
+  for (const good of [
+    "/device/activate",
+    "/devices",
+    "/activity",
+    `/sessions/${request.requestId}`,
+  ])
+    expect(safeReturnTo(good)).toBe(good);
   for (const bad of [
     undefined,
     ["/devices", "/device/activate"],
@@ -101,8 +107,10 @@ test("sign-in returns only to known internal pages", () => {
     "/\\evil.example",
     "/devices/../../evil",
     "javascript:alert(1)",
+    "/sessions/../../evil",
+    `/sessions/${request.requestId}?x=1`,
   ])
-    expect(safeReturnTo(bad)).toBe("/devices");
+    expect(safeReturnTo(bad)).toBe("/sessions");
 });
 
 test("approval needs a review and a deliberate click", async () => {

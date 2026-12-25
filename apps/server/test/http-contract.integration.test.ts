@@ -159,6 +159,81 @@ describe.runIf(ready)("HTTP contract", () => {
     expect(await describeResponse(response)).toMatchSnapshot();
   });
 
+  it("remote answers", async () => {
+    const { token } = await api.pair("answers");
+    const id = "0d3c6f0e-3d0b-4a53-9a4c-5b1f6f0b7a01";
+    const post = (body: unknown, authorization = `Bearer ${token}`) => ({
+      method: "POST",
+      headers: { ...json, authorization },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+    const question = {
+      ...{ v: 1, id, runId: id, ttlSeconds: 60 },
+      request: { kind: "permission", category: "shell", allowed: ["deny"] },
+    };
+    for (const [name, path, init] of [
+      ["remote off", paths.remote, post({ v: 1, enabled: false })],
+      ["remote invalid", paths.remote, post({ v: 1, enabled: "yes" })],
+      ["remote human token", paths.remote, post({}, human.authorization)],
+      ["ask unknown run", paths.interventions, post(question)],
+      [
+        "ask extra field",
+        paths.interventions,
+        post({ ...question, owner: "someone" }),
+      ],
+      ["ask too large", paths.interventions, post("x".repeat(70_000))],
+      ["ask human token", paths.interventions, post(question, "Bearer x")],
+      [
+        "report unknown",
+        paths.report,
+        post({ v: 1, id, outcome: "handed_off" }),
+      ],
+      ["stream anonymous", paths.stream, {}],
+      ["stream device token", paths.stream, { headers: post("").headers }],
+      [
+        "stream token in the address",
+        `${paths.stream}?token=human.contract`,
+        {},
+      ],
+      [
+        "stream other origin",
+        paths.stream,
+        { headers: { ...human, origin: "https://evil.example" } },
+      ],
+    ] as const)
+      expect(
+        await describeResponse(await api.app.request(path, init)),
+      ).toMatchSnapshot(name);
+  });
+
+  it("limits what one machine and one address may ask for", async () => {
+    const paired = await api.pair("busy");
+    const ask = (path: string, address: string) =>
+      api.app.request(path, {
+        method: "POST",
+        headers: {
+          ...{ ...json, "x-test-ip": address },
+          authorization: `Bearer ${paired.token}`,
+        },
+        body: "{}",
+      });
+    // Changing addresses does not help a machine.
+    const statuses: number[] = [];
+    for (let index = 0; index < 601; index++)
+      statuses.push(
+        (await ask(paths.interventions, `10.0.${String(index)}`)).status,
+      );
+    expect(new Set(statuses.slice(0, 600))).toEqual(new Set([400]));
+    expect(statuses[600]).toBe(429);
+    for (let index = 0; index < 120; index++)
+      await api.app.request(paths.stream, { headers: { "x-test-ip": "s" } });
+    const limited = await api.app.request(paths.stream, {
+      headers: { "x-test-ip": "s" },
+    });
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  }, 30_000);
+
   it("rate limits", async () => {
     const init = () => ({
       method: "POST",

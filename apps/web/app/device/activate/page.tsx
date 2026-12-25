@@ -8,7 +8,7 @@ export const metadata = { title: "Pair a machine · Matka" };
 export default async function ActivatePage() {
   if (clerkEnabled) await requireSignIn(DEVICE_ACTIVATE_PATH);
   return (
-    <AccountPage>
+    <AccountPage current={DEVICE_ACTIVATE_PATH}>
       <ActivateDevice />
     </AccountPage>
   );

@@ -1,10 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { connectDatabase, runMigrations, type DatabaseHandle } from "@matka/db";
 import { paths, type StartResponse } from "@matka/protocol";
 import type { HumanVerifier } from "@matka/services/auth";
 import { createClient } from "@matka/trpc/client";
 import { createApp } from "../../src/app.ts";
 import { createAuthRuntime } from "../../src/auth.ts";
+import { createHttpServer } from "../../src/http-server.ts";
+import { attachDeviceSocket } from "../../src/realtime/device-socket.ts";
 import { captureLogs } from "./logs.ts";
 
 export const WEB_ORIGIN = "http://127.0.0.1:3000";
@@ -41,14 +45,17 @@ export async function disposableDatabase(): Promise<{
 }> {
   const name = "matka_test_" + randomUUID().replaceAll("-", "");
   const admin = await connect("postgres");
-  await admin.pool.query(`CREATE DATABASE "${name}"`);
+  // Both wait for the disk, which other test files keep busy.
+  const patient = (text: string) =>
+    admin.pool.query({ text, query_timeout: 60_000 } as { text: string });
+  await patient(`CREATE DATABASE "${name}"`);
   await runMigrations(at(name));
   const database = await connect(name);
   return {
     database,
     cleanup: async () => {
       await database.close();
-      await admin.pool.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+      await patient(`DROP DATABASE "${name}" WITH (FORCE)`);
       await admin.close();
     },
   };
@@ -70,27 +77,50 @@ export const machine = (machineId: string = randomUUID()) => ({
 export function buildHarness(
   database: DatabaseHandle,
   device: Partial<{ ttlSeconds: number; pollIntervalSeconds: number }> = {},
+  webOrigin = WEB_ORIGIN,
 ) {
   // Each caller gets its own address so limits only apply where tested.
   let ip = 0;
   const logs = captureLogs();
+  const auth = createAuthRuntime({
+    db: database.db,
+    verifier: fakeVerifier,
+    webOrigins: [webOrigin],
+    device: {
+      webOrigin,
+      pepper,
+      ttlSeconds: 600,
+      pollIntervalSeconds: 5,
+      tokenTtlDays: 90,
+      ...device,
+    },
+  });
   const app = createApp({
     logger: logs.logger,
     clientIp: (c) => c.req.header("x-test-ip") ?? `auto-${String(ip++)}`,
-    auth: createAuthRuntime({
-      db: database.db,
-      verifier: fakeVerifier,
-      webOrigins: [WEB_ORIGIN],
-      device: {
-        webOrigin: WEB_ORIGIN,
-        pepper,
-        ttlSeconds: 600,
-        pollIntervalSeconds: 5,
-        tokenTtlDays: 90,
-        ...device,
-      },
-    }),
+    auth,
   });
+  /** The same app behind a real listener, with the device socket. */
+  async function listen(
+    options: Parameters<typeof attachDeviceSocket>[3] = {},
+    port = 0,
+  ) {
+    const server = createHttpServer(app, logs.logger);
+    const sockets = attachDeviceSocket(server, auth, logs.logger, options);
+    server.listen(port, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address() as AddressInfo;
+    return {
+      origin: `http://127.0.0.1:${String(address.port)}`,
+      port: address.port,
+      sockets,
+      async close() {
+        sockets.close();
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      },
+    };
+  }
   const post = async (path: string, body: unknown, headers = {}) =>
     app.request(path, {
       method: "POST",
@@ -139,6 +169,8 @@ export function buildHarness(
     app.request(paths.logout, { method: "POST", headers: bearer(token) });
   return {
     app,
+    auth,
+    listen,
     as,
     bearer,
     human,

@@ -1,6 +1,6 @@
 # Local monitoring
 
-Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. There are no remote approvals or notifications yet.
+Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. Answering an agent from the browser is a [third choice](remote-answers.md).
 
 Tested on Linux with Claude Code 2.1.358 and codex-cli 0.180.0. macOS is untested, and Windows is not supported yet. See [agent capabilities](agent-capabilities.md) for the evidence.
 
@@ -91,7 +91,7 @@ agent ── hook process ──► Unix socket ──► daemon ◄── matka
 - The socket is `~/.matka/run/daemon.sock`, or under `MATKA_HOME`. It does not depend on other variables, because hooks inherit the agent's environment.
 - Requests are JSON lines of at most 16 KiB, with a version and an ID. The daemon serves 64 connections at once and closes idle ones after 2 seconds.
 - One daemon runs per directory. A socket left by a crash is replaced only if it is really a socket, belongs to you and refuses connections.
-- `matka hook` always exits 0 and prints nothing, unless you typed a Matka command. It gives up after 1.7 seconds.
+- `matka hook` always exits 0 and prints nothing, unless you typed a Matka command. It gives up after 1.7 seconds. With [remote answers](remote-answers.md), it waits for an answer to that session's questions and prints it.
 - Sequence numbers are decimal strings, because PostgreSQL's `bigint` does not fit in a JSON number.
 
 ### Limits of consent

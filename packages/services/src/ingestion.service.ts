@@ -16,7 +16,9 @@ import {
   type IngestResponse,
   type RunEvent,
 } from "@matka/protocol";
+import { cancelWaiting } from "./intervention.service.ts";
 import type { DevicePrincipal } from "./principal.ts";
+import type { Signals } from "./utils/signals.ts";
 
 /** The database knows fewer states. The event keeps the original one. */
 const projected: Record<AgentStatus, SessionRow["status"]> = {
@@ -29,6 +31,7 @@ const projected: Record<AgentStatus, SessionRow["status"]> = {
   ended: "ended",
 };
 
+type Closed = readonly { id: string }[];
 type Refusal = Exclude<IngestResponse, { status: "committed" }>;
 /** Rolls the transaction back and becomes the answer. Never leaves here. */
 class Refused extends Error {
@@ -41,8 +44,14 @@ class Refused extends Error {
 const conflict = (reason: Extract<Refusal, { status: "conflict" }>["reason"]) =>
   new Refused({ status: "conflict", reason });
 
+/** `source` names the hook in a stored event, so a start's own needs a new key. */
+const storedDetails = (event: RunEvent["event"]) => {
+  if (event.type !== "session.started") return event;
+  const { source, ...rest } = event;
+  return { ...rest, startSource: source };
+};
 const toRow = (runId: string, item: RunEvent) => {
-  const { type, ...details } = item.event;
+  const { type, ...details } = storedDetails(item.event);
   const { status, hook } = item;
   return {
     id: item.id,
@@ -72,8 +81,16 @@ const isSame = (stored: EventRow | undefined, sent: NewRow) => {
 /** Stores what paired machines share. See docs/event-ingestion.md. */
 export class IngestionService {
   private readonly db: MatkaDatabase;
-  constructor(db: MatkaDatabase) {
+  private readonly signals: Signals | undefined;
+  constructor(db: MatkaDatabase, signals?: Signals) {
     this.db = db;
+    this.signals = signals;
+  }
+  private notify(principal: DevicePrincipal, runId: string, closed: Closed) {
+    const { userId, deviceId } = principal;
+    this.signals?.users.emit(userId, { type: "session", sessionId: runId });
+    for (const { id } of closed)
+      this.signals?.devices.emit(deviceId, { type: "intervention", id });
   }
 
   /** `committed` is returned only after PostgreSQL has committed. */
@@ -82,10 +99,24 @@ export class IngestionService {
     request: IngestRequest,
   ): Promise<IngestResponse> {
     try {
-      return await this.db.transaction(async (tx) => {
+      const { answer, closed } = await this.db.transaction(async (tx) => {
         await this.lockAccess(tx, principal);
-        return this.store(tx, principal.deviceId, request);
+        const answer = await this.store(tx, principal.deviceId, request);
+        // Nobody can answer a session that has ended.
+        const ended = request.events.at(-1)?.status === "ended";
+        const closed = ended
+          ? await cancelWaiting(
+              tx,
+              { runId: request.run.id },
+              "session_ended",
+              "device",
+            )
+          : [];
+        return { answer, closed };
       });
+      if (answer.status === "committed" && answer.accepted > 0)
+        this.notify(principal, request.run.id, closed);
+      return answer;
     } catch (error) {
       if (error instanceof Refused) return error.answer;
       throw error;
@@ -97,13 +128,18 @@ export class IngestionService {
     principal: DevicePrincipal,
     { runId, endedAt, reason }: EndRunRequest,
   ): Promise<EndRunResponse> {
-    return this.db.transaction(async (tx) => {
+    const { status, closed } = await this.db.transaction(async (tx) => {
       await this.lockAccess(tx, principal);
       const run = { deviceId: principal.deviceId, runId };
       const end = { endedAt: new Date(endedAt), reason };
       const found = await models.endRunTracking(tx, run, end);
-      return { status: found ? "ended" : "unknown" };
+      if (!found) return { status: "unknown" as const, closed: [] };
+      const why = reason === "session_ended" ? reason : "sharing_ended";
+      const closed = await cancelWaiting(tx, { runId }, why, "device");
+      return { status: "ended" as const, closed };
     });
+    if (status === "ended") this.notify(principal, runId, closed);
+    return { status };
   }
 
   /**

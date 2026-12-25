@@ -13,3 +13,5 @@ export const adapters: Record<AgentKind, Adapter> = {
   claude_code: claudeCode,
   codex,
 };
+export { toolIdentity, type Interaction } from "./intervention.ts";
+export { makeVisible, redact } from "./redact.ts";

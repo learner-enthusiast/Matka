@@ -20,16 +20,17 @@ Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](ht
 
 ## Summary
 
-| Capability                                   | Claude Code                                         | Codex                                  | Matka         |
-| -------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ------------- |
-| Metadata from lifecycle hooks                | Live                                                | Live                                   | Built         |
-| Session ID that separates same-directory use | Live                                                | Live                                   | Built         |
-| Exact command consumed without a model       | Live                                                | Live                                   | Built         |
-| Proof that a person typed the command        | Live for scheduled prompts, see [consent](#consent) | Unsupported                            | See consent   |
-| Remote allow or deny through a hook          | Live, headless only                                 | Live, headless only                    | Keep disabled |
-| Waking an idle session                       | Live, but framed as not from the user               | Live, only through a shared app-server | Keep disabled |
+| Capability                                   | Claude Code                                         | Codex                                  | Matka                               |
+| -------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ----------------------------------- |
+| Metadata from lifecycle hooks                | Live                                                | Live                                   | Built                               |
+| Session ID that separates same-directory use | Live                                                | Live                                   | Built                               |
+| Exact command consumed without a model       | Live                                                | Live                                   | Built                               |
+| Proof that a person typed the command        | Live for scheduled prompts, see [consent](#consent) | Unsupported                            | See consent                         |
+| Remote allow or deny through a hook          | Live, headless only                                 | Live, headless only                    | [Remote answers](remote-answers.md) |
+| Answering the agent's question with text     | Live, headless only (`updatedInput`)                | Unsupported                            | Claude Code only                    |
+| Message to an idle session                   | Live, but framed as not from the user               | Live, only through a shared app-server | Codex only                          |
 
-Metadata monitoring depends on none of the disabled capabilities.
+Monitoring depends on none of the last three. They stay off until chosen for one session.
 
 ## Identity
 
@@ -77,7 +78,7 @@ Compared with the official references for [Claude Code](https://code.claude.com/
 | Claude Code | SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, SubagentStart, SubagentStop, Stop, StopFailure, Interrupt, SessionEnd | Setup, PreSkillShellCommand, PermissionDenied, PostToolBatch, Notification, MessageDisplay, TaskCreated, TaskCompleted, TeammateIdle, InstructionsLoaded, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, PreModelSwitch, PostModelSwitch, Elicitation, ElicitationResult |
 | Codex       | SessionStart, SubagentStart, PreToolUse, PermissionRequest, PostToolUse, UserPromptSubmit, SubagentStop, Stop, Interrupt, SessionEnd                                                       | PreCompact, PostCompact, PreModelRequest, PostModelRequest                                                                                                                                                                                                                                                                                |
 
-Both adapters declare what they cannot report as `capabilities`: Codex has no signal for failed tools, failed turns or hosted tools such as web search. `remoteIntervention` is false for both.
+Both adapters declare what they cannot report as `capabilities`: Codex has no signal for failed tools, failed turns or hosted tools such as web search. `capabilities.remote` names what can be answered from outside; see [Remote answers](remote-answers.md).
 
 ## Permission requests
 
@@ -122,9 +123,9 @@ Codex runs the hook only when it would otherwise ask:
 
 What follows for Matka:
 
-- Matka's PermissionRequest hook must report and exit 0 at once. On Codex, any wait holds back the user's own prompt.
+- Matka's PermissionRequest hook must report and exit 0 at once, unless the person turned on remote answers for this session. On Codex, any wait holds back the user's own prompt, so there Matka waits two minutes at most.
 - It must never exit 2. A crash or a missing binary must produce some other exit code or, better, 0.
-- If remote replies come later, a waiting Claude Code hook has to notice by itself that the request was settled elsewhere, for example from PostToolUse, Stop or Interrupt. Its PermissionRequest payload has no tool use ID to match on.
+- A waiting Claude Code hook has to notice by itself that the request was settled elsewhere. The daemon learns it from PostToolUse, Stop or Interrupt. The PermissionRequest payload has no tool use ID, so it compares a digest of the tool and its input.
 
 ## Activation
 
@@ -196,7 +197,7 @@ A Stop hook that waits keeps the turn open, and `decision: block` continues that
 
 Codex's own async hooks did not wake an idle session (`asyncStopHookDoesNotWake`). Several clients of one app-server are all asked for an approval, and the first answer settles it for all (`otherClientAnswersApproval`).
 
-**Decision: idle wake-up stays disabled for both.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply or an approval. Codex works only for people who already run their sessions through a shared app-server, and the terminal attached to one is Unverified. Starting a new conversation is not a substitute.
+**Decision: Codex only.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply, and Matka does not offer it. For Codex, Matka sends a message only to a session that the shared local server has loaded and idle. That server is the default in 0.180.0. The terminal attached to one is Unverified. Starting a new conversation is not a substitute.
 
 ## Matka on real agents
 

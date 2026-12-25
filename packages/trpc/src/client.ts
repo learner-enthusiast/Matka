@@ -36,7 +36,11 @@ export function createClient(
 export function errorCode(error: unknown): string | undefined {
   if (!(error instanceof TRPCClientError)) return undefined;
   const data: unknown = error.data;
-  return data && typeof data === "object" && "code" in data
-    ? String(data.code)
+  if (data && typeof data === "object" && "code" in data)
+    return String(data.code);
+  // The limit on requests answers before tRPC does, in a format of its own.
+  const response: unknown = error.meta?.["response"];
+  return response instanceof Response && response.status === 429
+    ? "TOO_MANY_REQUESTS"
     : undefined;
 }

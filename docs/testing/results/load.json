@@ -1,0 +1,73 @@
+{
+  "note": "One server process, client and database on one computer. Not a statement about production.",
+  "computer": {
+    "cpu": "AMD Ryzen 5 5600H with Radeon Graphics",
+    "cores": 12,
+    "memoryGb": 31
+  },
+  "load": {
+    "machines": 40,
+    "people": 10,
+    "seconds": 40
+  },
+  "limits": {
+    "ingestP95Ms": 250,
+    "answerP95Ms": 300,
+    "signalP95Ms": 300,
+    "listP95Ms": 250,
+    "errors": 0,
+    "eventLoopP99Ms": 100,
+    "databaseConnections": 10,
+    "heapGrowthMb": 40,
+    "socketsLeft": 0,
+    "reconnectAllMs": 5000
+  },
+  "measured": {
+    "ingest": {
+      "n": 2746,
+      "p50": 22,
+      "p95": 53.1,
+      "p99": 71.4
+    },
+    "signal": {
+      "n": 2746,
+      "p50": 27.1,
+      "p95": 60.7,
+      "p99": 79.1
+    },
+    "answer": {
+      "n": 2746,
+      "p50": 51.2,
+      "p95": 103.2,
+      "p99": 131.1
+    },
+    "list": {
+      "n": 2746,
+      "p50": 8.9,
+      "p95": 39.4,
+      "p99": 56.8
+    },
+    "errors": 0,
+    "reconnected": 40,
+    "reconnectAllMs": 30,
+    "eventLoopP99Ms": 12,
+    "cpuShareOfOneCore": 1.03,
+    "databaseConnections": 10,
+    "rssMb": 268,
+    "heapGrowthMb": 4.2,
+    "socketsLeft": 0
+  },
+  "within": {
+    "ingest": true,
+    "signal": true,
+    "answer": true,
+    "list": true,
+    "errors": true,
+    "eventLoop": true,
+    "connections": true,
+    "heap": true,
+    "sockets": true,
+    "reconnect": true
+  },
+  "passed": true
+}

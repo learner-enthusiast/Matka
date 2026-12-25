@@ -12,6 +12,7 @@ const responses: Record<ErrorCode, [ContentfulStatusCode, ApiErrorCode?]> = {
   UNAUTHENTICATED: [401, "unauthorized"],
   FORBIDDEN: [403],
   DEVICE_NOT_FOUND: [404],
+  NOT_FOUND: [404],
   PAYLOAD_TOO_LARGE: [413, "payload_too_large"],
   RATE_LIMITED: [429, "rate_limited"],
   AUTH_UNAVAILABLE: [503, "auth_unavailable"],

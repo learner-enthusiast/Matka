@@ -1,6 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { findAgent, namespace } from "./namespace.ts";
 
 /**
  * Runs the lab against the real agent binaries inside disposable namespaces.
@@ -44,11 +44,8 @@ if (agent !== "claude" && agent !== "codex")
 const out = resolve(values.out);
 mkdirSync(out, { recursive: true, mode: 0o700 });
 const script = join(import.meta.dirname, `${agent}.ts`);
-const repo = resolve(import.meta.dirname, "../../..");
 const node = dirname(dirname(realpathSync(process.execPath)));
-const binary = realpathSync(
-  execFileSync("which", [agent], { encoding: "utf8" }).split("\n")[0] ?? "",
-);
+const binary = findAgent(agent);
 const shards = values.direct ? 1 : Number(values.shards);
 
 type Report = { results: Record<string, unknown>; payloads: object };
@@ -89,41 +86,11 @@ function direct(root: string): Command {
 }
 
 function isolated(root: string, index: number): Command {
-  const etc = [
-    ...["alternatives", "group", "hosts", "ld.so.cache", "ld.so.conf"],
-    ...["ld.so.conf.d", "localtime", "nsswitch.conf", "passwd", "ssl"],
-  ]
-    .map((name) => join("/etc", name))
-    .filter(existsSync)
-    .flatMap((path) => ["--ro-bind", path, path]);
-  const home = "/home/lab";
-  // The Codex release directory holds helpers next to the binary.
-  const mount =
-    agent === "codex"
-      ? ["--ro-bind", dirname(dirname(binary)), `${home}/agent`]
-      : ["--ro-bind", binary, `${home}/agent/bin/claude`];
-  // A directory shared with a server outside. Only the cloud lab sets it.
-  const outside = process.env["LAB_BRIDGE"];
-  const bridge = outside ? ["--bind", outside, `${home}/bridge`] : [];
-  const env = {
-    HOME: home,
-    LAB_ROOT: home,
-    LAB_SHARD: `${String(index)}/${String(shards)}`,
-    LANG: "C.UTF-8",
-    PATH: `${home}/agent/bin:${node}/bin:/usr/bin:/bin`,
-  };
-  const args = [
-    ...["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"],
-    ...["--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", "/home"],
-    ...["--tmpfs", "/etc", ...etc, "--dir", "/etc/codex"],
-    ...["--ro-bind", repo, repo, "--ro-bind", node, node, ...mount],
-    ...["--bind", join(root, "out"), `${home}/out`, "--dir", `${home}/work`],
-    ...bridge,
-    ...["--unshare-net", "--unshare-pid", "--unshare-ipc"],
-    ...["--die-with-parent", "--new-session", "--clearenv"],
-    ...Object.entries(env).flatMap(([key, value]) => ["--setenv", key, value]),
-    ...["--chdir", home, `${node}/bin/node`, script, ...names],
-  ];
+  const args = namespace({
+    ...{ agents: { [agent ?? ""]: binary }, out: join(root, "out") },
+    ...{ bridge: process.env["LAB_BRIDGE"], script, args: names },
+    env: { LAB_SHARD: `${String(index)}/${String(shards)}` },
+  });
   return ["bwrap", args, process.env];
 }
 

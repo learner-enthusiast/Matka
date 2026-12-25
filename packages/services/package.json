@@ -21,6 +21,7 @@
   "dependencies": {
     "@matka/core": "workspace:*",
     "@matka/db": "workspace:*",
-    "@matka/protocol": "workspace:*"
+    "@matka/protocol": "workspace:*",
+    "zod": "^4"
   }
 }

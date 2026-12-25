@@ -47,6 +47,10 @@ const failures: Record<ClientFailure, string> = {
     "This machine was paired again in the meantime, so nothing is shared. Try again.",
   storage_failed:
     "Unsent events cannot be stored safely, so nothing is shared. Run doctor.",
+  not_shared:
+    "That session is not shared, so nothing was changed. Track and share it first.",
+  unreachable:
+    "The server could not confirm it, so nothing was changed. Check that it is running and try again.",
 };
 
 /** Turns every expected failure into its own safe message. */
@@ -85,7 +89,7 @@ const trackingWords = ({ tracking }: SessionView) =>
     ? `${tracking.active ? "" : "was "}tracked, ${String(tracking.events)} ${tracking.events === 1 ? "event" : "events"}`
     : "not tracked";
 
-const sharingWords = ({ sharing }: SessionView) =>
+const sharingWords = ({ sharing, remote }: SessionView) =>
   sharing
     ? [
         {
@@ -93,6 +97,7 @@ const sharingWords = ({ sharing }: SessionView) =>
           closing: "sharing ended",
           blocked: "sharing refused by the server",
         }[sharing.state],
+        ...(remote ? ["remote answers on"] : []),
       ]
     : [];
 
@@ -120,7 +125,8 @@ export const listSessions = (context: Context) =>
     };
   });
 
-export type Kind = "track" | "untrack" | "events" | "share" | "unshare";
+export type Kind =
+  "track" | "untrack" | "events" | "share" | "unshare" | "remote" | "unremote";
 const eligible: Record<Kind, (session: SessionView) => boolean> = {
   track: ({ status, stale, tracking }) =>
     status !== "ended" && !stale && !tracking?.active,
@@ -131,6 +137,9 @@ const eligible: Record<Kind, (session: SessionView) => boolean> = {
   unshare: ({ sharing }) =>
     sharing !== undefined &&
     (sharing.state !== "closing" || sharing.queued > 0),
+  remote: ({ tracking, sharing, remote }) =>
+    tracking?.active === true && sharing?.state === "active" && !remote,
+  unremote: ({ remote }) => remote === true,
 };
 
 export const usages: Record<Kind, string> = {
@@ -139,6 +148,8 @@ export const usages: Record<Kind, string> = {
   events: "events <session>",
   share: "share <session> [--yes]",
   unshare: "unshare <session>",
+  remote: "remote <session> [--yes]",
+  unremote: "unremote <session>",
 };
 
 /** Interactive mode may choose from a list. Scripts must name the session. */
@@ -163,6 +174,8 @@ const choose = (kind: Kind, context: Context) =>
                 "No open session to track. Send a prompt in the session first.",
               share: "No tracked session to share. Track one first.",
               unshare: "No session is shared.",
+              remote: "No shared session to choose. Share one first.",
+              unremote: "Remote answers are off for every session.",
             },
             ...{
               untrack: "No session is tracked.",
@@ -177,6 +190,8 @@ const titles: Record<Kind, string> = {
   events: "Show events of which session?",
   share: "Share which session with your account?",
   unshare: "Stop sharing which session?",
+  remote: "Answer questions of which session from the dashboard?",
+  unremote: "Turn off remote answers for which session?",
 };
 
 /** Agents set these in the shells that their models use. */
@@ -210,12 +225,15 @@ export async function sessionCommand(
 ): Promise<Result> {
   const [target, ...rest] = args;
   if (!target && context.mode === "interactive") return choose(kind, context);
-  const allowed = kind === "share" ? 1 : 0;
+  const confirms = kind === "share" || kind === "remote";
+  const allowed = confirms ? 1 : 0;
   const selector =
     target && rest.length <= allowed ? parseChoice(target) : undefined;
   if (!selector) return { code: 1, message: `Usage: ${usages[kind]}` };
   if (kind === "share")
     return (await import("./sharing.ts")).share(args, context);
+  if (kind === "remote")
+    return (await import("./remote.ts")).remote(args, context);
   const refusal = kind === "track" && refuseInsideAgent(context);
   if (refusal) return refusal;
   const client = daemonClient(context);
@@ -252,6 +270,14 @@ export async function sessionCommand(
         message: changed
           ? `Stopped sharing ${label} and deleted what was not sent. Events the server already has stay there. Local tracking goes on.`
           : `${label} is not shared.`,
+      };
+    if (kind === "unremote")
+      return {
+        code: 0,
+        kind: changed ? "success" : "info",
+        message: changed
+          ? `Remote answers are off for ${label}. Open questions were closed. It is still shared.`
+          : `Remote answers were off for ${label}.`,
       };
     const message =
       kind === "track"
