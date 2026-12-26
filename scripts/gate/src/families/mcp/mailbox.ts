@@ -52,7 +52,8 @@ export function mailboxes(
     mine = way = undefined;
   };
   const run = async ({ agents: kinds, steps }: Scenario) => {
-    if (used++ % 10 === 0 || !mine || !way) {
+    // An address may fetch 120 times a minute.
+    if (used++ % 3 === 0 || !mine || !way) {
       await stop();
       owner = `mail${String(used)}`;
       way = await link(server.port, nextAddress());

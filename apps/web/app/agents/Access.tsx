@@ -164,7 +164,9 @@ export function AccessFields({
                     }}
                   >
                     All sessions shared so far on{" "}
-                    <span translate="no">{name}</span>
+                    <span className="break-words" translate="no">
+                      {name}
+                    </span>
                     {revokedAt && " (access revoked)"}
                   </Choice>
                   {given && (
@@ -176,7 +178,9 @@ export function AccessFields({
                         }}
                       >
                         Also sessions that I share later on{" "}
-                        <span translate="no">{name}</span>
+                        <span className="break-words" translate="no">
+                          {name}
+                        </span>
                       </Choice>
                     </div>
                   )}

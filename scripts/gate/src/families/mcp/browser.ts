@@ -493,6 +493,11 @@ export const mcpBrowser: Family = {
       },
     };
     return {
+      // A long name made the page scroll sideways when it was revoked.
+      examples: (["list", "change", "revoke"] as const).map((view) => ({
+        ...{ kind: "agents-layout" as const, width: 320, view },
+        ...{ name: "x".repeat(80), client: "claude_code" as const, scopes: [] },
+      })),
       scenarios: fc.oneof(
         { weight: 4, arbitrary: create },
         { weight: 4, arbitrary: change },

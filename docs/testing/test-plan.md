@@ -50,7 +50,15 @@ pnpm test:mcp:gate --seed 1 --batch-size 250 --max-scenarios 12000
 | `mcp-delivery`  | 2,000 | MCP client, daemon, SQLite, Unix socket, WebSocket, shipped hook and `messages` command | The hook's agent, identity provider, network cut |
 | `mcp-browser`   | 1,500 | Chromium, the dashboard's components, PostgreSQL, MCP client that checks the effect     | Identity provider, page shell                    |
 
-None of it proves a sign-in at the real Clerk or a real agent as the caller.
+None of it proves a sign-in at the real Clerk or a real agent as the caller. That is what the live lab is for. Real Claude Code and Codex, in homes of their own, call the tools and are the sessions that get answers and messages. The model is a script:
+
+```sh
+pnpm --filter @matka/gate lab:mcp --identity clerk --record
+pnpm --filter @matka/gate lab:mcp --identity stand-in --record
+pnpm --filter @matka/gate load:mcp
+```
+
+With `clerk`, the agents sign in through Clerk's OAuth with test people that are deleted afterwards. It needs the [custom scopes](../mcp/README.md#turn-it-on). With `stand-in`, the lab hands out the tokens, so it proves nothing about sign-in.
 
 ## Edge cases
 

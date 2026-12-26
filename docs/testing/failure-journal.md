@@ -82,12 +82,13 @@ On 2026-12-25 the computer ran out of memory during a build, next to an emulator
 
 ## Connected agents (MCP)
 
-Two defects of the product. The first was found by `mcp-protocol`, the second by the live lab with real Clerk accounts:
+Three defects of the product, found by `mcp-protocol`, by the live lab with real Clerk accounts, and by `mcp-browser`:
 
-| Symptom                                                                  | Cause                                                                                                                                   | Repair and test                                                                                 |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The request after one that was too large sometimes failed without answer | The server answered 413 and promised to keep the connection, but dropped it about 500 ms later, because the rest of the body was unread | Such answers now say `Connection: close`. Checked in `apps/server/test/mcp.integration.test.ts` |
-| Whoever had to sign in to open Connected agents ended up on Sessions     | The new page was missing from the list of pages that sign-in may return to                                                              | Added to the list and to its test in `apps/web/app`                                             |
+| Symptom                                                                       | Cause                                                                                                                                   | Repair and test                                                                                 |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The request after one that was too large sometimes failed without answer      | The server answered 413 and promised to keep the connection, but dropped it about 500 ms later, because the rest of the body was unread | Such answers now say `Connection: close`. Checked in `apps/server/test/mcp.integration.test.ts` |
+| Whoever had to sign in to open Connected agents ended up on Sessions          | The new page was missing from the list of pages that sign-in may return to                                                              | Added to the list and to its test in `apps/web/app`                                             |
+| Asking to revoke an agent with a long name made a narrow page scroll sideways | The name could not wrap in that sentence                                                                                                | It wraps, also in the list of machines. The input is a fixed example of `mcp-browser`           |
 
 Three of 23 planted defects were **not noticed at first**. The tests were too weak, not the product:
 
@@ -99,4 +100,4 @@ Three of 23 planted defects were **not noticed at first**. The tests were too we
 
 All three are noticed now.
 
-Mistakes in the tests themselves: answers in the older protocol arrive as an event stream, an unknown tool is an error of the protocol and not of the tool, and restarting the daemon ends tracking, so a run has to be shared again.
+Mistakes in the tests themselves: answers in the older protocol arrive as an event stream, an unknown tool is an error of the protocol and not of the tool, and restarting the daemon ends tracking, so a run has to be shared again. In the first full campaign, `mcp-delivery` used one machine for ten scenarios and ran into the limit of 120 fetches a minute. The limit is intended, so machines now change after three.

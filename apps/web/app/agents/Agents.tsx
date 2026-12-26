@@ -450,7 +450,7 @@ function Agent({
       )}
       {mode === "revoke" && (
         <div role="group" aria-label={`Confirm revoking ${name}`}>
-          <p className="mt-3 text-body leading-5">
+          <p className="mt-3 text-body leading-5 break-words">
             Revoke {name}? It loses access immediately, and messages that nobody
             read yet are withdrawn. What it did before stays done. Other agents
             stay connected.

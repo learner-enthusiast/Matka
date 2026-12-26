@@ -2416,9 +2416,9 @@
     "semantic_hash": ""
   },
   "docs/testing/failure-journal.md": {
-    "mtime": 1798261805.098764,
-    "seen": 1798261897.8558433,
-    "ast_hash": "c14b0ba31c9bb938efc02a5a630cbeb5",
+    "mtime": 1798262463.0072095,
+    "seen": 1798262561.687632,
+    "ast_hash": "a598647fee95cd8f5773149fe01e84ed",
     "semantic_hash": ""
   },
   "docs/testing/hook-coverage.md": {
@@ -2434,9 +2434,9 @@
     "semantic_hash": ""
   },
   "docs/testing/test-plan.md": {
-    "mtime": 1798260724.1271465,
-    "seen": 1798261391.670633,
-    "ast_hash": "b68054bc70164d1e3bd8ca4d0d4e445b",
+    "mtime": 1798261958.6336834,
+    "seen": 1798262561.6878438,
+    "ast_hash": "0529053cc5e0d5d2b2037903bfecd9b0",
     "semantic_hash": ""
   },
   "plan/Matka-Codex-MCP-Implementation-and-Testing.md": {
@@ -2530,15 +2530,15 @@
     "semantic_hash": ""
   },
   "docs/testing/results/campaign.ids.json": {
-    "mtime": 1798258348.7959104,
-    "seen": 1798259826.7770329,
-    "ast_hash": "328c76b060910d1bacfc4685f13e4d00",
+    "mtime": 1798262436.5894673,
+    "seen": 1798262561.675506,
+    "ast_hash": "8985d570704678edfa81b692cf700132",
     "semantic_hash": ""
   },
   "docs/testing/results/campaign.json": {
-    "mtime": 1798258348.7973628,
-    "seen": 1798259826.7770343,
-    "ast_hash": "e7b17d8e04d71211fcee57a3fbb1e5fb",
+    "mtime": 1798262436.5894673,
+    "seen": 1798262561.675508,
+    "ast_hash": "ed8412c5e2452582ab6410bf5ea2e87a",
     "semantic_hash": ""
   },
   "docs/testing/results/load.json": {
@@ -2860,15 +2860,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/agents/Access.tsx": {
-    "mtime": 1798259719.9837127,
-    "seen": 1798259826.7769928,
-    "ast_hash": "e16b569805041f1784ba9a3967190e06",
+    "mtime": 1798262448.9078767,
+    "seen": 1798262561.67417,
+    "ast_hash": "ae8a347fda18b7cb1119c29eab0e542b",
     "semantic_hash": ""
   },
   "apps/web/app/agents/Agents.tsx": {
-    "mtime": 1798259524.2771473,
-    "seen": 1798259826.7769935,
-    "ast_hash": "d3c5674ebaca9e99c90fdbe3406dae7e",
+    "mtime": 1798262448.5106413,
+    "seen": 1798262561.6741724,
+    "ast_hash": "fa2b5884159fadce70ef5bccd25d1c56",
     "semantic_hash": ""
   },
   "apps/web/app/agents/page.tsx": {
@@ -3280,9 +3280,9 @@
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/browser.ts": {
-    "mtime": 1798260363.41517,
-    "seen": 1798261391.6693616,
-    "ast_hash": "0beaa57d6ec868efabc51111d63fe666",
+    "mtime": 1798262462.6633468,
+    "seen": 1798262561.685615,
+    "ast_hash": "77176006cb5a84ac04f72314bd773cfc",
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/delivery.ts": {
@@ -3292,9 +3292,9 @@
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/mailbox.ts": {
-    "mtime": 1798260363.415293,
-    "seen": 1798261391.6693645,
-    "ast_hash": "25c5d632685384e18f1a1d71187b9d9c",
+    "mtime": 1798262448.5109065,
+    "seen": 1798262561.6856709,
+    "ast_hash": "fbc14138a85f6a4e95c165eefd06b98c",
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/messages.ts": {
@@ -3343,6 +3343,18 @@
     "mtime": 1798260723.9021428,
     "seen": 1798261391.670322,
     "ast_hash": "2c74bab3a55344269ebfd59b74d6a4b3",
+    "semantic_hash": ""
+  },
+  "docs/testing/results/mcp-campaign.ids.json": {
+    "mtime": 1798262420.107269,
+    "seen": 1798262561.675657,
+    "ast_hash": "ecd3250d9e08652247c3b6a78740989c",
+    "semantic_hash": ""
+  },
+  "docs/testing/results/mcp-campaign.json": {
+    "mtime": 1798262420.108269,
+    "seen": 1798262561.6756585,
+    "ast_hash": "36a2c8de87b423121aa13432971ee281",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
