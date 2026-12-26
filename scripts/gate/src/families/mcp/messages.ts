@@ -141,6 +141,10 @@ export const mcpMessages: Family = {
           }
         const alive = [true, true];
         const mayWrite = [true, true];
+        const changes = [0, 0];
+        /** Each connection may change something 30 times a minute. */
+        const tooMany = (by: number) =>
+          (changes[by] = (changes[by] ?? 0) + 1) > 30;
         const box: Message[] = [];
         let n = 0;
         let stored = 0;
@@ -174,6 +178,10 @@ export const mcpMessages: Family = {
                 ...{ sessionId, text, idempotencyKey: key },
               })
               .catch(() => ({ error: "OUT", data: undefined }));
+            if (alive[by] && mayWrite[by] && tooMany(by)) {
+              same(result.error, "RATE_LIMITED", "The 31st change");
+              return;
+            }
             const known = box.find((one) => one.key === key && one.by === by);
             const full =
               box.filter((one) => one.to === to && one.status === "queued")
@@ -234,6 +242,10 @@ export const mcpMessages: Family = {
               const { data, error } = await agent
                 .call<ReceivedMessages>("receive_messages", { sessionId })
                 .catch(() => ({ error: "OUT", data: undefined }));
+              if (alive[by] && tooMany(by)) {
+                same(error, "RATE_LIMITED", "The 31st change");
+                break;
+              }
               same(error, alive[by] ? undefined : "OUT", "Receiving");
               if (alive[by]) taken(data, waiting(to, by));
               break;

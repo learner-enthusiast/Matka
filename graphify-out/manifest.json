@@ -2416,9 +2416,9 @@
     "semantic_hash": ""
   },
   "docs/testing/failure-journal.md": {
-    "mtime": 1798263730.0442061,
-    "seen": 1798263960.9359796,
-    "ast_hash": "1eb214f1f559cc9890ba0df809aa42c5",
+    "mtime": 1798264772.60435,
+    "seen": 1798265036.8277678,
+    "ast_hash": "fddb6fce5ae2a9502cf48832016fa484",
     "semantic_hash": ""
   },
   "docs/testing/hook-coverage.md": {
@@ -3298,9 +3298,9 @@
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/messages.ts": {
-    "mtime": 1798263837.6286721,
-    "seen": 1798263960.9341283,
-    "ast_hash": "14997012bbc339ba2179e2bd152db715",
+    "mtime": 1798264772.6041338,
+    "seen": 1798265036.825718,
+    "ast_hash": "e93a7240b02186b121951f6ab0b6e4d6",
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/oauth.ts": {
@@ -3346,15 +3346,15 @@
     "semantic_hash": ""
   },
   "docs/testing/results/mcp-campaign.ids.json": {
-    "mtime": 1798263270.3015876,
-    "seen": 1798263960.9235358,
-    "ast_hash": "6e1fe0cda66113d4f453d0b8d64008c4",
+    "mtime": 1798264748.5811336,
+    "seen": 1798265036.81557,
+    "ast_hash": "cca2419a2839c232d46ffdeb767bb038",
     "semantic_hash": ""
   },
   "docs/testing/results/mcp-campaign.json": {
-    "mtime": 1798263270.3025877,
-    "seen": 1798263960.9235377,
-    "ast_hash": "df74a636cdac987a1115a22d1f1b8ad2",
+    "mtime": 1798264748.5811336,
+    "seen": 1798265036.815572,
+    "ast_hash": "e354749e2ab115ac52fc63df2565699e",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

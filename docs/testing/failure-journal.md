@@ -102,4 +102,4 @@ Three of 23 planted defects were **not noticed at first**. The tests were too we
 
 All three are noticed now.
 
-Mistakes in the tests themselves: answers in the older protocol arrive as an event stream, an unknown tool is an error of the protocol and not of the tool, and restarting the daemon ends tracking, so a run has to be shared again. In the first full campaign, `mcp-delivery` used one machine for ten scenarios and ran into the limit of 120 fetches a minute. The limit is intended, so machines now change after three.
+Mistakes in the tests themselves: answers in the older protocol arrive as an event stream, an unknown tool is an error of the protocol and not of the tool, and restarting the daemon ends tracking, so a run has to be shared again. In the first full campaign, `mcp-delivery` used one machine for ten scenarios and ran into the limit of 120 fetches a minute. The limit is intended, so machines now change after three. With more frequent bursts, `mcp-messages` went over 30 changes a minute, and its model now expects the 31st to be refused.
