@@ -62,7 +62,7 @@
   {
     "family": "mcp-protocol",
     "defect": "text can hide its direction",
-    "noticed": false
+    "noticed": "Error: Text that is not allowed: got undefined, expected \"INVALID_ARGUMENTS\""
   },
   {
     "family": "mcp-oauth",
@@ -77,7 +77,7 @@
   {
     "family": "mcp-ownership",
     "defect": "later sessions are included",
-    "noticed": "Error: Sessions: got [\"02f1a93c-48e7-4dcc-9cc4-baf142312aae\",\"08e34cb0-c050-4bbb-8e96-4ba6baec2eae\",\"6e34919b-4b9d-4987-bdac-c7f31cf94119\",\"7af260f0-236b-4499-b"
+    "noticed": "Error: Sessions: got [\"0a41bd14-630d-4176-a2f8-afaf43175645\",\"1ec5dd82-021b-4e0a-8b62-eae875e68b0a\",\"4ebd4e3a-07a7-49fd-89e5-822e30c747f6\",\"60020eac-6e74-4b3e-8"
   },
   {
     "family": "mcp-ownership",
@@ -87,7 +87,7 @@
   {
     "family": "mcp-messages",
     "defect": "a key can be used for other text",
-    "noticed": false
+    "noticed": "Error: Sending: got undefined, expected \"CONFLICT\""
   },
   {
     "family": "mcp-messages",
@@ -97,7 +97,7 @@
   {
     "family": "mcp-messages",
     "defect": "messages go out newest first",
-    "noticed": false
+    "noticed": "Error: Messages, oldest first: got [[\"e4d901bf-f304-4fd3-80ff-9fcd80cf3615\",\"mpDTU\"],[\"430fa5ea-9ab6-4b8b-9171-8bc50abee82f\",\"mpDTU\"],[\"c149b359-6e28-46cb-836b-"
   },
   {
     "family": "mcp-delivery",

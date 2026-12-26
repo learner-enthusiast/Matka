@@ -1,15 +1,15 @@
 # Results
 
-On 2026-12-26, for the source with fingerprint `552200601f483f1e`, which includes the phone app. The first pass, before that work, was on 2026-12-25 for `c43444b6dfec6a67`. Method and limits are in the [test plan](test-plan.md).
+On 2026-12-26, for the source with fingerprint `ebb7b13b0dc116bc`, which includes the phone app and [connected agents](#connected-agents-mcp). The first pass, before that work, was on 2026-12-25 for `c43444b6dfec6a67`. Method and limits are in the [test plan](test-plan.md).
 
-| Check                  | Outcome                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Campaign               | **12,064 distinct scenarios passed** in 54 batches, with 12,241 attempts and 0 failures. Seed 20261225                                                                  |
-| Live lab               | **40 of 40 journeys passed**, not part of the number above                                                                                                              |
-| Planted defects        | 12 of 12 noticed                                                                                                                                                        |
-| Load                   | Within all limits                                                                                                                                                       |
-| Phone lab              | **25 of 25 journeys passed** on an Android emulator. See [mobile evidence](mobile-evidence.md)                                                                          |
-| `pnpm check`, uncached | 65 of 65 tasks, 568 tests passed. Three more need `DATABASE_URL` and passed on their own. One adapter test is skipped by design, because it applies to Claude Code only |
+| Check                  | Outcome                                                                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Campaign               | **12,064 distinct scenarios passed** in 54 batches, with 12,241 attempts and 0 failures. Seed 20261225                                                                                          |
+| Live lab               | **40 of 40 journeys passed**, not part of the number above                                                                                                                                      |
+| Planted defects        | 23 of 23 noticed, 11 of them for MCP                                                                                                                                                            |
+| Load                   | Within all limits                                                                                                                                                                               |
+| Phone lab              | 25 of 25 journeys passed on an Android emulator, **before the MCP work**. Not repeated, although the app got one new sentence for escalated requests. See [mobile evidence](mobile-evidence.md) |
+| `pnpm check`, uncached | 69 of 69 tasks, 633 tests passed. Three more need `DATABASE_URL` and passed on their own. One adapter test is skipped by design, because it applies to Claude Code only                         |
 
 ## Campaign
 
@@ -28,14 +28,14 @@ Run it again with the same seed to get the same scenarios. Failures of earlier r
 
 40 machines of 10 people, 40 seconds, everything on one computer. The limits were set before the first run. This says nothing about production.
 
-| Measure                             |  Median |      95% |      99% | Limit for 95% |
-| ----------------------------------- | ------: | -------: | -------: | ------------: |
-| Send events                         | 26.8 ms |  55.6 ms |  68.5 ms |        250 ms |
-| Question appears on the page stream | 33.8 ms |  62.8 ms |  75.3 ms |        300 ms |
-| Answer reaches the machine          | 60.8 ms | 102.4 ms | 120.6 ms |        300 ms |
-| Read the list                       | 12.6 ms |    41 ms |  49.8 ms |        250 ms |
+| Measure                             |  Median |     95% |      99% | Limit for 95% |
+| ----------------------------------- | ------: | ------: | -------: | ------------: |
+| Send events                         |   25 ms | 51.2 ms |  68.5 ms |        250 ms |
+| Question appears on the page stream | 29.7 ms | 57.6 ms |  72.8 ms |        300 ms |
+| Answer reaches the machine          | 53.6 ms | 95.9 ms | 118.5 ms |        300 ms |
+| Read the list                       | 10.3 ms | 36.8 ms |  48.7 ms |        250 ms |
 
-0 errors, at most 10 database connections, 4 MB heap growth, and 0 connections left at the end. All 40 machines were back 30 ms after they were all cut off.
+0 errors, at most 10 database connections, 3.6 MB heap growth, and 0 connections left at the end. All 40 machines were back 30 ms after they were all cut off.
 
 ## Cleanup
 
@@ -60,3 +60,44 @@ Checked after the last run:
 On 2026-12-25 the owner was asked whether agents with a scripted model are enough, and then asked for the phone app. That was taken as a yes. A run with real models needs an agent account and may cost money, so none was made.
 
 Not tested: a physical phone, iOS, the agents' terminal interfaces, two physical computers, macOS, Windows, several server processes, and a real power failure.
+
+## Connected agents (MCP)
+
+For the same source. The release gate for MCP is **open**, because no agent has signed in through the real Clerk with Matka's permissions yet.
+
+| Check          | Outcome                                                                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP campaign   | **12,070 distinct scenarios passed** in 57 batches, with 12,332 attempts and 0 failures. Seed 20261226                                         |
+| Live lab       | **28 of 28 journeys passed** with real Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. **The lab handed out the tokens** |
+| Lab with Clerk | **Blocked.** It pairs three machines with real Clerk accounts and then stops, because the 11 custom scopes are missing in Clerk                |
+| Load           | Within all limits                                                                                                                              |
+
+| Family          | Least | Passed | Kinds of scenario                                                                     |
+| --------------- | ----: | -----: | ------------------------------------------------------------------------------------- |
+| `mcp-protocol`  | 1,500 |  1,521 | arguments 681, words 229, paging 227, envelope 384                                    |
+| `mcp-oauth`     | 2,000 |  2,021 | lifecycle 730, credential 325, token 966                                              |
+| `mcp-ownership` | 2,500 |  2,520 | reading 1,354, writing 990, assigning 176                                             |
+| `mcp-messages`  | 2,500 |  2,502 | together 488, decide 1,029, mailbox 985                                               |
+| `mcp-delivery`  | 2,000 |  2,000 | mailbox 666, restart 215, reordered 171, dropped 193, calm 573, cut-during-answer 182 |
+| `mcp-browser`   | 1,500 |  1,506 | agents-layout 220, create 419, change 411, revoke 184, inbox 272                      |
+
+This was the fourth full attempt. The three before it failed, and the defects are in the [journal](failure-journal.md#connected-agents-mcp).
+
+Load: 40 connected agents of 10 people for 34 seconds on one computer, with a stand-in for Clerk. The limits were set before the first run.
+
+| Measure                     |  Median |     95% |      99% | Limit for 95% |
+| --------------------------- | ------: | ------: | -------: | ------------: |
+| Read                        |    7 ms | 20.6 ms |    76 ms |        250 ms |
+| Leave or take out a message | 15.1 ms | 30.1 ms | 116.3 ms |        300 ms |
+
+0 errors. One more agent ignored its limit: 237 of its calls were served and 12,680 refused.
+
+| Condition of the MCP gate                                         | State                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| More than 10,000 distinct scenarios, every family above its least | Met                                                                 |
+| Reading, answers, messages and revoking with real agents          | Met with a scripted model and tokens from the lab                   |
+| Sign-in through Clerk with Matka's permissions                    | **Not met.** Needs the [custom scopes](../mcp/README.md#turn-it-on) |
+| No known critical or high defect                                  | Met. The review was made by the implementer, not independently      |
+| Core gate on the same source                                      | Met, except that the phone lab was not repeated                     |
+
+An earlier probe did sign in both agents through the real Clerk, but only with its standard scopes and against a small test server, not Matka.
