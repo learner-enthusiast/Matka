@@ -3,7 +3,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { connectDatabase, runMigrations, type DatabaseHandle } from "@matka/db";
 import { paths, type StartResponse } from "@matka/protocol";
-import type { HumanVerifier } from "@matka/services/auth";
+import type { HumanVerifier, OAuthVerifier } from "@matka/services/auth";
 import { createClient } from "@matka/trpc/client";
 import { createApp } from "../../src/app.ts";
 import { createAuthRuntime } from "../../src/auth.ts";
@@ -79,6 +79,8 @@ export function buildHarness(
   database: DatabaseHandle,
   device: Partial<{ ttlSeconds: number; pollIntervalSeconds: number }> = {},
   webOrigin = WEB_ORIGIN,
+  /** Another verifier of OAuth tokens in place of the stand-in. */
+  verifyOAuth?: OAuthVerifier,
 ) {
   // Each caller gets its own address so limits only apply where tested.
   let ip = 0;
@@ -88,7 +90,10 @@ export function buildHarness(
     db: database.db,
     verifier: fakeVerifier,
     webOrigins: [webOrigin],
-    mcp: { ...oauth, resource: MCP_RESOURCE, issuer: MCP_ISSUER },
+    mcp: {
+      ...{ ...oauth, verifier: verifyOAuth ?? oauth.verifier },
+      ...{ resource: MCP_RESOURCE, issuer: MCP_ISSUER },
+    },
     device: {
       webOrigin,
       pepper,

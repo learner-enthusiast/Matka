@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import type { ServerFrame } from "@matka/protocol";
 import fc from "fast-check";
 import {
@@ -44,6 +46,44 @@ export const nextAddress = () => {
   const n = ++addresses;
   return `127.1.${String((n >> 8) & 255)}.${String(n & 255)}`;
 };
+
+/** The way between one machine and the server. It can be cut. */
+export async function link(port: number, localAddress: string) {
+  const open = new Set<Socket>();
+  let up = true;
+  const server = createServer((from) => {
+    if (!up) {
+      from.destroy();
+      return;
+    }
+    const to = connect({ port, host: "127.0.0.1", localAddress });
+    const end = () => {
+      from.destroy();
+      to.destroy();
+      open.delete(from);
+    };
+    open.add(from);
+    for (const side of [from, to]) side.on("error", end).on("close", end);
+    from.pipe(to).pipe(from);
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const cut = () => {
+    for (const socket of [...open]) socket.destroy();
+  };
+  return {
+    origin: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+    /** Drops every connection, which may be made again at once. */
+    drop: cut,
+    set(value: boolean) {
+      up = value;
+      if (!up) cut();
+    },
+    close() {
+      cut();
+      server.close();
+    },
+  };
+}
 
 /** A machine that speaks the socket contract itself, also wrongly. */
 export function wire(harness: ReturnType<typeof buildHarness>, origin: string) {

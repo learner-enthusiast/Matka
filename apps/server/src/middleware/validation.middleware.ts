@@ -13,7 +13,10 @@ export function maxBodySize(
 ): MiddlewareHandler<AppEnv> {
   const limit: MiddlewareHandler<AppEnv> = bodyLimit({
     maxSize,
-    onError: () => {
+    onError: (c) => {
+      // The rest is never read, so the connection cannot be used again. A
+      // client that is not told loses its next request.
+      c.header("Connection", "close");
       throw new AppError("PAYLOAD_TOO_LARGE");
     },
   });

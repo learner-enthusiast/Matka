@@ -9,7 +9,7 @@ import { eq, schema } from "@matka/db/testing";
 import { paths, type InterventionRequest } from "@matka/protocol";
 import { build } from "esbuild";
 import fc from "fast-check";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { device } from "../../../../apps/server/test/helpers/device.ts";
 import {
   buildHarness,
@@ -25,15 +25,16 @@ import { createClient } from "@matka/trpc/client";
 import { LiveProvider } from "./app/Live";
 import { SessionsView } from "./app/sessions/Sessions";
 import { SessionView } from "./app/sessions/[id]/Session";
+import { AgentsView } from "./app/agents/Agents";
 import { eventData } from "@matka/client";
 let root;
 window.gate = {
-  show(origin, token, session) {
+  show(origin, token, { session, agents }) {
     root?.unmount();
     root = createRoot(document.getElementById("content"));
     const api = createClient(origin + "/trpc", async () => token);
     root.render(<LiveProvider url={origin + "${paths.stream}"} getToken={async () => token}>
-      {session ? <SessionView api={api} id={session} /> : <SessionsView api={api} />}
+      {agents ? <AgentsView api={api} /> : session ? <SessionView api={api} id={session} /> : <SessionsView api={api} />}
     </LiveProvider>);
   },
   async parse(bytes, cuts) {
@@ -171,6 +172,121 @@ const second = fc.record({
   detail: text,
 });
 
+/** One page of Chromium that shows parts of the dashboard. */
+export async function browserPage() {
+  const html = await bundle();
+  // A real address, because browsers treat made-up responses differently.
+  const site = createServer((_, response) => {
+    response.setHeader("content-type", "text/html");
+    response.end(html);
+  }).listen(0, "127.0.0.1");
+  await once(site, "listening");
+  const home = `http://127.0.0.1:${String((site.address() as AddressInfo).port)}`;
+  const browser = await launchBrowser();
+  const context = await browser.newContext({
+    viewport: { width: 1_000, height: 900 },
+  });
+  const page: Page = await context.newPage();
+  page.setDefaultTimeout(8_000);
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("dialog", (dialog) => {
+    problems.push("A dialog opened");
+    void dialog.dismiss();
+  });
+  const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+  const load = async () => {
+    await page.setViewportSize({ width: 1_000, height: 900 });
+    await page.goto(home + "/sessions");
+    await page.addScriptTag({ path: axe });
+  };
+  let origin = "";
+  /** Shows a part of the dashboard to one person. */
+  const show = (
+    token: string,
+    part: { session?: string | undefined; agents?: boolean } = {},
+  ) =>
+    page.evaluate(
+      ([server, bearer, what]) => {
+        window.history.replaceState(null, "", "/sessions");
+        (
+          window as unknown as {
+            gate: { show: (...args: unknown[]) => void };
+          }
+        ).gate.show(server, bearer, what);
+      },
+      [origin, token, part] as const,
+    );
+  const accessible = async () => {
+    const violations = await page.evaluate(async () => {
+      const { axe: tool } = window as unknown as {
+        axe: {
+          run: (options: object) => Promise<{
+            violations: { id: string; nodes: { html: string }[] }[];
+          }>;
+        };
+      };
+      const { violations: all } = await tool.run({
+        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      });
+      return all.map(({ id, nodes }) =>
+        `${id} ${nodes[0]?.html ?? ""}`.slice(0, 300),
+      );
+    });
+    same(violations, [], "Accessibility");
+  };
+
+  /** Nothing scrolls sideways, and targets are large enough. */
+  const fits = async (within: Locator) => {
+    const wide = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    check(wide <= 0, `Scrolls sideways by ${String(wide)}`);
+    const small = await within
+      .locator("button, input, textarea, a, summary")
+      .evaluateAll(
+        (all) =>
+          all
+            .map((item) =>
+              (item.closest("label") ?? item).getBoundingClientRect(),
+            )
+            .filter(({ width: w, height: h }) => (w < 24 || h < 24) && h > 0)
+            .length,
+      );
+    // Links inside a sentence are exempt from the minimum size.
+    const links = await within.locator("p a").count();
+    check(small <= links, "A target is smaller than 24 pixels");
+  };
+  return {
+    ...{ home, page, load, show, accessible, fits },
+    async start(server: string) {
+      origin = server;
+      await load();
+      if (problems.length) throw new Error(problems.join("\n"));
+    },
+    /** The next scenario starts from a page of its own after a failure. */
+    async guarded(work: () => Promise<void> | undefined) {
+      try {
+        await work();
+        same(problems, [], "Errors in the page");
+        check(
+          !(await page.evaluate(() => "hit" in window)),
+          "Text ran as code",
+        );
+      } catch (error) {
+        problems.length = 0;
+        await page.unrouteAll();
+        await load();
+        throw error;
+      }
+    },
+    async close() {
+      await browser.close();
+      site.close();
+    },
+  };
+}
+
 export const webFamily: Family = {
   id: "web",
   title:
@@ -181,51 +297,16 @@ export const webFamily: Family = {
   database: true,
   async open() {
     const { database, cleanup } = await disposableDatabase();
-    const html = await bundle();
-    // A real address, because browsers treat made-up responses differently.
-    const site = createServer((_, response) => {
-      response.setHeader("content-type", "text/html");
-      response.end(html);
-    }).listen(0, "127.0.0.1");
-    await once(site, "listening");
-    const home = `http://127.0.0.1:${String((site.address() as AddressInfo).port)}`;
+    const site = await browserPage();
+    const { home, page, accessible, fits } = site;
     const harness = buildHarness(database, {}, home);
     const server = await harness.listen();
-    const browser = await launchBrowser();
-    const context = await browser.newContext({
-      viewport: { width: 1_000, height: 900 },
-    });
-    const page: Page = await context.newPage();
-    page.setDefaultTimeout(8_000);
-    const problems: string[] = [];
-    page.on("pageerror", (error) => problems.push(error.message));
-    page.on("dialog", (dialog) => {
-      problems.push("A dialog opened");
-      void dialog.dismiss();
-    });
-    const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-    const load = async () => {
-      await page.setViewportSize({ width: 1_000, height: 900 });
-      await page.goto(home + "/sessions");
-      await page.addScriptTag({ path: axe });
-    };
-    await load();
-    if (problems.length) throw new Error(problems.join("\n"));
+    await site.start(server.origin);
     let n = 0;
     let owner = "";
     let mine!: Awaited<ReturnType<typeof device>>;
     const show = async (session?: string) => {
-      await page.evaluate(
-        ([origin, token, id]) => {
-          window.history.replaceState(null, "", "/sessions");
-          (
-            window as unknown as {
-              gate: { show: (...args: unknown[]) => void };
-            }
-          ).gate.show(origin, token, id);
-        },
-        [server.origin, `human.${owner}`, session] as const,
-      );
+      await site.show(`human.${owner}`, { session });
       await page.getByText("Live", { exact: true }).waitFor();
     };
     /** Another person regularly, so lists stay short and limits are kept. */
@@ -302,25 +383,6 @@ export const webFamily: Family = {
       received: /The machine has it/u,
       none: /^Saved\. Waiting for the machine/u,
     };
-    const accessible = async () => {
-      const violations = await page.evaluate(async () => {
-        const { axe: tool } = window as unknown as {
-          axe: {
-            run: (options: object) => Promise<{
-              violations: { id: string; nodes: { html: string }[] }[];
-            }>;
-          };
-        };
-        const { violations: all } = await tool.run({
-          runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
-        });
-        return all.map(({ id, nodes }) =>
-          `${id} ${nodes[0]?.html ?? ""}`.slice(0, 300),
-        );
-      });
-      same(violations, [], "Accessibility");
-    };
-
     const oracles: Record<string, (input: never) => Promise<void>> = {
       async answer({
         what,
@@ -580,25 +642,7 @@ export const webFamily: Family = {
             "Focus",
           );
         }
-        const wide = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        );
-        check(wide <= 0, `Scrolls sideways by ${String(wide)}`);
-        const small = await card
-          .locator("button, input, textarea, a, summary")
-          .evaluateAll(
-            (all) =>
-              all
-                .map((item) =>
-                  (item.closest("label") ?? item).getBoundingClientRect(),
-                )
-                .filter(
-                  ({ width: w, height: h }) => (w < 24 || h < 24) && h > 0,
-                ).length,
-          );
-        // Links inside a sentence are exempt from the minimum size.
-        const links = await card.locator("p a").count();
-        check(small <= links, "A target is smaller than 24 pixels");
+        await fits(card);
         await accessible();
         await page.setViewportSize({ width: 1_000, height: 900 });
         await settle(runId);
@@ -623,25 +667,15 @@ export const webFamily: Family = {
         const oracle = oracles[scenario.kind];
         if (!oracle) throw new Error("No oracle");
         await prepare();
-        try {
-          await oracle(scenario as unknown as never);
-          same(problems, [], "Errors in the page");
-          check(
-            !(await page.evaluate(() => "hit" in window)),
-            "Text ran as code",
-          );
-        } catch (error) {
-          // The next scenario starts from a page of its own.
-          problems.length = 0;
-          n = 0;
-          await page.unrouteAll();
-          await load();
-          throw error;
-        }
+        await site
+          .guarded(() => oracle(scenario as unknown as never))
+          .catch((error: unknown) => {
+            n = 0;
+            throw error;
+          });
       },
       async close() {
-        await browser.close();
-        site.close();
+        await site.close();
         await server.close();
         await cleanup();
       },

@@ -139,9 +139,10 @@ describe.runIf(ready)("MCP with PostgreSQL", () => {
       expect((await raw({ authorization, origin: WEB_ORIGIN })).status).toBe(
         400,
       );
-      expect((await raw({ authorization }, "x".repeat(70_000))).status).toBe(
-        413,
-      );
+      const large = await raw({ authorization }, "x".repeat(70_000));
+      expect(large.status).toBe(413);
+      // The server does not read the rest and hangs up.
+      expect(large.headers.get("connection")).toBe("close");
       for (const method of ["GET", "DELETE"])
         expect(
           (

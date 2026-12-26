@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import fc from "fast-check";
-import { families } from "./families/index.ts";
+import { families, mcpFamilies } from "./families/index.ts";
 import { scenarioId, type Scenario } from "./family.ts";
 
 /**
@@ -12,7 +12,7 @@ import { scenarioId, type Scenario } from "./family.ts";
  * that came before in this batch are skipped and not counted.
  */
 const [name, seedText, countText, file] = process.argv.slice(2);
-const family = families.find(({ id }) => id === name);
+const family = [...families, ...mcpFamilies].find(({ id }) => id === name);
 if (!family || !file) throw new Error("Usage: batch.ts FAMILY SEED COUNT FILE");
 const [seed, count] = [Number(seedText), Number(countText)];
 const started = Date.now();
@@ -21,6 +21,12 @@ const failures: object[] = [];
 let attempts = 0;
 let slowest = 0;
 const failing = new Set<string>();
+/** "fetch failed" alone does not help anyone. */
+const explain = (error: unknown) =>
+  (
+    String(error) +
+    (error instanceof Error && error.cause ? `, ${String(error.cause)}` : "")
+  ).slice(0, 1_000);
 
 const world = await family.open();
 try {
@@ -39,7 +45,7 @@ try {
           failures.push({
             seed,
             scenario,
-            error: String(error).slice(0, 1_000),
+            error: explain(error),
           });
         failing.add(id);
         throw error;

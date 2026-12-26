@@ -28,6 +28,8 @@ const book = "packages/core/dist/tracking/interventions.js";
 const service = "packages/services/dist/intervention.service.js";
 const ingestion = "packages/services/dist/ingestion.service.js";
 const models = "packages/db/dist/models/";
+const connections = "packages/services/dist/mcp-connection.service.js";
+const mailbox = models + "message.model.js";
 const defects: readonly Defect[] = [
   {
     ...{ family: "api", what: "what started a session is lost" },
@@ -68,8 +70,8 @@ const defects: readonly Defect[] = [
       file: models + "intervention.model.js",
     },
     ...{
-      from: "const [row] = await selectDetails(db).where(and(eq(devices.userId, userId), ",
-      to: "const [row] = await selectDetails(db).where(and(",
+      from: "where(and(readableRun(reader), eq(pendingInputs.id, id)))",
+      to: "where(and(eq(pendingInputs.id, id)))",
     },
   },
   {
@@ -124,6 +126,79 @@ const defects: readonly Defect[] = [
       file: service,
     },
     ...{ from: "this.signals.users.emit(", to: "void (" },
+  },
+  {
+    ...{ family: "mcp-protocol", what: "text can hide its direction" },
+    file: "packages/protocol/dist/v1/mcp.js",
+    ...{ from: ".regex(/^[^\\u202A-\\u202E\\u2066-\\u2069]+$/u)", to: "" },
+  },
+  {
+    ...{ family: "mcp-oauth", what: "a token's own scopes are ignored" },
+    file: connections,
+    ...{ from: ".filter((scope) => scopes.includes(scope))", to: "" },
+  },
+  {
+    ...{ family: "mcp-oauth", what: "a revoked connection goes on" },
+    file: models + "mcp-connection.model.js",
+    ...{
+      from: "eq(mcpConnections.userId, client.userId), activeConnection)",
+      to: "eq(mcpConnections.userId, client.userId))",
+    },
+  },
+  {
+    ...{ family: "mcp-ownership", what: "later sessions are included" },
+    file: models + "reader.js",
+    ...{ from: "<= ${mcpAssignments.createdAt}", to: "IS NOT NULL" },
+  },
+  {
+    ...{ family: "mcp-ownership", what: "foreign sessions can be assigned" },
+    file: connections,
+    ...{ from: "owned.runs.length !== wantedRuns.size", to: "false" },
+  },
+  {
+    ...{ family: "mcp-messages", what: "a key can be used for other text" },
+    file: "packages/services/dist/message.service.js",
+    ...{ from: "known.bodyDigest !== bodyDigest", to: "false" },
+  },
+  {
+    ...{ family: "mcp-messages", what: "an agent approves what was hidden" },
+    file: service,
+    ...{ from: "connection && needsPerson(request, decision)", to: "false" },
+  },
+  {
+    ...{ family: "mcp-messages", what: "messages go out newest first" },
+    file: mailbox,
+    ...{
+      from: ".orderBy(asc(sessionMessages.createdAt), asc(sessionMessages.id))\n        .limit(limit)",
+      to: ".orderBy(sql`${sessionMessages.createdAt} DESC`)\n        .limit(limit)",
+    },
+  },
+  {
+    ...{ family: "mcp-delivery", what: "read messages come again" },
+    file: mailbox,
+    ...{
+      from: '.set({ status: "retrieved", retrievedAt: clock })',
+      to: '.set({ status: "queued" })',
+    },
+  },
+  {
+    ...{
+      family: "mcp-delivery",
+      what: "an agent's answer passes as a person's",
+    },
+    file: service,
+    ...{
+      from: 'responderType: "supervisor", via: "supervisor"',
+      to: 'responderType: "human", via: "web"',
+    },
+  },
+  {
+    ...{ family: "mcp-browser", what: "the provider keeps the old scopes" },
+    file: connections,
+    ...{
+      from: "await atProvider(clients.update(oauthApplicationId, { name: `Matka: ${name}`, scopes }),",
+      to: "void ([name, oauthApplicationId],",
+    },
   },
 ];
 

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { families } from "./families/index.ts";
+import { families as core, mcpFamilies } from "./families/index.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { startPostgres } from "./postgres.ts";
 
@@ -28,6 +28,8 @@ const { values } = parseArgs({
     "max-attempts": { type: "string", default: "1000000" },
     parallel: { type: "string", default: "4" },
     family: { type: "string", multiple: true },
+    /** The core gate, or the one for MCP. Each counts for itself. */
+    gate: { type: "string", default: "core" },
     out: { type: "string" },
     resume: { type: "boolean", default: false },
   },
@@ -40,6 +42,9 @@ const number = (name: string, text: string, least: number, most: number) => {
     );
   return value;
 };
+if (!["core", "mcp"].includes(values.gate))
+  throw new Error("--gate must be core or mcp");
+const families = values.gate === "mcp" ? mcpFamilies : core;
 const batchSize = number("batch-size", values["batch-size"], 1, 500);
 const target = number("max-scenarios", values["max-scenarios"], 1, 1_000_000);
 const maxAttempts = number(
@@ -51,7 +56,11 @@ const maxAttempts = number(
 const parallel = number("parallel", values.parallel, 1, 6);
 const root = resolve(import.meta.dirname, "../../..");
 const out = resolve(
-  values.out ?? join(root, "docs/testing/results/campaign.json"),
+  values.out ??
+    join(
+      root,
+      `docs/testing/results/${values.gate === "mcp" ? "mcp-campaign" : "campaign"}.json`,
+    ),
 );
 const chosen = families.filter(
   ({ id }) => !values.family || values.family.includes(id),
@@ -195,7 +204,11 @@ const next = () => {
     (a, b) => weight(b.family.id) * b.missing - weight(a.family.id) * a.missing,
   )[0];
 };
-const weight = (id: string) => ({ delivery: 8, web: 8, api: 2 })[id] ?? 1;
+const weight = (id: string) =>
+  ({
+    ...{ delivery: 8, web: 8, api: 2 },
+    ...{ "mcp-delivery": 8, "mcp-browser": 8, "mcp-ownership": 3 },
+  })[id] ?? 1;
 
 async function batch(family: string, count: number) {
   const n =
@@ -205,7 +218,7 @@ async function batch(family: string, count: number) {
   const seed = seedOf(family, n);
   const file = join(scratch, `${family}-${String(n)}.json`);
   const temporary = mkdtempSync(
-    join(family === "delivery" ? inMemory : scratch, "t-"),
+    join(family.endsWith("delivery") ? inMemory : scratch, "t-"),
   );
   const child = spawn(
     process.execPath,
