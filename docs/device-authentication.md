@@ -24,18 +24,19 @@ Open the web app at `http://localhost:3000`. The dev server is started with that
 
 ### Server variables
 
-| Variable                             | Default                                    | Notes                                                                                         |
-| ------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `CLERK_PUBLISHABLE_KEY`              |                                            | Also gives the expected token issuer. Must be the same mode (test or live) as the secret key. |
-| `CLERK_SECRET_KEY`                   |                                            | Server only                                                                                   |
-| `CLERK_JWT_KEY`                      |                                            | Optional PEM key. Without it the SDK fetches and caches Clerk's public keys.                  |
-| `MATKA_DEVICE_CODE_PEPPER`           |                                            | 32 or more random bytes in hex or base64. Changing it invalidates pending codes only.         |
-| `MATKA_WEB_ORIGIN`                   | `http://localhost:3000`                    | Origin in pairing links. Required, and HTTPS, in production.                                  |
-| `MATKA_ALLOWED_WEB_ORIGINS`          | Both local names in development, else none | Extra browser origins, separated by commas                                                    |
-| `MATKA_NATIVE_CLIENTS`               | `false`                                    | `true` also accepts the [phone app](#phone-app)                                               |
-| `MATKA_DEVICE_AUTH_TTL_SECONDS`      | 600                                        | 60 to 1800                                                                                    |
-| `MATKA_DEVICE_POLL_INTERVAL_SECONDS` | 5                                          | 1 to 30                                                                                       |
-| `MATKA_DEVICE_TOKEN_TTL_DAYS`        | 90                                         | 1 to 365. Expired machines must pair again.                                                   |
+| Variable                             | Default                                    | Notes                                                                                                            |
+| ------------------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `CLERK_PUBLISHABLE_KEY`              |                                            | Also gives the expected token issuer. Must be the same mode (test or live) as the secret key.                    |
+| `CLERK_SECRET_KEY`                   |                                            | Server only                                                                                                      |
+| `CLERK_JWT_KEY`                      |                                            | Optional PEM key. Without it the SDK fetches and caches Clerk's public keys.                                     |
+| `MATKA_DEVICE_CODE_PEPPER`           |                                            | 32 or more random bytes in hex or base64. Changing it invalidates pending codes only.                            |
+| `MATKA_WEB_ORIGIN`                   | `http://localhost:3000`                    | Origin in pairing links. Required, and HTTPS, in production.                                                     |
+| `MATKA_ALLOWED_WEB_ORIGINS`          | Both local names in development, else none | Extra browser origins, separated by commas                                                                       |
+| `MATKA_NATIVE_CLIENTS`               | `false`                                    | `true` also accepts the [phone app](#phone-app)                                                                  |
+| `MATKA_MCP_URL`                      |                                            | Public address of `/mcp` for [connected agents](mcp/README.md). HTTPS outside development. Without it MCP is off |
+| `MATKA_DEVICE_AUTH_TTL_SECONDS`      | 600                                        | 60 to 1800                                                                                                       |
+| `MATKA_DEVICE_POLL_INTERVAL_SECONDS` | 5                                          | 1 to 30                                                                                                          |
+| `MATKA_DEVICE_TOKEN_TTL_DAYS`        | 90                                         | 1 to 365. Expired machines must pair again.                                                                      |
 
 With no authentication values set, a development server starts and logs `authentication disabled`. Protected routes then return 503. A partial or invalid setup stops startup. `NODE_ENV=production` always requires a complete one. No variable or header can turn on a test identity.
 

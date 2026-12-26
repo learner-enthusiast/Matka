@@ -33,6 +33,25 @@ A failed batch counts nothing and stops the campaign. It leaves the seed, the fa
 
 The campaign therefore says nothing about real agents or Clerk. That is the task of the [live lab](live-evidence.md), whose journeys are counted separately.
 
+## MCP
+
+[Connected agents](../mcp/README.md) have a campaign of their own, counted separately, with the same rules:
+
+```sh
+pnpm test:mcp:gate --seed 1 --batch-size 250 --max-scenarios 12000
+```
+
+| Family          | Least | Real                                                                                    | Simulated                                        |
+| --------------- | ----: | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `mcp-protocol`  | 1,500 | Official MCP client and raw requests over HTTP, production handler, PostgreSQL          | Identity provider                                |
+| `mcp-oauth`     | 2,000 | Production token check with Clerk's SDK, production route, PostgreSQL                   | Clerk's answers, by a local server               |
+| `mcp-ownership` | 2,500 | MCP client and dashboard client side by side, shared services, PostgreSQL               | Identity provider, machines without a daemon     |
+| `mcp-messages`  | 2,500 | Mailboxes, decisions and records in PostgreSQL, one after another and at once           | Identity provider, machines without a daemon     |
+| `mcp-delivery`  | 2,000 | MCP client, daemon, SQLite, Unix socket, WebSocket, shipped hook and `messages` command | The hook's agent, identity provider, network cut |
+| `mcp-browser`   | 1,500 | Chromium, the dashboard's components, PostgreSQL, MCP client that checks the effect     | Identity provider, page shell                    |
+
+None of it proves a sign-in at the real Clerk or a real agent as the caller.
+
 ## Edge cases
 
 | Area        | Covered by                                                                                                                                                                                                                                                                                   |

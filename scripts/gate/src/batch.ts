@@ -25,7 +25,9 @@ const failing = new Set<string>();
 const explain = (error: unknown) =>
   (
     String(error) +
-    (error instanceof Error && error.cause ? `, ${String(error.cause)}` : "")
+    (error instanceof Error && error.cause
+      ? `, ${JSON.stringify(error.cause, ["code"])}`
+      : "")
   ).slice(0, 1_000);
 
 const world = await family.open();

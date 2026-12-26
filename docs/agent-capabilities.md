@@ -199,6 +199,8 @@ Codex's own async hooks did not wake an idle session (`asyncStopHookDoesNotWake`
 
 **Decision: Codex only.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply, and Matka does not offer it. For Codex, Matka sends a message only to a session that the shared local server has loaded and idle. That server is the default in 0.180.0. The terminal attached to one is Unverified. Starting a new conversation is not a substitute.
 
+An agent connected over [MCP](mcp/README.md#what-reaches-an-agent) uses the same three channels as the dashboard and adds none. Its messages wait in a mailbox, which is not a way into either agent.
+
 ## Matka on real agents
 
 Tasks 10–16 built the product on these findings. The lab then ran `matka setup`, a daemon and two sessions of each real agent in one directory (`matkaTracksOnlyA`).

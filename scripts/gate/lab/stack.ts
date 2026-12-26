@@ -39,6 +39,8 @@ export class Stack {
   database!: DatabaseHandle;
   /** Whether the server admits the phone app. */
   native = false;
+  /** Whether the server offers MCP. */
+  mcp = false;
 
   constructor(run: string) {
     this.container = `matka-lab-${run}`;
@@ -109,6 +111,7 @@ export class Stack {
         ...{ MATKA_WEB_ORIGIN: WEB, MATKA_ALLOWED_WEB_ORIGINS: WEB },
         MATKA_DEVICE_POLL_INTERVAL_SECONDS: "1",
         MATKA_NATIVE_CLIENTS: String(this.native),
+        ...(this.mcp ? { MATKA_MCP_URL: API + "/mcp" } : {}),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

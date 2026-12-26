@@ -617,6 +617,9 @@ importers:
       '@matka/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@matka/trpc':
+        specifier: workspace:*
+        version: link:../../packages/trpc
       '@types/node':
         specifier: ^24
         version: 24.19.5

@@ -58,5 +58,60 @@
     "family": "web",
     "defect": "the owner hears nothing of reports",
     "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('article').first() to be visible\n"
+  },
+  {
+    "family": "mcp-protocol",
+    "defect": "text can hide its direction",
+    "noticed": false
+  },
+  {
+    "family": "mcp-oauth",
+    "defect": "a token's own scopes are ignored",
+    "noticed": "Error: Tools: got [\"approve_input\",\"deny_input\",\"escalate_to_human\",\"get_connection\",\"get_device\",\"get_message_status\",\"list_devices\",\"list_messages\",\"receive_m"
+  },
+  {
+    "family": "mcp-oauth",
+    "defect": "a revoked connection goes on",
+    "noticed": "Error: Access: got 200, expected 401"
+  },
+  {
+    "family": "mcp-ownership",
+    "defect": "later sessions are included",
+    "noticed": "Error: Sessions: got [\"02f1a93c-48e7-4dcc-9cc4-baf142312aae\",\"08e34cb0-c050-4bbb-8e96-4ba6baec2eae\",\"6e34919b-4b9d-4987-bdac-c7f31cf94119\",\"7af260f0-236b-4499-b"
+  },
+  {
+    "family": "mcp-ownership",
+    "defect": "foreign sessions can be assigned",
+    "noticed": "Error: Assigning: got undefined, expected \"NOT_FOUND\""
+  },
+  {
+    "family": "mcp-messages",
+    "defect": "a key can be used for other text",
+    "noticed": false
+  },
+  {
+    "family": "mcp-messages",
+    "defect": "an agent approves what was hidden",
+    "noticed": "Error: agent approve: recorded instead of FORBIDDEN"
+  },
+  {
+    "family": "mcp-messages",
+    "defect": "messages go out newest first",
+    "noticed": false
+  },
+  {
+    "family": "mcp-delivery",
+    "defect": "read messages come again",
+    "noticed": "Error: The messages that the session's side read: got [\"#1#\"], expected []"
+  },
+  {
+    "family": "mcp-delivery",
+    "defect": "an agent's answer passes as a person's",
+    "noticed": "Error: Who answered: got \"human\", expected \"supervisor\""
+  },
+  {
+    "family": "mcp-browser",
+    "defect": "the provider keeps the old scopes",
+    "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('listitem').filter({ has: getByRole('heading', { name: 'مساعد', exac"
   }
 ]

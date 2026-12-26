@@ -52,6 +52,15 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Hermes lacks parts of `Intl`, which Jest does not notice. Try new language features on a device.
 - After changes to sign-in, the stream or answers, run the phone lab. Build the app before you start the emulator, since both together can use up the memory.
 
+## Connected agents (MCP)
+
+- Read [connected agents](docs/mcp/README.md) before you change `packages/mcp`, connections, messages or `/mcp`.
+- Keep decisions out of `packages/mcp`. Tools call `McpService`, which uses the dashboard's services. Give every new tool and procedure a row in the [parity table](docs/mcp/api-parity.md).
+- Limit every query with `readableRun` or `readableDevice`, and check the connection again in the transaction that changes something. Lock in this order: connection, device, session, question or message.
+- Never accept a session token, a device token or a caller's claim about its own session. Never let an agent widen its access or give consent.
+- Say only what is known. Stored is not delivered, and fetched is not read.
+- After changes run `pnpm test:mcp:gate --family NAME` as well as the core gate for shared services.
+
 ## Backend architecture
 
 This structure is mandatory for all backend work. Read [backend architecture](docs/backend-architecture.md) before you add or change an endpoint.

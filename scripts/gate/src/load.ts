@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 import { paths } from "@matka/protocol";
+import { percentiles } from "./percentiles.ts";
 import { startPostgres } from "./postgres.ts";
 
 /**
@@ -53,12 +54,6 @@ const timed = async <T>(name: string, work: () => Promise<T>) => {
   } finally {
     times[name]?.push(performance.now() - start);
   }
-};
-const percentiles = (all: number[]) => {
-  const sorted = [...all].sort((a, b) => a - b);
-  const at = (share: number) =>
-    Math.round((sorted[Math.floor(sorted.length * share)] ?? 0) * 10) / 10;
-  return { n: sorted.length, p50: at(0.5), p95: at(0.95), p99: at(0.99) };
 };
 const heap = () => {
   globalThis.gc?.();

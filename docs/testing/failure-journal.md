@@ -79,3 +79,23 @@ Three interrupted runs left their own container and temporary directory. They we
 | A first check reported 61 of 61 tasks while the PostgreSQL tests were skipped, since no test database was set                                                                    | Repeated with one. Only that run counts                                              |
 
 On 2026-12-25 the computer ran out of memory during a build, next to an emulator and other programs. No source file was damaged. Builds and emulator now run one after the other, with a memory limit.
+
+## Connected agents (MCP)
+
+One defect of the product, found by `mcp-protocol`:
+
+| Symptom                                                                  | Cause                                                                                                                                   | Repair and test                                                                                 |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The request after one that was too large sometimes failed without answer | The server answered 413 and promised to keep the connection, but dropped it about 500 ms later, because the rest of the body was unread | Such answers now say `Connection: close`. Checked in `apps/server/test/mcp.integration.test.ts` |
+
+Three of 23 planted defects were **not noticed at first**. The tests were too weak, not the product:
+
+| Planted defect                   | Why it was missed                                   | Change                                                          |
+| -------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| Text can hide its direction      | Special symbols hardly ever occurred in random text | One allowed or forbidden symbol is now placed inside plain text |
+| A key can be used for other text | Most mailboxes were closed, so nothing was sent     | Most scenarios start with sessions that take messages           |
+| Messages go out newest first     | A mailbox rarely held two messages                  | Bursts are more frequent                                        |
+
+All three are noticed now.
+
+Mistakes in the tests themselves: answers in the older protocol arrive as an event stream, an unknown tool is an error of the protocol and not of the tool, and restarting the daemon ends tracking, so a run has to be shared again.

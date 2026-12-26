@@ -53,3 +53,25 @@ Also reviewed by the implementer. No critical or high finding is open. M numbers
 | Whoever holds the unlocked phone can approve commands  | Medium   | Asking for a fingerprint before approving would help. Not built                                 |
 | Screenshots and the app switcher can show a command    | Low      | Android could block both, but people also need screenshots for help                             |
 | An answer from the phone is stored as given on the web | Low      | `answered_via` is always `web`. Who answered, and when, is correct. Nothing shows the field yet |
+
+## Connected agents (MCP), 2026-12-26
+
+Also reviewed by the implementer. No critical or high finding is known to be open. The [threat model](../mcp/README.md#threat-model) has the reasons. The families are those of the [MCP campaign](test-plan.md#mcp).
+
+| Risk                                                 | What prevents it                                                                                       | Evidence                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| A token for another server, client or person         | Clerk is asked about each token. Audience, client and subject must all match a stored connection       | `mcp-oauth`, planted defects               |
+| Session or machine tokens used for MCP               | Refused before anything is sent to Clerk                                                               | `mcp-oauth`                                |
+| An agent that reaches more than was assigned         | Owner and assignment are part of every query, and are checked again inside the change                  | `mcp-ownership`, planted defects           |
+| An agent that approves what nobody saw               | Approving is a permission of its own. A request with a hidden part is left to a person                 | `mcp-messages`, `mcp-delivery`             |
+| An answer by an agent that looks like a person's     | Stored as `supervisor`, and shown as such                                                              | `mcp-delivery`, planted defect             |
+| Revoking while something is being changed            | One lock order. The connection is read again in the transaction                                        | `mcp-messages`                             |
+| Text that hides its direction or controls a terminal | Such symbols are refused in messages                                                                   | `mcp-protocol`, planted defect             |
+| A client left at Clerk after revoking                | Matka refuses first and then removes it. If that fails, the client stays there without any access here | `apps/server/test/mcp.integration.test.ts` |
+
+| Finding                                                               | Severity | Why, and what would help                                                                       |
+| --------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| An agent that may approve can be talked into it by text that it reads | Medium   | Nobody has the permission at first, and the dashboard warns. No technical limit can prevent it |
+| A connection cannot prove which agent session is calling              | Low      | It would need a bridge on the machine                                                          |
+| Tokens lie in the agents' own storage                                 | Low      | They end after about a day, work only for one connection, and can be revoked                   |
+| Two agents that poll on their own can answer each other without end   | Low      | Mailboxes and changes are limited, and the owner can revoke either one                         |

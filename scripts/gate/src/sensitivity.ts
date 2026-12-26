@@ -204,7 +204,8 @@ const defects: readonly Defect[] = [
 
 const only = process.argv.slice(2);
 const chosen = defects.filter(
-  ({ family }) => !only.length || only.includes(family),
+  ({ family, what }) =>
+    !only.length || only.includes(family) || only.includes(what),
 );
 const stopping = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"] as const)

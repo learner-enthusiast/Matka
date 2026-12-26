@@ -1,0 +1,49 @@
+{
+  "note": "One server process, clients and database on one computer, with a stand-in for Clerk. Not a statement about production.",
+  "load": {
+    "people": 10,
+    "agents": 40,
+    "seconds": 34
+  },
+  "limits": {
+    "readP95Ms": 250,
+    "writeP95Ms": 300,
+    "errors": 0,
+    "eventLoopP99Ms": 100,
+    "databaseConnections": 10,
+    "heapGrowthMb": 40
+  },
+  "measured": {
+    "read": {
+      "n": 2403,
+      "p50": 7.8,
+      "p95": 30.6,
+      "p99": 83.9
+    },
+    "write": {
+      "n": 534,
+      "p50": 17.3,
+      "p95": 50.3,
+      "p99": 149.4
+    },
+    "errors": 0,
+    "problems": {},
+    "flood": {
+      "served": 237,
+      "refused": 11881
+    },
+    "eventLoopP99Ms": 16.5,
+    "databaseConnections": 10,
+    "heapGrowthMb": 6.2
+  },
+  "within": {
+    "read": true,
+    "write": true,
+    "errors": true,
+    "eventLoop": true,
+    "connections": true,
+    "heap": true,
+    "flood": true
+  },
+  "passed": true
+}

@@ -57,6 +57,10 @@ On a paired machine, `matka share <session>` shows what would be sent, and `--ye
 
 `matka remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
 
+## Connect another agent
+
+An agent such as Claude Code or Codex can follow your sessions through MCP, and answer or leave messages if you allow it. [Connected agents](docs/mcp/README.md) covers the Clerk settings, setup, permissions and limits. It is off until `MATKA_MCP_URL` is set.
+
 ## Sign in and pair a machine
 
 You need a Clerk development application. [Authentication and device pairing](docs/device-authentication.md) lists the variables for `.env` and `apps/web/.env.local`, the API contracts and the security limits.

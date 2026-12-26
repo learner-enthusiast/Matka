@@ -1,0 +1,322 @@
+{
+  "identity": "stand-in",
+  "real": "Claude Code and Codex, both as callers over MCP and as the sessions they reach, hooks, CLI, daemons, HTTP, WebSocket and PostgreSQL, the server's code over HTTP in the lab's own process",
+  "simulated": "who people are, and OAuth: the agents got a token from the lab. The model's words. The machines are namespaces of one computer",
+  "versions": {
+    "claude": "2.1.358 (Claude Code)",
+    "codex": "codex-cli 0.180.0"
+  },
+  "passed": 26,
+  "failed": 0,
+  "finished": true,
+  "journeys": [
+    {
+      "id": "M01",
+      "title": "pair two machines of one person and one of another",
+      "passed": true,
+      "ms": 4086,
+      "evidence": {
+        "machines": 3,
+        "people": 2
+      }
+    },
+    {
+      "id": "M02",
+      "title": "share chosen sessions of both agents on both machines",
+      "passed": true,
+      "ms": 1385,
+      "evidence": {
+        "shared": 4,
+        "trackedOnly": 1
+      }
+    },
+    {
+      "id": "M03",
+      "title": "Claude Code and Codex are connected, each with a client of its own",
+      "passed": true,
+      "ms": 1140,
+      "evidence": {
+        "reader": [
+          "matka:connection:read",
+          "matka:devices:read",
+          "matka:sessions:read",
+          "matka:events:read",
+          "matka:inputs:read"
+        ],
+        "actor": [
+          "matka:connection:read",
+          "matka:devices:read",
+          "matka:sessions:read",
+          "matka:events:read",
+          "matka:inputs:read",
+          "matka:messages:read",
+          "matka:messages:write",
+          "matka:inputs:reply",
+          "matka:inputs:approve",
+          "matka:inputs:deny",
+          "matka:inputs:escalate"
+        ]
+      }
+    },
+    {
+      "id": "M04",
+      "title": "each agent lists exactly what was assigned to it",
+      "passed": true,
+      "ms": 1228,
+      "evidence": {
+        "reader": 2,
+        "helper": 3,
+        "stranger": 1
+      }
+    },
+    {
+      "id": "M05",
+      "title": "Claude Code reads what Codex did on another machine",
+      "passed": true,
+      "ms": 843,
+      "evidence": {
+        "hooks": 5,
+        "events": 3
+      }
+    },
+    {
+      "id": "M06",
+      "title": "Codex reads what Claude Code did on another machine",
+      "passed": true,
+      "ms": 2842,
+      "evidence": {
+        "hooks": 5,
+        "events": 3
+      }
+    },
+    {
+      "id": "M07",
+      "title": "nobody reaches a session that is foreign, unassigned or not shared",
+      "passed": true,
+      "ms": 1023,
+      "evidence": {
+        "refused": 4
+      }
+    },
+    {
+      "id": "M08",
+      "title": "reading opens no connection to a machine",
+      "passed": true,
+      "ms": 180,
+      "evidence": {
+        "upgrades": 0
+      }
+    },
+    {
+      "id": "M09",
+      "title": "Codex approves a command of Claude Code on another machine",
+      "passed": true,
+      "ms": 1260,
+      "evidence": {
+        "actions": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "title": "Codex approves a command of another Codex session",
+      "passed": true,
+      "ms": 1840,
+      "evidence": {
+        "actions": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "title": "Codex denies a command, and it does not run",
+      "passed": true,
+      "ms": 1228,
+      "evidence": {
+        "answered": "supervisor"
+      }
+    },
+    {
+      "id": "M12",
+      "title": "Codex answers a question of Claude Code",
+      "passed": true,
+      "ms": 1229,
+      "evidence": {
+        "reached": "a"
+      }
+    },
+    {
+      "id": "M13",
+      "title": "text reaches one idle Codex session in the same conversation",
+      "passed": true,
+      "ms": 1022,
+      "evidence": {
+        "reached": "b"
+      }
+    },
+    {
+      "id": "M14",
+      "title": "an agent that may only look cannot answer",
+      "passed": true,
+      "ms": 868,
+      "evidence": {
+        "refused": "NOT_OFFERED"
+      }
+    },
+    {
+      "id": "M15",
+      "title": "another person's agent cannot answer",
+      "passed": true,
+      "ms": 2408,
+      "evidence": {
+        "foreign": "NOT_FOUND",
+        "wrongSession": "NOT_FOUND"
+      }
+    },
+    {
+      "id": "M16",
+      "title": "a command with a hidden secret is left to the person",
+      "passed": true,
+      "ms": 3552,
+      "evidence": {
+        "agent": "FORBIDDEN",
+        "decidedBy": "human"
+      }
+    },
+    {
+      "id": "M17",
+      "title": "person and agent at the same moment: one answer",
+      "passed": true,
+      "ms": 11403,
+      "evidence": {
+        "winners": [
+          "supervisor",
+          "supervisor",
+          "human",
+          "human",
+          "human",
+          "supervisor",
+          "supervisor",
+          "human"
+        ],
+        "delays": [
+          300,
+          140,
+          60,
+          100,
+          120,
+          130,
+          120,
+          110
+        ]
+      }
+    },
+    {
+      "id": "M18",
+      "title": "a session takes no message before its owner allows it",
+      "passed": true,
+      "ms": 730,
+      "evidence": {
+        "refused": "CONFLICT"
+      }
+    },
+    {
+      "id": "M19",
+      "title": "messages reach exactly the sessions they were meant for",
+      "passed": true,
+      "ms": 4117,
+      "evidence": {
+        "sent": 3,
+        "wrong": 0
+      }
+    },
+    {
+      "id": "M20",
+      "title": "sending again with the same key sends once",
+      "passed": true,
+      "ms": 3289,
+      "evidence": {
+        "stored": 1
+      }
+    },
+    {
+      "id": "M21",
+      "title": "a message waits while the machine is offline, and arrives once",
+      "passed": true,
+      "ms": 1540,
+      "evidence": {
+        "offline": 1
+      }
+    },
+    {
+      "id": "M22",
+      "title": "everything works again after the server restarted",
+      "passed": true,
+      "ms": 1564,
+      "evidence": {
+        "answered": "supervisor"
+      }
+    },
+    {
+      "id": "M23",
+      "title": "fewer permissions count at once",
+      "passed": true,
+      "ms": 3708,
+      "evidence": {
+        "stillAllowed": "deny"
+      }
+    },
+    {
+      "id": "M24",
+      "title": "revoking one agent ends its access and leaves the other's",
+      "passed": true,
+      "ms": 2386,
+      "evidence": {
+        "revoked": "NOT_OFFERED",
+        "other": "works"
+      }
+    },
+    {
+      "id": "M25",
+      "title": "the owner sees what the agents did",
+      "passed": true,
+      "ms": 6,
+      "evidence": {
+        "entries": 31,
+        "actions": [
+          "approve",
+          "change",
+          "connect",
+          "deny",
+          "escalate",
+          "reply",
+          "revoke",
+          "send"
+        ]
+      }
+    },
+    {
+      "id": "M26",
+      "title": "no text, token or answer is in the server's logs",
+      "passed": true,
+      "ms": 0,
+      "evidence": {
+        "logBytes": 133182
+      }
+    }
+  ],
+  "cleanup": {
+    "name": "matka-gate-836106",
+    "removed": true
+  }
+}

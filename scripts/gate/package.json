@@ -5,7 +5,9 @@
   "scripts": {
     "gate": "node src/main.ts",
     "lab": "node lab/dashboard.ts",
+    "lab:mcp": "node lab/mcp.ts",
     "load": "node --expose-gc src/load.ts",
+    "load:mcp": "node --expose-gc src/load-mcp.ts",
     "sensitivity": "node src/sensitivity.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
@@ -17,6 +19,7 @@
     "@matka/core": "workspace:*",
     "@matka/db": "workspace:*",
     "@matka/protocol": "workspace:*",
+    "@matka/trpc": "workspace:*",
     "@types/node": "^24",
     "@types/ws": "^8.18.2",
     "axe-core": "^4",

@@ -191,6 +191,17 @@ const words = fc.record({
   text: fc.oneof(
     fc.string({ unit: "binary", minLength: 1, maxLength: 60 }),
     fc.string({ unit: "grapheme", minLength: 1, maxLength: 200 }),
+    // One symbol that is or is not allowed, somewhere in plain text.
+    fc
+      .tuple(
+        fc.string({ maxLength: 8 }),
+        fc.constantFrom(
+          ...["\u202a", "\u202e", "\u2066", "\u2069", "\u0000", "\u001b"],
+          ...["\u007f", "\u0085", "\r", "\t", "\u200f", "\u2029", "\ud83d"],
+        ),
+        fc.string({ maxLength: 8 }),
+      )
+      .map((parts) => parts.join("")),
     fc
       .tuple(
         fc.constantFrom("", " ", "\n", "x"),

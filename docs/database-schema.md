@@ -1,6 +1,6 @@
 # Matka database schema
 
-PostgreSQL 17 stores Matka’s durable state in **15 application tables** defined with **Drizzle ORM** in `@matka/db`. Migrations live under `packages/db/drizzle/` and are applied with Drizzle Kit; migration history is recorded in `drizzle.__drizzle_migrations` (not in `public`).
+PostgreSQL 17 stores Matka’s durable state in **20 application tables** defined with **Drizzle ORM** in `@matka/db`. Migrations live under `packages/db/drizzle/` and are applied with Drizzle Kit; migration history is recorded in `drizzle.__drizzle_migrations` (not in `public`).
 
 This document describes the data model only. [Authentication and device pairing](device-authentication.md) use tables 01–04. Hooks, WebSockets, and notification dispatch are implemented in later tasks.
 
@@ -20,26 +20,28 @@ This document describes the data model only. [Authentication and device pairing]
 
 ## Enums
 
-| Enum                    | Values                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `device_auth_status`    | `pending`, `approved`, `denied`, `expired`, `consumed`, `cancelled`                                                               |
-| `agent`                 | `claude_code`, `codex`                                                                                                            |
-| `session_status`        | `working`, `waiting_for_input`, `idle`, `ended`                                                                                   |
-| `transcript_role`       | `user`, `assistant`, `tool`, `system`                                                                                             |
-| `transcript_entry_type` | `text`, `message`, `tool_call`, `tool_result`, `error`, `other`                                                                   |
-| `tool_execution_status` | `running`, `succeeded`, `failed`, `cancelled`, `unknown`                                                                          |
-| `input_kind`            | `permission`, `question`, `reply`                                                                                                 |
-| `pending_input_status`  | `waiting`, `answered`, `expired`, `cancelled`                                                                                     |
-| `responder_type`        | `human`, `rule`, `supervisor`                                                                                                     |
-| `answer_channel`        | `web`, `mobile`, `desktop`, `terminal`, `rule`, `supervisor`                                                                      |
-| `audit_actor_type`      | `human`, `rule`, `supervisor`, `device`, `system`                                                                                 |
-| `approval_audit_action` | `requested`, `answered`, `delivery_attempted`, `received`, `handed_off`, `cancelled`, `expired`, `rejected`, `delivery_uncertain` |
-| `notification_type`     | `permission_requested`, `question_requested`, `turn_completed`, `session_error`, `device_disconnected`                            |
-| `notification_severity` | `info`, `warning`, `critical`                                                                                                     |
-| `push_platform`         | `ios`, `android`                                                                                                                  |
-| `push_provider`         | `expo`                                                                                                                            |
-| `notification_channel`  | `push`, `desktop`                                                                                                                 |
-| `delivery_status`       | `pending`, `processing`, `sent`, `failed`, `cancelled`                                                                            |
+| Enum                     | Values                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `device_auth_status`     | `pending`, `approved`, `denied`, `expired`, `consumed`, `cancelled`                                                               |
+| `agent`                  | `claude_code`, `codex`                                                                                                            |
+| `session_status`         | `working`, `waiting_for_input`, `idle`, `ended`                                                                                   |
+| `transcript_role`        | `user`, `assistant`, `tool`, `system`                                                                                             |
+| `transcript_entry_type`  | `text`, `message`, `tool_call`, `tool_result`, `error`, `other`                                                                   |
+| `tool_execution_status`  | `running`, `succeeded`, `failed`, `cancelled`, `unknown`                                                                          |
+| `input_kind`             | `permission`, `question`, `reply`                                                                                                 |
+| `pending_input_status`   | `waiting`, `answered`, `expired`, `cancelled`                                                                                     |
+| `responder_type`         | `human`, `rule`, `supervisor`                                                                                                     |
+| `answer_channel`         | `web`, `mobile`, `desktop`, `terminal`, `rule`, `supervisor`                                                                      |
+| `audit_actor_type`       | `human`, `rule`, `supervisor`, `device`, `system`                                                                                 |
+| `approval_audit_action`  | `requested`, `answered`, `delivery_attempted`, `received`, `handed_off`, `cancelled`, `expired`, `rejected`, `delivery_uncertain` |
+| `notification_type`      | `permission_requested`, `question_requested`, `turn_completed`, `session_error`, `device_disconnected`                            |
+| `notification_severity`  | `info`, `warning`, `critical`                                                                                                     |
+| `push_platform`          | `ios`, `android`                                                                                                                  |
+| `push_provider`          | `expo`                                                                                                                            |
+| `notification_channel`   | `push`, `desktop`                                                                                                                 |
+| `delivery_status`        | `pending`, `processing`, `sent`, `failed`, `cancelled`                                                                            |
+| `mcp_client_kind`        | `claude_code`, `codex`, `other`                                                                                                   |
+| `session_message_status` | `queued`, `retrieved`, `cancelled`, `expired`                                                                                     |
 
 ## Tables (responsibilities)
 
@@ -103,6 +105,16 @@ Per-target delivery attempts with retry (`next_retry_at`) and worker lease (`lea
 
 One row per user. `log_retention_days` constrained to 1–365 (initial default 30). `timezone` validated at API layer later (IANA names).
 
+### 16 to 20: connected agents
+
+Added by migration `0001` for [MCP](mcp/README.md), without changing anything above. Columns and rules are in the [decision](mcp/adr-001-connections-and-schema.md#tables).
+
+- `mcp_connections`: one agent that a person connected, with its scopes, end and revocation. The OAuth client ID is unique and public. No token is stored.
+- `mcp_assignments`: the machines and runs it may reach. Compound keys keep accounts apart.
+- `session_message_consents`: whether a run takes messages. No row means no.
+- `session_messages`: the mailbox of a run. `retrieved` means fetched, not read or done.
+- `mcp_audit`: append-only record of changes and refusals, without text or tokens.
+
 ## ER diagram
 
 ```mermaid
@@ -130,6 +142,14 @@ erDiagram
   sessions ||--o{ notifications : context
   pending_inputs ||--o{ notifications : permission
   events ||--o{ notifications : context
+  users ||--o{ mcp_connections : connects
+  mcp_connections ||--o{ mcp_assignments : reaches
+  devices ||--o{ mcp_assignments : target
+  sessions ||--o{ mcp_assignments : target
+  sessions ||--o| session_message_consents : allows
+  sessions ||--o{ session_messages : mailbox
+  mcp_connections ||--o{ session_messages : sends
+  mcp_connections ||--o{ mcp_audit : record
 ```
 
 ## Database vs service rules

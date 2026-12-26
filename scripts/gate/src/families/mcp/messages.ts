@@ -15,7 +15,7 @@ const step = fc.record({
   do: fc.constantFrom(
     ...["send", "send", "send", "send", "repeat", "conflict", "receive"],
     ...["receive", "fetch", "stop", "allow", "allow", "expire", "end"],
-    ...["revoke", "narrow", "flood"],
+    ...["revoke", "narrow", "flood", "flood", "flood"],
   ),
   /** Which connection, and which of the two sessions. */
   by: fc.nat({ max: 1 }),
@@ -24,6 +24,13 @@ const step = fc.record({
 });
 const mailbox = fc.record({
   kind: fc.constant("mailbox"),
+  /** Which sessions take messages from the start. */
+  open: fc.constantFrom(
+    [true, true],
+    [true, false],
+    [true, true],
+    [false, false],
+  ),
   steps: fc.array(step, { minLength: 2, maxLength: 12 }),
 });
 const together = fc.record({
@@ -111,8 +118,10 @@ export const mcpMessages: Family = {
 
     const oracles: Record<string, (input: never) => Promise<void>> = {
       async mailbox({
+        open,
         steps,
       }: {
+        open: readonly boolean[];
         steps: { do: string; by: number; to: number; text: string }[];
       }) {
         const { owner, machines } = the.person();
@@ -123,6 +132,13 @@ export const mcpMessages: Family = {
         const runs = [await machine.run(), await machine.run("codex")].map(
           (id) => ({ id, allowed: false, ended: false }),
         );
+        for (const [index, run] of runs.entries())
+          if (open[index]) {
+            run.allowed = true;
+            await api.messages.setConsent.mutate({
+              ...{ sessionId: run.id, enabled: true },
+            });
+          }
         const alive = [true, true];
         const mayWrite = [true, true];
         const box: Message[] = [];
