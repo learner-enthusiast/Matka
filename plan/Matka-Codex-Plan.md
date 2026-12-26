@@ -58,7 +58,7 @@ Stop there. Do not commit, push, deploy or start the next task.
 
 ## Transport and state decisions
 
-The [extension](#j--extension) replaces 1, 2 and the SSE part of 5. 1 and 2 are history since E13. 5 describes the product until E18. 3, 4, 6 and 7 still hold.
+The [extension](#j--extension) replaces 1, 2 and the SSE part of 5. All of them are history since E18. 3, 4, 6 and 7 still hold.
 
 1. The daemon sends events and logs over outbound HTTPS. Batch ordinary events. Send permission requests immediately with a stable request ID. The server derives the owner and device from authenticated credentials.
 2. Only a live, remotely answerable request starts an outbound WSS connection in standard mode. All sessions on a device share it. Cancel the proposed 60-second cooldown if a new request arrives. Ordinary turn completion alone does not keep the socket open.
@@ -490,10 +490,10 @@ Each has its full text and checks in the phase document. `[x]` means done, with 
 | [x] E11 One connection for the daemon's lifetime         | 29, E01, E10  | None                         |
 | [x] E12 Reconnecting and catching up, E12A frames        | 30, E07, E09  | None                         |
 | [x] E13 Transport tests and load                         | 33, 39, E12   | None                         |
-| [ ] E14 What each agent accepts, and its state           | 09, 41        | None                         |
-| [ ] E15 New prompts and approvals                        | 31, 41, E14   | `pending_inputs`, `events`   |
-| [ ] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
-| [ ] E17 Live activity in the terminal                    | E08, E11      | None                         |
+| [x] E14 What each agent accepts, and its state           | 09, 41        | None                         |
+| [x] E15 New prompts and approvals                        | 31, 41, E14   | `pending_inputs`, `events`   |
+| [x] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
+| [x] E17 Live activity in the terminal                    | E08, E11      | None                         |
 | [ ] E18 Web, phone and desktop                           | 23, 34, 46, E08 | None                       |
 | [ ] E19 Campaign setup                                   | 45D           | None                         |
 | [ ] E20 More than 10,000 distinct scenarios              | E19           | None                         |
