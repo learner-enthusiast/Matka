@@ -20,9 +20,13 @@ import type {
   SessionSummary,
   Signal,
 } from "@matka/protocol";
-import type { Api } from "../lib/api";
-import { eventData, listen, type LiveState } from "../lib/live";
-import { auditText } from "../lib/words";
+import {
+  type Api,
+  auditText,
+  eventData,
+  listen,
+  type LiveState,
+} from "@matka/client";
 import { LiveProvider } from "./Live";
 import { SessionView } from "./sessions/[id]/Session";
 import { SessionsView } from "./sessions/Sessions";

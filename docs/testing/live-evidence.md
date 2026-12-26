@@ -1,6 +1,6 @@
 # Live evidence
 
-Recorded on 2026-12-25 by `lab/dashboard.ts --record` with 2.1.358 (Claude Code) and codex-cli 0.180.0. **40 journeys passed, 0 failed.** The machine-readable report is [live-lab.json](results/live-lab.json).
+Recorded on 2026-12-26, after the phone app was added, by `lab/dashboard.ts --record` with 2.1.358 (Claude Code) and codex-cli 0.180.0. **40 journeys passed, 0 failed.** The machine-readable report is [live-lab.json](results/live-lab.json).
 
 **Real:** the installed agents and their hooks, `matka` and its daemons, SQLite, HTTP, WebSocket, the server, PostgreSQL in Docker, the production build of the dashboard in Chromium, and two people signed in with Clerk's development instance.
 
@@ -42,15 +42,15 @@ Where an answer went is checked outside Matka. A command counts as run only when
 | J30 | every hook that Matka installs in Claude Code is kept for its session | installed: 13; control: UserPromptSubmit, UserPromptExpansion; events: 28; kinds: Interrupt, PermissionRequest, PostToolUse, PostToolUseFailure, PreToolUse, SessionEnd, SessionStart, Stop, StopFailure, SubagentStart, SubagentStop, UserPromptSubmit |
 | J31 | every hook that Matka installs in Codex is kept for its session       | installed: 10; control: UserPromptSubmit; events: 18; kinds: Interrupt, PermissionRequest, PostToolUse, PreToolUse, SessionEnd, Stop, SubagentStart, SubagentStop, UserPromptSubmit                                                                     |
 | J32 | the connection stays for messages and closes a minute after           | most: 1; upgrades: 5; seconds: 60                                                                                                                                                                                                                       |
-| J33 | an unanswered Codex question returns to its own prompt                | seconds: 120; audit: requested, expired                                                                                                                                                                                                                 |
+| J33 | an unanswered Codex question returns to its own prompt                | seconds: 120; audit: requested, cancelled                                                                                                                                                                                                               |
 | J34 | a killed daemon leaves the prompt at the machine                      | audit: requested, cancelled                                                                                                                                                                                                                             |
 | J35 | logging out ends the machine's questions                              | audit: requested, cancelled                                                                                                                                                                                                                             |
 | J36 | revoking a machine in the browser stops it at once                    | audit: requested, cancelled                                                                                                                                                                                                                             |
 | J37 | the history shows every step                                          | stored: 170                                                                                                                                                                                                                                             |
 | J38 | pages pass automated accessibility checks, also when narrow           | pages: 8; violations: 0; axe: 4.14.1                                                                                                                                                                                                                    |
 | J39 | signing out and in as someone else shows nothing of before            | redirected: True                                                                                                                                                                                                                                        |
-| J40 | nothing private is in the logs or in web addresses                    | logBytes: 338069                                                                                                                                                                                                                                        |
+| J40 | nothing private is in the logs or in web addresses                    | logBytes: 327236                                                                                                                                                                                                                                        |
 
-Afterwards the container `matka-lab-5826b6` was removed and both test people were deleted.
+Afterwards the container `matka-lab-ef8726` was removed and both test people were deleted.
 
 Screenshots of this run are in [part-02](../screenshots/part-02).

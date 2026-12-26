@@ -1,0 +1,331 @@
+{
+  "real": "The app as a release build on Android, Claude Code and Codex binaries, hooks, CLI, daemons, HTTP, WebSocket, PostgreSQL in Docker, Clerk development accounts",
+  "simulated": "the phone is an emulator; model answers; three logical machines are namespaces of one computer; the server is reached over adb instead of a network",
+  "versions": {
+    "claude": "2.1.358 (Claude Code)",
+    "codex": "codex-cli 0.180.0",
+    "android": "15"
+  },
+  "passed": 25,
+  "failed": 0,
+  "journeys": [
+    {
+      "id": "M01",
+      "title": "machines of two accounts are paired in the browser",
+      "ms": 13894,
+      "passed": true,
+      "evidence": {
+        "machines": [
+          "lab-one",
+          "lab-three",
+          "lab-two"
+        ]
+      }
+    },
+    {
+      "id": "M02",
+      "title": "a server that does not admit the app refuses its real token",
+      "ms": 30837,
+      "passed": true,
+      "evidence": {
+        "refused": true
+      }
+    },
+    {
+      "id": "M03",
+      "title": "after the server admits the app, the same sign-in works",
+      "ms": 3110,
+      "passed": true,
+      "evidence": {
+        "live": true,
+        "keptSignIn": true
+      }
+    },
+    {
+      "id": "M04",
+      "title": "only shared sessions of this account appear, and appear live",
+      "ms": 7450,
+      "passed": true,
+      "evidence": {
+        "shared": 5,
+        "hidden": 2
+      }
+    },
+    {
+      "id": "M05",
+      "title": "the timeline shows the hooks of a real turn in order",
+      "ms": 3841,
+      "passed": true,
+      "evidence": {
+        "hooks": [
+          "Stop",
+          "UserPromptSubmit",
+          "Stop",
+          "PostToolUse",
+          "PreToolUse",
+          "UserPromptSubmit"
+        ]
+      }
+    },
+    {
+      "id": "M06",
+      "title": "approve a command of Claude Code on the phone",
+      "ms": 7074,
+      "passed": true,
+      "evidence": {
+        "commandRan": true,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "title": "deny a command of Claude Code on the phone",
+      "ms": 4885,
+      "passed": true,
+      "evidence": {
+        "commandRan": false,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M08",
+      "title": "approve a command of Codex on the phone",
+      "ms": 6266,
+      "passed": true,
+      "evidence": {
+        "commandRan": true,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M09",
+      "title": "deny a command of Codex on the phone",
+      "ms": 4897,
+      "passed": true,
+      "evidence": {
+        "commandRan": false,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M10",
+      "title": "typed text reaches exactly the Claude Code session that asked",
+      "ms": 11285,
+      "passed": true,
+      "evidence": {
+        "reached": [
+          "a"
+        ],
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M11",
+      "title": "a message reaches exactly the idle Codex session",
+      "ms": 8317,
+      "passed": true,
+      "evidence": {
+        "reached": [
+          "x"
+        ],
+        "sameRun": true
+      }
+    },
+    {
+      "id": "M12",
+      "title": "two machines ask at once and are answered in reverse",
+      "ms": 10864,
+      "passed": true,
+      "evidence": {
+        "machines": 2
+      }
+    },
+    {
+      "id": "M13",
+      "title": "a draft stays with its own question",
+      "ms": 18698,
+      "passed": true,
+      "evidence": {
+        "reached": [
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "M14",
+      "title": "a link to another account's session or question shows nothing",
+      "ms": 3809,
+      "passed": true,
+      "evidence": {
+        "stillWaiting": true
+      }
+    },
+    {
+      "id": "M15",
+      "title": "answering at the machine closes the question on the phone",
+      "ms": 3759,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "M16",
+      "title": "an answer without a connection is refused and never sent later",
+      "ms": 11583,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "M17",
+      "title": "the server restarts, and the phone recovers by itself",
+      "ms": 9267,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M18",
+      "title": "in the background nothing stays open, and coming back is current",
+      "ms": 83511,
+      "passed": true,
+      "evidence": {
+        "open": 3,
+        "inBackground": 0,
+        "audit": [
+          "requested",
+          "answered",
+          "delivery_attempted",
+          "received",
+          "handed_off"
+        ]
+      }
+    },
+    {
+      "id": "M19",
+      "title": "a killed app keeps the sign-in and forgets the draft",
+      "ms": 12129,
+      "passed": true,
+      "evidence": {
+        "signedIn": true,
+        "draftKept": false
+      }
+    },
+    {
+      "id": "M20",
+      "title": "large text on a small screen keeps everything reachable",
+      "ms": 16863,
+      "passed": true,
+      "evidence": {
+        "answered": true
+      }
+    },
+    {
+      "id": "M21",
+      "title": "everything to touch is large enough and has a name",
+      "ms": 16364,
+      "passed": true,
+      "evidence": {
+        "inbox": 7,
+        "sessions": 12,
+        "devices": 6,
+        "account": 6,
+        "session": 2,
+        "question": 6
+      }
+    },
+    {
+      "id": "M22",
+      "title": "revoking a machine on the phone stops it at once",
+      "ms": 4378,
+      "passed": true,
+      "evidence": {
+        "audit": [
+          "requested",
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "M23",
+      "title": "signing out and in as someone else shows nothing of before",
+      "ms": 33834,
+      "passed": true,
+      "evidence": {
+        "switched": true
+      }
+    },
+    {
+      "id": "M24",
+      "title": "clearing the phone works without a connection",
+      "ms": 17721,
+      "passed": true,
+      "evidence": {
+        "signedOut": true
+      }
+    },
+    {
+      "id": "M25",
+      "title": "nothing private is in the logs",
+      "ms": 106,
+      "passed": true,
+      "evidence": {
+        "serverBytes": 183741,
+        "phoneBytes": 2690392
+      }
+    }
+  ],
+  "cleanup": {
+    "container": "matka-lab-bd8e4b",
+    "removed": true,
+    "testUsers": [
+      "deleted",
+      "deleted"
+    ]
+  }
+}

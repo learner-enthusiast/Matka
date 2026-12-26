@@ -8,20 +8,20 @@ import {
   type SessionSummary,
   type TimelineEvent,
 } from "@matka/protocol";
-import { type Api } from "../../../lib/api";
-import { readPages } from "../../../lib/pages";
 import {
   agentNames,
   ago,
+  type Api,
   clock,
   eventWords,
   exactly,
   moment,
+  readPages,
   requestTitle,
   sessionName,
   sessionState,
   stateWords,
-} from "../../../lib/words";
+} from "@matka/client";
 import { LiveStatus, useResource } from "../../Live";
 import { OpenQuestions } from "../../Questions";
 import { Button, Problem, useNow } from "../../ui";

@@ -16,18 +16,26 @@ export const isLimited = (error: unknown) =>
 
 export const deadline = () => ({ signal: AbortSignal.timeout(10_000) });
 
-export function problem(error: unknown): string {
+/** What to do about a failure depends on where it is shown. */
+export type Advice = { signedOut: string; missing: string; unreached: string };
+const page: Advice = {
+  signedOut: "Reload the page to sign in again.",
+  missing: "Reload the page.",
+  unreached: "Check that it is running, then try again.",
+};
+
+export function problem(error: unknown, advice: Advice = page): string {
   switch (errorCode(error)) {
     case "UNAUTHORIZED":
-      return "Your session has ended. Reload the page to sign in again.";
+      return `Your session has ended. ${advice.signedOut}`;
     case "TOO_MANY_REQUESTS":
       return "Too many attempts. Wait a minute, then try again.";
     case "SERVICE_UNAVAILABLE":
       return "The Matka server has no authentication configured.";
     case "NOT_FOUND":
-      return "That no longer exists, or belongs to another account. Reload the page.";
+      return `That no longer exists, or belongs to another account. ${advice.missing}`;
     case undefined:
-      return "Cannot reach the Matka server. Check that it is running, then try again.";
+      return `Cannot reach the Matka server. ${advice.unreached}`;
     default:
       return "Something went wrong. Try again.";
   }

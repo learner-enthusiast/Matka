@@ -13,6 +13,7 @@
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",
     "@clerk/ui": "^1.48.0",
+    "@matka/client": "workspace:*",
     "@matka/design-tokens": "workspace:*",
     "@matka/protocol": "workspace:*",
     "@matka/trpc": "workspace:*",

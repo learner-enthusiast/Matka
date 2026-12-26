@@ -7,9 +7,9 @@ import {
   type PairingReview,
   type UnavailableStatus,
 } from "@matka/protocol";
-import { deadline, problem, type Api } from "../../../lib/api";
+import { deadline, osName, problem, type Api } from "@matka/client";
 import { WithApi } from "../../WithApi";
-import { Button, osName, Panel } from "../../ui";
+import { Button, Panel } from "../../ui";
 
 const unavailable: Record<UnavailableStatus, string> = {
   invalid: "No pairing request matches that code. Check it and try again.",

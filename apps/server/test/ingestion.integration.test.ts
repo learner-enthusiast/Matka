@@ -98,6 +98,26 @@ describe.runIf(ready)("event ingestion with PostgreSQL", () => {
     return row;
   }
 
+  it("counts a machine as seen when it sends events", async () => {
+    const [own, other] = [await device(), await device()];
+    const seen = async ({ id }: { id: string }) => {
+      const [row] = await database.db
+        .select({ at: schema.devices.lastSeenAt })
+        .from(schema.devices)
+        .where(eq(schema.devices.id, id));
+      return row?.at ?? null;
+    };
+    const before = [await seen(own), await seen(other)];
+    const request = newRun();
+    await send(own.token, request);
+    const first = Number(await seen(own));
+    expect(first).toBeGreaterThan(Number(before[0]));
+    expect(Date.now() - first).toBeLessThan(60_000);
+    await end(own.token, request.run.id);
+    expect(Number(await seen(own))).toBeGreaterThan(first);
+    expect(await seen(other)).toEqual(before[1]);
+  });
+
   it("commits a run in order, with its projection and provenance", async () => {
     const { token, id } = await device();
     const request = newRun();

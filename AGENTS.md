@@ -43,6 +43,15 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Never put a token in an address, or a question or an answer in a log or a page signal.
 - Run the affected families with `pnpm test:matka:gate --family NAME`, then the live lab. See the [test plan](docs/testing/test-plan.md).
 
+## Phone app
+
+- Read [its README](apps/mobile/README.md) and the [decisions](docs/design/mobile-ux.md) before you change `apps/mobile` or `packages/client`. A change in `packages/client` also changes the dashboard, so run the tests of both.
+- Keep rules on the server. The app shows only what the server confirmed, never an assumed result, and never keeps an answer to send later.
+- Keep everything of a person below `AccountProvider`, whose key is their account ID. Only Clerk's tokens may be stored, and only in the encrypted store.
+- Open nothing in the background. Pass `strictFetch` to everything that sends a token.
+- Hermes lacks parts of `Intl`, which Jest does not notice. Try new language features on a device.
+- After changes to sign-in, the stream or answers, run the phone lab. Build the app before you start the emulator, since both together can use up the memory.
+
 ## Backend architecture
 
 This structure is mandatory for all backend work. Read [backend architecture](docs/backend-architecture.md) before you add or change an endpoint.

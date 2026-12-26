@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { DEVICE_ACTIVATE_PATH, type DeviceView } from "@matka/protocol";
-import { deadline, problem, type Api } from "../../lib/api";
+import { deadline, osName, problem, type Api } from "@matka/client";
 import { WithApi } from "../WithApi";
-import { Button, osName } from "../ui";
+import { Button } from "../ui";
 
 const moment = (value: string) =>
   new Date(value).toLocaleString(undefined, {

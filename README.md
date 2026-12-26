@@ -1,6 +1,6 @@
 # Matka
 
-The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single Claude Code and Codex sessions locally, metadata only. A tracked session can also be shared with your account. No app shows shared sessions yet.
+The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single Claude Code and Codex sessions locally, metadata only. A tracked session can also be shared with your account. The web dashboard and the phone app then show it live, and can answer what its agent asks.
 
 ## Start here
 
@@ -12,7 +12,7 @@ Use Node 24 LTS (tested on 24.10.0) with Corepack available. From a clean checko
 | apps/server  | `pnpm db:up` then `pnpm dev:server` | Postgres must be reachable at `DATABASE_URL`. Hono listens on 127.0.0.1:4000 after `SELECT 1` succeeds. `curl http://127.0.0.1:4000/health` returns `{"status":"ok"}`. |
 | apps/web     | `pnpm dev:web`                      | Open http://localhost:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
 | apps/desktop | `pnpm dev:desktop`                  | Tauri opens Matka with Vite at 127.0.0.1:1420.                                                                                                                         |
-| apps/mobile  | `pnpm dev:mobile`                   | Expo Go on your phone over Wi-Fi. Scan the Metro QR code.                                                                                                              |
+| apps/mobile  | `pnpm dev:mobile`                   | Expo Go on your phone. [Set it up](apps/mobile/README.md) first.                                                                                                       |
 
 Run each independently. Stop with Ctrl+C and rerun to restart. Close the native window or phone app too. To exercise offline behavior, keep the server stopped for two launches. The browser button targets the default local server. CORS allows http://localhost:3000 and http://127.0.0.1:3000 by default. The server accepts an IPv4 HOST and decimal PORT (0 selects a free port). Free occupied default ports or use `PORT=4100 pnpm dev:server` for a separate HTTP test.
 
@@ -69,13 +69,11 @@ You need a Clerk development application. [Authentication and device pairing](do
 
 Without Clerk keys the apps still build and run. Account pages say that sign-in is not configured, and protected API routes return 503.
 
-## Preview on a phone
+## Use it on a phone
 
-1. Install [Expo Go](https://expo.dev/go) for SDK 58 from the Play Store or App Store. Connect the phone and computer to the same trusted Wi-Fi. No Android Studio, emulator or USB connection is required.
-2. Run `pnpm dev:mobile` in the repository root. Leave the terminal open. Expo starts in Go mode over the LAN on port 8081. Scan the QR code inside Expo Go on Android or with Camera on iPhone.
-3. Check that the dark Matka welcome panel appears with the API stopped. Background the app and reopen it. Press Ctrl+C to stop Metro.
+The [phone app](apps/mobile/README.md) shows shared sessions and answers questions. It runs in [Expo Go](https://expo.dev/go) for SDK 58 through `pnpm dev:mobile`, once a Clerk key, `MATKA_NATIVE_CLIENTS=true` and a way to reach the server are set. Without them it opens and says what is missing. It does not send notifications yet.
 
-If the phone cannot connect, check local network permissions and Wi-Fi client isolation. Use the current QR code after changing networks. If Metro has stale dependencies run `pnpm dev:mobile --clear`. Expo Go previews the UI using its own native shell. Standalone splash behavior needs a separate native build.
+If the phone cannot connect to Metro, check local network permissions and Wi-Fi client isolation. Use the current QR code after changing networks. If Metro has stale dependencies run `pnpm dev:mobile --clear`.
 
 ## Requirements and checks
 

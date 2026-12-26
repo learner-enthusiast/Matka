@@ -8,18 +8,18 @@ import {
   sessionStatusSchema,
   type SessionSummary,
 } from "@matka/protocol";
-import { type Api } from "../../lib/api";
-import { readPages } from "../../lib/pages";
 import {
   agentNames,
   ago,
+  type Api,
   clock,
   eventWords,
   exactly,
+  readPages,
   sessionName,
   sessionState,
   statusWords,
-} from "../../lib/words";
+} from "@matka/client";
 import { LiveStatus, useResource } from "../Live";
 import { OpenQuestions } from "../Questions";
 import { Button, Problem, Select, useNow } from "../ui";

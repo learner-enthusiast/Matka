@@ -2,15 +2,15 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { SESSIONS_PATH, type AuditEntry } from "@matka/protocol";
-import { type Api } from "../../lib/api";
-import { readPages } from "../../lib/pages";
 import {
   agentNames,
+  type Api,
   auditText,
   exactly,
   kindWords,
+  readPages,
   reasonText,
-} from "../../lib/words";
+} from "@matka/client";
 import { LiveStatus, useResource } from "../Live";
 import { Button, Problem } from "../ui";
 import { WithApi } from "../WithApi";

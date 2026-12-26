@@ -41,9 +41,10 @@ export default [
   },
   {
     files: [
-      "packages/{adapters,db,logger,trpc}/test/**/*.ts",
+      "packages/{adapters,client,db,logger,trpc}/test/**/*.ts",
       "apps/{cli,server}/test/**/*.{ts,tsx}",
       "apps/web/**/*.test.tsx",
+      "apps/mobile/test/**/*.{ts,tsx}",
       "scripts/agent-probe/{lab,test}/**/*.ts",
       "scripts/gate/**/*.ts",
     ],
@@ -54,7 +55,7 @@ export default [
   {
     files: [
       "apps/{desktop,web,mobile}/**/*.{ts,tsx}",
-      "packages/{welcome,design-tokens}/src/**/*.{ts,tsx}",
+      "packages/{welcome,design-tokens,client}/src/**/*.{ts,tsx}",
     ],
     rules: {
       "no-restricted-imports": [

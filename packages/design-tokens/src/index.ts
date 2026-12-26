@@ -28,11 +28,14 @@ export const nativeTheme = {
   borderRadius: { ...radii, full: 9999 },
   fontSize: { ...typeSize, body: 16, heading: 20 },
   spacing: {
+    1: unit,
     2: 2 * unit,
     3: 3 * unit,
     4: 4 * unit,
     6: 6 * unit,
     10: 10 * unit,
+    /** The least height of anything to touch. */
+    12: 12 * unit,
   },
   maxWidth: { panel: panelWidth },
 } as const;

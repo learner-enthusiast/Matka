@@ -1,6 +1,6 @@
 const { nativeTheme } = require("@matka/design-tokens");
 module.exports = {
-  content: ["./App.tsx"],
+  content: ["./src/**/*.tsx"],
   presets: [require("nativewind/preset")],
   theme: nativeTheme,
 };

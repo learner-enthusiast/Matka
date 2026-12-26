@@ -1,0 +1,99 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { StatusBar, Text, View } from "react-native";
+import { Stack } from "expo-router";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ClerkProvider, useAuth } from "@clerk/expo";
+import { reloadAppAsync } from "expo";
+import { colors } from "@matka/design-tokens";
+import { config } from "../lib/config";
+import { tokenCache } from "../lib/token-cache";
+import { Button, Muted } from "../ui";
+import { Mark } from "../ui/Mark";
+
+export const stackStyle = {
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.foreground,
+  headerShadowVisible: false,
+  contentStyle: { backgroundColor: colors.background },
+} as const;
+
+const Notice = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => (
+  <View className="flex-1 items-center justify-center gap-4 bg-background p-6">
+    <Mark />
+    <Text
+      accessibilityRole="header"
+      className="text-center text-heading font-semibold text-foreground"
+    >
+      {title}
+    </Text>
+    {children}
+  </View>
+);
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider style={{ backgroundColor: colors.background }}>
+      <StatusBar barStyle="light-content" />
+      {typeof config === "string" ? (
+        <Notice title="Matka is not configured">
+          <Muted className="text-center">
+            {config} See apps/mobile/README.md.
+          </Muted>
+        </Notice>
+      ) : (
+        <ClerkProvider
+          publishableKey={config.clerkKey}
+          tokenCache={tokenCache}
+          telemetry={false}
+        >
+          <Screens />
+        </ClerkProvider>
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+const SLOW_MS = 10_000;
+/** Who is signed in decides which screens exist at all, links included. */
+function Screens() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (isLoaded) return;
+    const timer = setTimeout(() => {
+      setSlow(true);
+    }, SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLoaded]);
+  if (!isLoaded)
+    return (
+      <Notice title={slow ? "Cannot reach the sign-in service" : "Matka"}>
+        <Muted className="text-center">
+          {slow
+            ? "Check your connection. Matka shows nothing until it knows who you are."
+            : "Loading…"}
+        </Muted>
+        {slow ? (
+          <Button title="Try again" onPress={() => void reloadAppAsync()} />
+        ) : null}
+      </Notice>
+    );
+  return (
+    <Stack screenOptions={{ ...stackStyle, headerShown: false }}>
+      <Stack.Protected guard={isSignedIn}>
+        <Stack.Screen name="(account)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!isSignedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+    </Stack>
+  );
+}

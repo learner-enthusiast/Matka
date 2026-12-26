@@ -150,6 +150,7 @@ export class IngestionService {
     await models.lockDeviceForIngestion(tx, principal);
     if (!(await models.isCredentialActive(tx, principal)))
       throw new AppError("UNAUTHENTICATED");
+    await models.markDeviceSeen(tx, principal);
   }
 
   private async store(

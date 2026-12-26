@@ -43,12 +43,6 @@ export function Panel({
   );
 }
 
-const systems: Record<string, string> = {
-  Darwin: "macOS",
-  Windows_NT: "Windows",
-};
-export const osName = (os: string) => systems[os] ?? os;
-
 /** A failure next to what it affects, and a way to try again. */
 export function Problem({
   text,

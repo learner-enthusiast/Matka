@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
 import type { InterventionView } from "@matka/protocol";
-import { type Api } from "../lib/api";
+import { SOON_MS, type Api } from "@matka/client";
 import { Intervention, useAnswered } from "./Intervention";
-import { SOON_MS, useResource } from "./Live";
+import { useResource } from "./Live";
 import { Problem } from "./ui";
 
 const final = new Set(["handed_off", "uncertain", "not_delivered"]);

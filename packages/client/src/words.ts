@@ -1,6 +1,8 @@
 import type {
+  AgentQuestion,
   AuditEntry,
   CancelReason,
+  DecideOutput,
   InterventionRequest,
   InterventionState,
   RunEventBody,
@@ -28,8 +30,21 @@ const formats = {
     timeStyle: "medium",
   }),
   time: new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }),
-  ago: new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }),
 };
+type Unit = "second" | "minute" | "hour" | "day";
+/** Hermes, which runs the phone app, has no RelativeTimeFormat. */
+export function relative(
+  value: number,
+  unit: Unit,
+  Format: typeof Intl.RelativeTimeFormat | undefined = Intl.RelativeTimeFormat,
+): string {
+  if (Format as unknown)
+    return new Format(undefined, { numeric: "auto" }).format(value, unit);
+  const size = Math.abs(value);
+  if (size === 1 && unit === "day") return value < 0 ? "yesterday" : "tomorrow";
+  const text = `${String(size)} ${unit}${size === 1 ? "" : "s"}`;
+  return value < 0 ? `${text} ago` : `in ${text}`;
+}
 export const moment = (iso: string) => formats.moment.format(new Date(iso));
 export const exactly = (iso: string) => formats.second.format(new Date(iso));
 export const clock = (ms: number) => formats.time.format(ms);
@@ -37,12 +52,10 @@ export function ago(iso: string, now: number): string {
   const seconds = Math.round((Date.parse(iso) - now) / 1_000);
   const size = Math.abs(seconds);
   if (size < 10) return "just now";
-  if (size < 60) return formats.ago.format(seconds, "second");
-  if (size < 3_600)
-    return formats.ago.format(Math.round(seconds / 60), "minute");
-  if (size < 86_400)
-    return formats.ago.format(Math.round(seconds / 3_600), "hour");
-  return formats.ago.format(Math.round(seconds / 86_400), "day");
+  if (size < 60) return relative(seconds, "second");
+  if (size < 3_600) return relative(Math.round(seconds / 60), "minute");
+  if (size < 86_400) return relative(Math.round(seconds / 3_600), "hour");
+  return relative(Math.round(seconds / 86_400), "day");
 }
 export function timeLeft(ms: number): string {
   const seconds = Math.ceil(ms / 1_000);
@@ -202,3 +215,47 @@ export const kindWords: Record<AuditEntry["kind"], string> = {
   question: "Question",
   reply: "Message",
 };
+
+/** What to add when an answer did not simply count. */
+export const decisionNotes: Record<DecideOutput["status"], string> = {
+  recorded: "",
+  repeated: "",
+  already_answered:
+    "This was answered before, and only the first answer counts. ",
+  expired: "",
+  cancelled: "",
+  unavailable: "The session can no longer be reached. ",
+};
+
+/** Why a message cannot be sent, or nothing. */
+export function messageProblem(text: string): string {
+  if (!text.trim()) return "Write a message first.";
+  return /^\s*[$/]matka\b/iu.test(text)
+    ? "Matka's own commands work only in the session itself."
+    : "";
+}
+
+const separator = ", ";
+/** The options that an answer names. */
+export const chosen = (text: string, multiple: boolean) =>
+  multiple ? text.split(separator) : [text];
+/** The answer after an option was turned on or off. */
+export function choose(
+  { options, multiple }: AgentQuestion,
+  text: string,
+  label: string,
+  on: boolean,
+): string {
+  if (!multiple) return label;
+  const parts = chosen(text, multiple);
+  return options
+    .map((option) => option.label)
+    .filter((one) => (one === label ? on : parts.includes(one)))
+    .join(separator);
+}
+
+const systems: Record<string, string> = {
+  Darwin: "macOS",
+  Windows_NT: "Windows",
+};
+export const osName = (os: string) => systems[os] ?? os;

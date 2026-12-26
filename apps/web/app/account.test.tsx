@@ -9,7 +9,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import type { DeviceView } from "@matka/protocol";
 import { safeReturnTo } from "../lib/return-to";
-import type { Api } from "../lib/api";
+import type { Api } from "@matka/client";
 import { Activation } from "./device/activate/ActivateDevice";
 import { DeviceList, Devices } from "./devices/Devices";
 

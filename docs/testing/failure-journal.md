@@ -56,3 +56,26 @@ Three interrupted runs left their own container and temporary directory. They we
 | `delivery`, 1234650633                        | `calm`, three questions on two machines. Not reproducible by input, since it was a race                          | The answer did not arrive       |
 | `delivery`, 1139712753 (fifth run)            | `cut-during-answer`, one message to an idle session, order 7, 5, 2. Depends on timing: it passed 139 repetitions | Timed out: message              |
 | `delivery`, 1804761157 (search for the cause) | A permission request of Codex. It named the reason: closed as timed out after 2 seconds                          | The answer did not arrive       |
+
+# Part 03, phone app
+
+## Defects in Matka
+
+| Found by               | What happened                                                                                                                                                           | Repair                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| First run on Android   | The app stopped where it shows relative times, because the phone's JavaScript engine has no `Intl.RelativeTimeFormat`. Jest has it                                      | A fallback in `@matka/client`                                                                                      |
+| First standalone build | The JavaScript could not be built outside `pnpm`: a Babel plugin that NativeWind uses was not declared. `pnpm` had hidden it, and a build service would have failed too | Declared, and exported once with plain `node`                                                                      |
+| Phone lab, run 1       | A busy machine was "last seen 8 minutes ago". From Part 01: only `matka status` and signing in counted                                                                  | Shared events and questions count too, in the same transaction. A new test failed before                           |
+| Phone lab, run 2       | With text at 200%, the tabs were cut to "Inbo…" and hid how many questions wait                                                                                         | They stop growing at 130%                                                                                          |
+| Phone lab, run 3       | "Cannot reach the server" stayed after the phone was back and showed the outcome                                                                                        | It goes once the outcome is known. A new test failed before. The dashboard removes such a card and is not affected |
+
+## Mistakes in the tests
+
+| What happened                                                                                                                                                                    | Repair                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Run 1, 11 failures. The script touched a label instead of the field, so one question stayed open and blocked nine later journeys. The last came from a wrong limit for scrolling | It types only into the field, and a failed journey no longer leaves an agent waiting |
+| Run 2: the phone was supposed to be offline, but its open connections went on, and the approval arrived                                                                          | The lab now ends the connections as well                                             |
+| Runs 2 and 3: two expectations did not match the correct words                                                                                                                   | Corrected against the words that the app is meant to use                             |
+| A first check reported 61 of 61 tasks while the PostgreSQL tests were skipped, since no test database was set                                                                    | Repeated with one. Only that run counts                                              |
+
+On 2026-12-25 the computer ran out of memory during a build, next to an emulator and other programs. No source file was damaged. Builds and emulator now run one after the other, with a memory limit.

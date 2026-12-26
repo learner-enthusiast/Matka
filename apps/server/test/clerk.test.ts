@@ -7,7 +7,7 @@ import { createClerkVerifier } from "../src/clerk.ts";
 const instance = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const issuer = "https://example.clerk.accounts.dev";
-const verifier = createClerkVerifier({
+const settings = {
   webOrigins: ["https://matka.example"],
   clerk: {
     publishableKey: "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk",
@@ -17,7 +17,10 @@ const verifier = createClerkVerifier({
       .toString(),
     issuer,
   },
-});
+};
+const verifier = createClerkVerifier(settings);
+/** With the phone app allowed. */
+const withApp = createClerkVerifier({ ...settings, nativeClients: true });
 // Clerk labels each JWT it issues with a category header.
 const SESSION_CATEGORY = "cl_B7d4PD111AAA";
 const TEMPLATE_CATEGORY = "cl_B7d4PD222AAA";
@@ -60,6 +63,37 @@ function token(
 
 test("accepts a correctly signed session token", async () => {
   expect(await verifier.verify(token())).toBe("user_alice");
+});
+
+test("accepts the phone app's token only when it is allowed", async () => {
+  // As issued by a real instance to @clerk/expo: there is no azp claim.
+  const app = () => token({ azp: undefined });
+  expect(await verifier.verify(app())).toBeUndefined();
+  expect(await withApp.verify(app())).toBe("user_alice");
+  expect(await withApp.verify(token())).toBe("user_alice");
+});
+
+test.each([
+  ["with an unlisted origin", { azp: "https://evil.example" }],
+  ["with an empty origin", { azp: "" }],
+  ["with a null origin", { azp: null }],
+  ["that expired", { azp: undefined, exp: now() - 60, iat: now() - 120 }],
+  [
+    "of another instance",
+    { azp: undefined, iss: "https://other.clerk.accounts.dev" },
+  ],
+])("allowing the app does not admit a token %s", async (_label, claims) => {
+  expect(await withApp.verify(token(claims))).toBeUndefined();
+});
+
+test("allowing the app still needs the right key and kind of token", async () => {
+  const app = { azp: undefined };
+  expect(await withApp.verify(token(app, other.privateKey))).toBeUndefined();
+  expect(
+    await withApp.verify(
+      token(app, instance.privateKey, { cat: TEMPLATE_CATEGORY }),
+    ),
+  ).toBeUndefined();
 });
 
 test.each([

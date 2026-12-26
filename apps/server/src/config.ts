@@ -90,6 +90,11 @@ function authSchema(production: boolean) {
             .filter(Boolean),
         )
         .pipe(z.array(origin)),
+      /** The phone app. Its session tokens name no web origin. */
+      MATKA_NATIVE_CLIENTS: z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
       MATKA_DEVICE_CODE_PEPPER: z.string().transform((value, context) => {
         const pepper = decodePepper(value);
         if (pepper) return pepper;
@@ -115,6 +120,7 @@ function authSchema(production: boolean) {
           jwtKey: value.CLERK_JWT_KEY?.replaceAll("\\n", "\n"),
           issuer,
         },
+        nativeClients: value.MATKA_NATIVE_CLIENTS,
         webOrigins: [
           ...new Set([
             value.MATKA_WEB_ORIGIN,

@@ -32,3 +32,24 @@ Of remote answers, on 2026-12-25. No known critical or high finding is open. Thi
 | The check whether an agent runs `matka remote` looks at environment variables          | Low      | A determined program can remove them. It is a guard against mistakes and suggestions, not a boundary |
 | People behind one address share the limit of 300 page requests a minute                | Low      | One can slow the others down. The agent's own prompt still works. A limit per account would help     |
 | Limits and signals live in one process                                                 | Low      | Several servers need a shared store first                                                            |
+
+## Phone app, 2026-12-26
+
+Also reviewed by the implementer. No critical or high finding is open. M numbers are journeys in [mobile evidence](mobile-evidence.md).
+
+| Risk                                               | What prevents it                                                                                                         | Evidence                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| The server accepts more sign-in tokens than before | Off by default. A token that names an origin still needs an allowed one. Signature, expiry and issuer are always checked | `apps/server/test/clerk.test.ts`, M02 |
+| Tokens readable on the phone                       | Only in the encrypted store, excluded from backups                                                                       | `test/lib.test.ts`, `app.json`        |
+| A token sent to the wrong place                    | HTTPS or loopback only, no redirects, no cookies                                                                         | `test/lib.test.ts`                    |
+| A link opens someone else's session                | The server checks the owner. Without a sign-in there is only the sign-in screen                                          | M14, M23                              |
+| Content of the previous person                     | Everything hangs on the account ID                                                                                       | M23, `test/screens.test.tsx`          |
+| An approval sent later than meant                  | Failed answers are never kept                                                                                            | M16                                   |
+| Secrets in the app                                 | Only public values are built in. The bundle was searched for the values in `.env`                                        | [Mobile evidence](mobile-evidence.md) |
+| Private text in the phone's log                    | The app logs nothing                                                                                                     | M25                                   |
+
+| Finding                                                | Severity | Why, and what would help                                                                        |
+| ------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------- |
+| Whoever holds the unlocked phone can approve commands  | Medium   | Asking for a fingerprint before approving would help. Not built                                 |
+| Screenshots and the app switcher can show a command    | Low      | Android could block both, but people also need screenshots for help                             |
+| An answer from the phone is stored as given on the web | Low      | `answered_via` is always `web`. Who answered, and when, is correct. Nothing shows the field yet |

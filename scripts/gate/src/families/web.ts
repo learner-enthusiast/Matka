@@ -25,7 +25,7 @@ import { createClient } from "@matka/trpc/client";
 import { LiveProvider } from "./app/Live";
 import { SessionsView } from "./app/sessions/Sessions";
 import { SessionView } from "./app/sessions/[id]/Session";
-import { eventData } from "./lib/live";
+import { eventData } from "@matka/client";
 let root;
 window.gate = {
   show(origin, token, session) {

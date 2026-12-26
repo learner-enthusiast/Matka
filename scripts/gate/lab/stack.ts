@@ -37,6 +37,8 @@ export class Stack {
   readonly logs: string[] = [];
   readonly webLogs: string[] = [];
   database!: DatabaseHandle;
+  /** Whether the server admits the phone app. */
+  native = false;
 
   constructor(run: string) {
     this.container = `matka-lab-${run}`;
@@ -106,6 +108,7 @@ export class Stack {
         ...{ DATABASE_URL: this.url, PORT: "4000", LOG_LEVEL: "debug" },
         ...{ MATKA_WEB_ORIGIN: WEB, MATKA_ALLOWED_WEB_ORIGINS: WEB },
         MATKA_DEVICE_POLL_INTERVAL_SECONDS: "1",
+        MATKA_NATIVE_CLIENTS: String(this.native),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

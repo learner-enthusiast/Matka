@@ -1,14 +1,15 @@
 # Results
 
-On 2026-12-25, for the source with fingerprint `c43444b6dfec6a67`. Method and limits are in the [test plan](test-plan.md).
+On 2026-12-26, for the source with fingerprint `552200601f483f1e`, which includes the phone app. The first pass, before that work, was on 2026-12-25 for `c43444b6dfec6a67`. Method and limits are in the [test plan](test-plan.md).
 
-| Check                  | Outcome                                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Campaign               | **12,064 distinct scenarios passed** in 54 batches, with 12,241 attempts and 0 failures. Seed 20261225          |
-| Live lab               | **40 of 40 journeys passed**, not part of the number above                                                      |
-| Planted defects        | 12 of 12 noticed                                                                                                |
-| Load                   | Within all limits                                                                                               |
-| `pnpm check`, uncached | 61 of 61 tasks, 510 tests passed. One adapter test is skipped by design, because it applies to Claude Code only |
+| Check                  | Outcome                                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Campaign               | **12,064 distinct scenarios passed** in 54 batches, with 12,241 attempts and 0 failures. Seed 20261225                                                                  |
+| Live lab               | **40 of 40 journeys passed**, not part of the number above                                                                                                              |
+| Planted defects        | 12 of 12 noticed                                                                                                                                                        |
+| Load                   | Within all limits                                                                                                                                                       |
+| Phone lab              | **25 of 25 journeys passed** on an Android emulator. See [mobile evidence](mobile-evidence.md)                                                                          |
+| `pnpm check`, uncached | 65 of 65 tasks, 568 tests passed. Three more need `DATABASE_URL` and passed on their own. One adapter test is skipped by design, because it applies to Claude Code only |
 
 ## Campaign
 
@@ -29,12 +30,12 @@ Run it again with the same seed to get the same scenarios. Failures of earlier r
 
 | Measure                             |  Median |      95% |      99% | Limit for 95% |
 | ----------------------------------- | ------: | -------: | -------: | ------------: |
-| Send events                         |   22 ms |  53.1 ms |  71.4 ms |        250 ms |
-| Question appears on the page stream | 27.1 ms |  60.7 ms |  79.1 ms |        300 ms |
-| Answer reaches the machine          | 51.2 ms | 103.2 ms | 131.1 ms |        300 ms |
-| Read the list                       |  8.9 ms |  39.4 ms |  56.8 ms |        250 ms |
+| Send events                         | 26.8 ms |  55.6 ms |  68.5 ms |        250 ms |
+| Question appears on the page stream | 33.8 ms |  62.8 ms |  75.3 ms |        300 ms |
+| Answer reaches the machine          | 60.8 ms | 102.4 ms | 120.6 ms |        300 ms |
+| Read the list                       | 12.6 ms |    41 ms |  49.8 ms |        250 ms |
 
-0 errors, at most 10 database connections, 4.2 MB heap growth, and 0 connections left at the end. All 40 machines were back 30 ms after they were all cut off.
+0 errors, at most 10 database connections, 4 MB heap growth, and 0 connections left at the end. All 40 machines were back 30 ms after they were all cut off.
 
 ## Cleanup
 
@@ -56,6 +57,6 @@ Checked after the last run:
 | Interface and accessibility                                                           | Met for automated checks and a review of the screenshots. **No screen reader was used** |
 | Cleanup                                                                               | Met                                                                                     |
 
-**One decision is left to the owner before mobile work starts:** whether agents with a scripted model are enough. A run with real models needs an agent account and may cost money, so none was made.
+On 2026-12-25 the owner was asked whether agents with a scripted model are enough, and then asked for the phone app. That was taken as a yes. A run with real models needs an agent account and may cost money, so none was made.
 
-Not tested: the agents' terminal interfaces, two physical computers, macOS, Windows, several server processes, and a real power failure.
+Not tested: a physical phone, iOS, the agents' terminal interfaces, two physical computers, macOS, Windows, several server processes, and a real power failure.

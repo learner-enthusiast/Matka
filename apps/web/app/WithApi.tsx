@@ -2,7 +2,7 @@
 import { Fragment, useCallback, useMemo, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { createClient } from "@matka/trpc/client";
-import type { Api } from "../lib/api";
+import type { Api } from "@matka/client";
 import { streamUrl, trpcUrl } from "../lib/config";
 import { LiveProvider } from "./Live";
 

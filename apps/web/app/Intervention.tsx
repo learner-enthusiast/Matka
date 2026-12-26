@@ -9,14 +9,20 @@ import {
   type InterventionDecision,
   type InterventionView,
 } from "@matka/protocol";
-import { deadline, problem, type Api } from "../lib/api";
 import {
   agentNames,
+  type Api,
+  deadline,
+  problem,
   requestTitle,
   sessionName,
   stateWords,
   timeLeft,
-} from "../lib/words";
+  choose,
+  chosen,
+  decisionNotes,
+  messageProblem,
+} from "@matka/client";
 import { useLive } from "./Live";
 import { Button } from "./ui";
 
@@ -78,17 +84,7 @@ export function Intervention({
           { id: item.id, sessionId: item.sessionId, decision },
           deadline(),
         );
-      setNote(
-        {
-          recorded: "",
-          repeated: "",
-          already_answered:
-            "This was answered before, and only the first answer counts. ",
-          expired: "",
-          cancelled: "",
-          unavailable: "The session can no longer be reached. ",
-        }[result],
-      );
+      setNote(decisionNotes[result]);
       drafts.delete(item.id);
       onChange(intervention);
       // The controls are gone, so the focus goes to what replaced them.
@@ -332,9 +328,8 @@ function Questions({
   );
 }
 
-const separator = ", ";
 function Question({
-  question: { text: title, options, multiple },
+  question,
   text,
   invalid,
   onChange,
@@ -345,17 +340,8 @@ function Question({
   onChange: (text: string) => void;
 }) {
   const id = useId();
-  const parts = multiple ? text.split(separator) : [text];
-  const choose = (label: string, checked: boolean) => {
-    if (!multiple) {
-      onChange(label);
-      return;
-    }
-    const chosen = options
-      .map((option) => option.label)
-      .filter((one) => (one === label ? checked : parts.includes(one)));
-    onChange(chosen.join(separator));
-  };
+  const { text: title, options, multiple } = question;
+  const parts = chosen(text, multiple);
   return (
     <fieldset className="min-w-0">
       <legend className="max-w-full text-body leading-5 wrap-anywhere whitespace-pre-wrap">
@@ -372,7 +358,9 @@ function Question({
             className="mt-0.5 size-4 shrink-0 accent-primary"
             checked={parts.includes(label)}
             onChange={(event) => {
-              choose(label, event.currentTarget.checked);
+              onChange(
+                choose(question, text, label, event.currentTarget.checked),
+              );
             }}
           />
           <span className="min-w-0 text-body leading-5 wrap-anywhere">
@@ -411,11 +399,7 @@ function Message({ item, busy, send }: ControlProps) {
       className="mt-3"
       onSubmit={(event) => {
         event.preventDefault();
-        const found = !text.trim()
-          ? "Write a message first."
-          : /^\s*[$/]matka\b/iu.test(text)
-            ? "Matka's own commands work only in the session itself."
-            : "";
+        const found = messageProblem(text);
         setProblem(found);
         if (found) area.current?.querySelector("textarea")?.focus();
         else void send({ kind: "reply", text });

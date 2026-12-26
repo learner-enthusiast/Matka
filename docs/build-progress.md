@@ -120,3 +120,15 @@
 - Not supported by the agents, and shown as such: answering Codex's own questions, and messages to an idle Claude Code session.
 - Unverified: real models, the agents' terminal interfaces, screen readers, two physical computers, macOS and Windows. The security review was not independent. CI has no PostgreSQL, so integration tests are skipped there.
 - The conditions of the [release gate](testing/results.md#release-gate) are met, except for one decision of the owner: whether a scripted model is enough. Stopped before mobile development.
+
+## Part 03 · Phone app
+
+- Prerequisite: the conditions of the [release gate](testing/results.md#release-gate) were met. The scripted model was taken as accepted, because the owner asked for this part after that question.
+- Built: `apps/mobile` with sign-in, inbox, questions, sessions, session, devices and account. New package `packages/client` holds reading, the stream and the words, moved out of the dashboard, which now imports them. See the [README](../apps/mobile/README.md) and the [decisions](design/mobile-ux.md).
+- Server: `MATKA_NATIVE_CLIENTS`, off by default, admits the app's sign-in tokens. "Last seen" now also counts shared events and questions, which it had not since Part 01. No table, migration or API contract changed.
+- **Automated, simulated server and Clerk:** 46 tests of the app and 7 of the shared package.
+- **Live, on an Android 15 emulator:** 25 of 25 journeys with Claude Code 2.1.358, codex-cli 0.180.0, three logical machines and two people signed in with Clerk on the phone. Real commands were approved and denied from the app. The model was a script. See [mobile evidence](testing/mobile-evidence.md).
+- Repeated on the final code, because server and dashboard changed: `pnpm check` uncached (65/65 tasks, 568 tests), 40 of 40 dashboard journeys, load, 12 of 12 planted defects and the campaign with 12,064 distinct scenarios. See [results](testing/results.md).
+- Five defects were found and repaired. See the [journal](testing/failure-journal.md#part-03-phone-app).
+- The work was interrupted when the computer ran out of memory, and continued a day later. No source file was damaged.
+- Unverified: a physical phone, a real network with HTTPS, iOS beyond its JavaScript, TalkBack and VoiceOver, real models. Known gap: answers from the phone are stored with `answered_via = web`. No notifications, as planned. Stopped after this part.

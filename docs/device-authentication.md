@@ -32,6 +32,7 @@ Open the web app at `http://localhost:3000`. The dev server is started with that
 | `MATKA_DEVICE_CODE_PEPPER`           |                                            | 32 or more random bytes in hex or base64. Changing it invalidates pending codes only.         |
 | `MATKA_WEB_ORIGIN`                   | `http://localhost:3000`                    | Origin in pairing links. Required, and HTTPS, in production.                                  |
 | `MATKA_ALLOWED_WEB_ORIGINS`          | Both local names in development, else none | Extra browser origins, separated by commas                                                    |
+| `MATKA_NATIVE_CLIENTS`               | `false`                                    | `true` also accepts the [phone app](#phone-app)                                               |
 | `MATKA_DEVICE_AUTH_TTL_SECONDS`      | 600                                        | 60 to 1800                                                                                    |
 | `MATKA_DEVICE_POLL_INTERVAL_SECONDS` | 5                                          | 1 to 30                                                                                       |
 | `MATKA_DEVICE_TOKEN_TTL_DAYS`        | 90                                         | 1 to 365. Expired machines must pair again.                                                   |
@@ -86,13 +87,13 @@ The server cannot show a token twice. If the connection drops after redemption, 
 
 Requests and responses are defined in `@matka/protocol`. Errors have the form `{"error":"code"}`.
 
-| Endpoint                               | Authentication | Result                                                        |
-| -------------------------------------- | -------------- | ------------------------------------------------------------- |
-| `POST /v1/device-auth/start`           | None           | 201 with codes, link, expiry and interval                     |
-| `POST /v1/device-auth/poll`            | Device code    | See below                                                     |
-| `GET /v1/device/me`                    | Device token   | 200 with the device and credential expiry. Updates last seen. |
-| `POST /v1/device/logout`               | Device token   | 200. Revokes this machine and all its credentials.            |
-| `POST /v1/events`, `POST /v1/runs/end` | Device token   | See [sharing sessions](event-ingestion.md#server-side)        |
+| Endpoint                               | Authentication | Result                                                                                           |
+| -------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------ |
+| `POST /v1/device-auth/start`           | None           | 201 with codes, link, expiry and interval                                                        |
+| `POST /v1/device-auth/poll`            | Device code    | See below                                                                                        |
+| `GET /v1/device/me`                    | Device token   | 200 with the device and credential expiry. Updates last seen, as do shared events and questions. |
+| `POST /v1/device/logout`               | Device token   | 200. Revokes this machine and all its credentials.                                               |
+| `POST /v1/events`, `POST /v1/runs/end` | Device token   | See [sharing sessions](event-ingestion.md#server-side)                                           |
 
 | Poll status        | HTTP | CLI action                     |
 | ------------------ | ---- | ------------------------------ |
@@ -115,6 +116,19 @@ Signed-in tRPC procedures are `deviceAuth.lookup`, `deviceAuth.approve`, `device
 - Unlisted browser origins receive 403.
 - Sign-in returns only to `/devices` or `/device/activate`. Any other destination becomes `/devices`.
 - Pages cannot be framed, so an approval cannot be hidden under another site.
+
+## Phone app
+
+The app signs in with Clerk's Expo SDK and sends the same kind of session token as the web app. It never has a Matka device token.
+
+A browser token names the origin of its page (`azp`), and the server accepts only its own origins. An app has no origin, so its token has no such claim. The server refuses those tokens unless `MATKA_NATIVE_CLIENTS=true`.
+
+- With the setting on, a token **without** the claim is accepted. Signature, expiry, issuer and token type are still checked.
+- A token **with** the claim must name an allowed origin, with or without the setting. A page cannot leave the claim out, because Clerk takes it from the browser's own header.
+- CORS is unchanged, since an app does not need it.
+- Whoever has the token of another app of the same Clerk application could use it here. Do not share one Clerk application with an app that you do not trust.
+
+The app keeps Clerk's tokens in the phone's encrypted store and follows no redirect with them. It accepts only HTTPS addresses, or the phone's own loopback address during development.
 
 ## CLI
 
@@ -164,6 +178,7 @@ Finished authorization requests are kept as history. There is no cleanup job yet
 | `apps/server/test/cli.integration.test.ts`  | Compiled CLI, HTTP, PostgreSQL, files | Clerk identity                     |
 | `apps/cli/test/auth.test.ts`                | HTTP and files                        | Scripted server replies            |
 | `apps/web/app/account.test.tsx`             | React components                      | API and Clerk                      |
+| `apps/mobile/test`                          | React Native components               | API, Clerk and the encrypted store |
 
 PostgreSQL suites create and drop their own database. They use `MATKA_TEST_DATABASE_URL`, or `DATABASE_URL` for the server address, and are skipped when neither can be reached. **No automated test signs in to Clerk.** To check that, use a development instance:
 

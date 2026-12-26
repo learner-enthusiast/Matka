@@ -4,8 +4,7 @@ const { execFileSync } = require("node:child_process");
 const {
   cssToReactNativeRuntime,
 } = require("react-native-css-interop/css-to-rn");
-const { Text, View } = require("react-native");
-const { StyleSheet, cssInterop } = require("react-native-css-interop");
+const { StyleSheet } = require("react-native-css-interop");
 const css = execFileSync(
   process.execPath,
   [
@@ -17,7 +16,7 @@ const css = execFileSync(
   ],
   { cwd: __dirname, env: { ...process.env, NATIVEWIND_OS: "ios" } },
 );
-// The test runtime skips automatic registration of native primitives.
-for (const component of [Text, View])
-  cssInterop(component, { className: "style" });
+// The test runtime skips the registration of native components. Without it,
+// a Pressable would not get its presses.
+require("react-native-css-interop/dist/runtime/components");
 StyleSheet.registerCompiled(cssToReactNativeRuntime(css, { inlineRem: 16 }));

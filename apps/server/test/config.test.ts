@@ -52,7 +52,16 @@ test("a complete setup derives the issuer, origins and defaults", () => {
     device: { ttlSeconds: 600, pollIntervalSeconds: 5, tokenTtlDays: 90 },
   });
   expect(config?.device.pepper).toHaveLength(32);
+  expect(config?.nativeClients).toBe(false);
   expect(parseConfig(production).success).toBe(true);
+});
+
+test("the phone app is allowed only when that is written out", () => {
+  const read = (MATKA_NATIVE_CLIENTS?: string) =>
+    parseConfig({ ...auth, MATKA_NATIVE_CLIENTS }).data?.auth?.nativeClients;
+  expect([read(), read(""), read("false"), read("true")]).toEqual([
+    ...[false, false, false, true],
+  ]);
 });
 
 test.each([
@@ -66,6 +75,7 @@ test.each([
   ["plain HTTP origin", { MATKA_WEB_ORIGIN: "http://matka.example" }],
   ["origin with a path", { MATKA_WEB_ORIGIN: "https://matka.example/app" }],
   ["wildcard origin", { MATKA_ALLOWED_WEB_ORIGINS: "*" }],
+  ["unclear app setting", { MATKA_NATIVE_CLIENTS: "yes" }],
   ["zero interval", { MATKA_DEVICE_POLL_INTERVAL_SECONDS: "0" }],
 ])("rejects %s", (_label, patch) => {
   expect(parseConfig({ ...auth, ...patch }).success).toBe(false);
