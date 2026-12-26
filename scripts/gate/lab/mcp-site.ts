@@ -7,6 +7,7 @@ import type { Coordinator } from "./coordinator.ts";
 import {
   createPerson,
   deletePerson,
+  fillIn,
   launchBrowser,
   signIn,
   type Person,
@@ -88,12 +89,20 @@ export async function clerkSite(run: string): Promise<Site> {
         async (agent, { oauthClientId: clientId, scopes }) => {
           await agent.configure({ url, scopes, clientId });
           await agent.signIn(async (address) => {
-            // The person is signed in already and sees Clerk's own question.
             const tab = await person.context.newPage();
+            tab.setDefaultTimeout(30_000);
             await tab.goto(address).catch(() => undefined);
-            await tab
-              .getByRole("button", { name: button, exact: true })
-              .click();
+            const choice = tab.getByRole("button", {
+              name: button,
+              exact: true,
+            });
+            const form = tab.locator("input[name=identifier]");
+            await choice.or(form).first().waitFor();
+            // A development instance does not know the dashboard's sign-in on
+            // its own pages, so it asks for one the first time.
+            if (await form.isVisible())
+              await fillIn(person, tab, () => choice.waitFor());
+            await choice.click();
             await tab
               .waitForURL(/\/callback/u, { timeout: 20_000 })
               .catch(() => undefined);

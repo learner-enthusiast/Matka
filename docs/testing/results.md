@@ -63,14 +63,14 @@ Not tested: a physical phone, iOS, the agents' terminal interfaces, two physical
 
 ## Connected agents (MCP)
 
-For the same source. The release gate for MCP is **open**, because no agent has signed in through the real Clerk with Matka's permissions yet.
+For the same product code. The conditions of the MCP gate are met, with the limits named below.
 
-| Check          | Outcome                                                                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| MCP campaign   | **12,070 distinct scenarios passed** in 57 batches, with 12,332 attempts and 0 failures. Seed 20261226                                         |
-| Live lab       | **28 of 28 journeys passed** with real Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. **The lab handed out the tokens** |
-| Lab with Clerk | **Blocked.** It pairs three machines with real Clerk accounts and then stops, because the 11 custom scopes are missing in Clerk                |
-| Load           | Within all limits                                                                                                                              |
+| Check          | Outcome                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP campaign   | **12,070 distinct scenarios passed** in 57 batches, with 12,332 attempts and 0 failures. Seed 20261226                                                                          |
+| Live lab       | **28 of 28 journeys passed** with real Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. **The lab handed out the tokens**                                  |
+| Lab with Clerk | **29 of 29 journeys passed.** Claude Code 2.1.358 and codex-cli 0.180.0 signed in through the real Clerk development instance with the 11 custom scopes. The model was a script |
+| Load           | Within all limits                                                                                                                                                               |
 
 | Family          | Least | Passed | Kinds of scenario                                                                     |
 | --------------- | ----: | -----: | ------------------------------------------------------------------------------------- |
@@ -92,12 +92,12 @@ Load: 40 connected agents of 10 people for 34 seconds on one computer, with a st
 
 0 errors. One more agent ignored its limit: 237 of its calls were served and 12,680 refused.
 
-| Condition of the MCP gate                                         | State                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| More than 10,000 distinct scenarios, every family above its least | Met                                                                 |
-| Reading, answers, messages and revoking with real agents          | Met with a scripted model and tokens from the lab                   |
-| Sign-in through Clerk with Matka's permissions                    | **Not met.** Needs the [custom scopes](../mcp/README.md#turn-it-on) |
-| No known critical or high defect                                  | Met. The review was made by the implementer, not independently      |
-| Core gate on the same source                                      | Met, except that the phone lab was not repeated                     |
+| Condition of the MCP gate                                         | State                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| More than 10,000 distinct scenarios, every family above its least | Met                                                                                                          |
+| Reading, answers, messages and revoking with real agents          | Met with a scripted model                                                                                    |
+| Sign-in through Clerk with Matka's permissions                    | Met in the development instance, with refusing and revoking. Renewing a token after a day was not waited for |
+| No known critical or high defect                                  | Met. The review was made by the implementer, not independently                                               |
+| Core gate on the same source                                      | Met, except that the phone lab was not repeated                                                              |
 
-An earlier probe did sign in both agents through the real Clerk, but only with its standard scopes and against a small test server, not Matka.
+Only files of the labs changed after the campaigns, not the product or the campaign itself.

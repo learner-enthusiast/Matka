@@ -138,6 +138,9 @@ export class Coordinator {
         'mcp_oauth_credentials_store = "file"',
         "[mcp_servers.matka]",
         `url = ${JSON.stringify(url)}`,
+        // The scripted model answers at once, before the tools have loaded.
+        // With this, Codex waits for them.
+        "required = true",
         // The person's own choice in Codex. Matka still checks every call.
         'default_tools_approval_mode = "approve"',
         ...(token

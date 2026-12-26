@@ -130,6 +130,14 @@ export const deletePerson = async ({ userId }: Person) => {
 /** Signs in on Clerk's own form, as a person does. */
 export async function signIn(person: Person, path: string, page = person.page) {
   await page.goto(WEB + path);
+  await fillIn(person, page, () => page.waitForURL(WEB + path));
+}
+/** Fills in the form that is open. `arrived` waits for what comes after it. */
+export async function fillIn(
+  person: Person,
+  page: Page,
+  arrived: () => Promise<unknown>,
+) {
   await page.locator("input[name=identifier]").fill(person.email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.locator("input[name=password]:visible").fill(person.password);
@@ -139,11 +147,17 @@ export async function signIn(person: Person, path: string, page = person.page) {
     .catch(() => undefined);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   const code = page.locator("input[autocomplete=one-time-code]");
-  await Promise.race([page.waitForURL(WEB + path), code.first().waitFor()]);
-  if (!page.url().endsWith(path)) {
-    await sent;
-    // Clerk's documented code for test addresses.
-    await code.first().pressSequentially("424242");
-    await page.waitForURL(WEB + path);
-  }
+  const done = arrived().then(() => true);
+  const inTime = await Promise.race([
+    done,
+    code
+      .first()
+      .waitFor()
+      .then(() => false),
+  ]);
+  if (inTime) return;
+  await sent;
+  // Clerk's documented code for test addresses.
+  await code.first().pressSequentially("424242");
+  await done;
 }

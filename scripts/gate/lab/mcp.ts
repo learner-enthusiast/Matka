@@ -267,8 +267,8 @@ try {
         reader.ask("get_connection"),
         actor.ask("get_connection"),
       ]);
-      equal(first.data?.["id"], reader.id);
-      equal(second.data?.["id"], actor.id);
+      equal(first.data?.["id"], reader.id, first.text.slice(0, 300));
+      equal(second.data?.["id"], actor.id, second.text.slice(0, 300));
       equal(first.data?.["callerSession"], "unknown");
       notEqual(reader.oauthClientId, actor.oauthClientId);
       return { reader: first.data?.["scopes"], actor: second.data?.["scopes"] };
@@ -501,7 +501,7 @@ try {
     // Moves towards the moment at which either of them can be first.
     let delay = 300;
     let step = 160;
-    for (let n = 0; n < 8; n++) {
+    for (let n = 0; n < 10; n++) {
       const wait = delay;
       const target = await ask(c, `race${String(n)}`);
       const [agent] = await Promise.all([
@@ -526,7 +526,8 @@ try {
       outcomes.push(winner);
       delays.push(wait);
       delay = Math.max(0, delay + (winner === "human" ? step : -step));
-      step = Math.max(10, step / 2);
+      // Wider until both have been first, because Clerk takes its time.
+      step = new Set(outcomes).size < 2 ? step * 2 : Math.max(10, step / 2);
     }
     // Otherwise nothing was close.
     equal(new Set(outcomes).size, 2, outcomes.join());
@@ -736,6 +737,8 @@ try {
   });
 } catch (error) {
   console.error("The lab ended early:", error);
+  // Paths, codes and durations. The server logs nothing private.
+  console.error(site.logs().split("\n").slice(-12).join("\n"));
   process.exitCode = 1;
 } finally {
   for (const server of bridges) server.close();

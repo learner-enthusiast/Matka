@@ -138,8 +138,8 @@
 - Built: `/mcp` with 17 tools in `packages/mcp`, a Clerk OAuth client for each connection, assignments, mailboxes, answers and escalation by agents, the page Connected agents, and `matka messages`. It is off until `MATKA_MCP_URL` is set. See [connected agents](mcp/README.md).
 - Database: migration `0001` adds five tables and two enums, approved by the owner. Nothing that existed was changed. It ran only on disposable databases.
 - **Automated:** 12,070 distinct MCP scenarios and 12,064 of the core campaign, both without failure on the final source. `pnpm check` uncached (69/69 tasks, 633 tests), load, and 23 of 23 planted defects.
-- **Live agents:** 28 of 28 journeys with Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. The model was a script, and the lab handed out the tokens. 40 of 40 dashboard journeys with real Clerk accounts.
+- **Live agents:** 28 of 28 journeys with Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. The model was a script, and in this run the lab handed out the tokens. 40 of 40 dashboard journeys with real Clerk accounts.
 - Five defects were found and repaired, each with a test. The worst was a deadlock that lost an agent's answer. See the [journal](testing/failure-journal.md#connected-agents-mcp).
-- **Blocked:** agents that sign in through Clerk with Matka's permissions. The 11 custom scopes can only be added in Clerk's dashboard. The lab for it is ready. Tasks 44D and 45D stay open until it passes.
+- **Live sign-in:** 29 of 29 journeys with both agents signed in through the real Clerk development instance, after the owner added the 11 custom scopes. This includes a refused sign-in, and revoking one agent while the other goes on.
 - Left out: `get_session_log`, because no transcripts are stored (24–26), and proof of which session is calling.
-- Unverified: real models, the agents' terminal interfaces, two physical computers, macOS and Windows. The phone lab was not repeated after the app got a sentence for escalated requests.
+- Unverified: renewing a token after a day, Clerk's production instance, real models, the agents' terminal interfaces, two physical computers, macOS and Windows. The phone lab was not repeated after the app got a sentence for escalated requests.
