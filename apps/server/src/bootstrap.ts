@@ -5,6 +5,7 @@ import {
   type DatabaseHandle,
 } from "@matka/db";
 import { createLogger, type Logger } from "@matka/logger";
+import { BatchProducer } from "@matka/queue";
 import { createApp } from "./app.ts";
 import { createAuthRuntime } from "./auth.ts";
 import {
@@ -15,6 +16,8 @@ import {
 import { parseConfig, type ServerConfig } from "./config.ts";
 import { createHttpServer } from "./http-server.ts";
 import { attachDeviceSocket } from "./realtime/device-socket.ts";
+import { attachLiveSocket } from "./realtime/live-socket.ts";
+import { listenToOthers } from "./realtime/notices.ts";
 import { startSweeper } from "./realtime/sweeper.ts";
 
 export type ServerRuntimeDeps = {
@@ -66,9 +69,15 @@ export async function startServer(
 
   if (!config.auth) logger.warn("authentication disabled");
   const mcpUrl = config.auth?.mcpUrl;
+  const queue =
+    config.auth && config.REDIS_URL
+      ? new BatchProducer({ url: config.REDIS_URL })
+      : undefined;
+  if (config.auth && !queue) logger.warn("queue disabled");
   const auth =
     config.auth &&
     createAuthRuntime({
+      queue,
       db: database.db,
       verifier: createClerkVerifier(config.auth),
       webOrigins: config.auth.webOrigins,
@@ -82,18 +91,27 @@ export async function startServer(
           }
         : undefined,
     });
+  const listening = auth && listenToOthers(config.DATABASE_URL, auth);
   const httpServer = createHttpServer(createApp({ auth, logger }), logger);
   const sockets = auth && attachDeviceSocket(httpServer, auth, logger);
+  const pages = auth && attachLiveSocket(httpServer, auth, logger);
   const sweeper =
     auth && startSweeper([auth.interventions, auth.messages], logger);
   attachShutdown(httpServer, database, logger, async () => {
+    pages?.close();
     sockets?.close();
     await sweeper?.stop();
+    await listening?.close();
+    await queue?.close();
   });
   try {
     await listen(httpServer, config, logger);
   } catch {
+    pages?.close();
+    sockets?.close();
     await sweeper?.stop();
+    await listening?.close();
+    await queue?.close();
     await database.close();
   }
 }

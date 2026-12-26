@@ -197,9 +197,49 @@ A Stop hook that waits keeps the turn open, and `decision: block` continues that
 
 Codex's own async hooks did not wake an idle session (`asyncStopHookDoesNotWake`). Several clients of one app-server are all asked for an approval, and the first answer settles it for all (`otherClientAnswersApproval`).
 
-**Decision: Codex only.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply, and Matka does not offer it. For Codex, Matka sends a message only to a session that the shared local server has loaded and idle. That server is the default in 0.180.0. The terminal attached to one is Unverified. Starting a new conversation is not a substitute.
+**Decision for idle sessions: Codex only.** Claude Code tells its model not to treat the message as the user's, so it cannot carry a reply, and Matka does not offer it. For Codex, Matka sends a message only to a session that the shared local server has loaded and idle. That server is the default in 0.180.0. The terminal attached to one is Unverified. Starting a new conversation is not a substitute.
 
 An agent connected over [MCP](mcp/README.md#what-reaches-an-agent) uses the same three channels as the dashboard and adds none. Its messages wait in a mailbox, which is not a way into either agent.
+
+## Messages to a working session
+
+|                              | Claude Code, hook output                                                             | Codex shared app-server                                                                                                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| After a tool                 | `additionalContext` of PostToolUse reaches the next model request (`steerAfterTool`) | `turn/steer` with the ID of the running turn, from a client that never resumed the session (`secondClientSteersRunningTurn`)                                                                                                                 |
+| As the turn ends             | `additionalContext` of Stop continues the same turn (`steerAtStop`)                  | Refused with "no active turn to steer". `turn/start` begins another                                                                                                                                                                          |
+| While a permission waits     | No hook runs until it is answered                                                    | Accepted, but it approves nothing and reaches the model only after the answer                                                                                                                                                                |
+| If the turn is stopped first | The hook is stopped too, or its text stays in the conversation                       | Codex drops a message that it accepted. Its `clientUserMessageId` then never appears in `thread/items/list` (`steeredTurnEndsFirst`). The summary in `thread/turns/list` leaves out messages that were read, too (`steeredMessageInHistory`) |
+| How the text is read         | A note from the hook, without the warning that `asyncRewake` adds                    | An ordinary user prompt                                                                                                                                                                                                                      |
+
+**Decision: both, with consent for messages in particular.** Real models followed such a message in 24 of 24 cases, 12 while they worked and 12 while they were idle ([evidence](build-progress.md#real-models-expiry-and-injection)). Claude Code calls it a note from a hook and may weigh it less than a prompt.
+
+### Typing into a terminal: not supported
+
+Matka could type a message into the tmux of a managed run. It does not, for either agent, because three things cannot be proven from outside:
+
+- **That the agent shows its input line.** No interface tells it. The screen would have to be read, and a permission dialog or a shell may appear between looking and typing. A message could then approve something.
+- **That nobody else is typing.** A person may be attached to the same tmux and have half a prompt in the line.
+- **That it arrived.** Sending keys confirms nothing, so a repetition could send it twice.
+
+The channels above have none of these gaps, so there is no option for it either.
+
+## What Matka knows of a session
+
+| State of the agent          | Known from                                     | Shown as                              | Takes a message                              |
+| --------------------------- | ---------------------------------------------- | ------------------------------------- | -------------------------------------------- |
+| Starting                    | SessionStart                                   | Idle                                  | Claude Code: once it works. Codex: yes       |
+| Working                     | UserPromptSubmit, tools                        | Working                               | Yes                                          |
+| Waits for a permission      | PermissionRequest                              | Waiting for input                     | Kept, and passed on after the answer         |
+| Waits for an answer         | PreToolUse of the question. Codex: Unsupported | Waiting for input                     | Kept, and passed on after the answer         |
+| Idle                        | Stop. Codex also through its server            | Idle                                  | Claude Code: once it works again. Codex: yes |
+| Interrupted or failed       | Interrupt. Claude Code also StopFailure        | Interrupted, Failed                   | Like idle                                    |
+| Ended                       | SessionEnd, or the end of its managed run      | Ended                                 | No                                           |
+| Nothing heard for long      | Silence of the hooks                           | Unknown, with the last known state    | Kept, for an hour at most                    |
+| Its machine is disconnected | The machine's connection                       | Not connected, next to the last state | Stored, and sent once the machine is back    |
+
+A session is chosen by its exact ID. Matka never picks one by folder, name, terminal or time.
+
+Claude Code's [channels](https://code.claude.com/docs/en/channels) could reach an idle session. They are a research preview, need a flag for development at every start, and confirm nothing. Matka does not use them.
 
 ## Matka on real agents
 

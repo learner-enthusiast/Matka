@@ -12,10 +12,35 @@ export type SendResult =
   | "unavailable"
   /** The connection broke after it was sent, so nobody can tell. */
   | "uncertain";
+/** Codex drops a message that it took if its turn is stopped before. */
+export type MessageFate =
+  /** It is part of the conversation. */
+  | "read"
+  /** The turn that took it is still running. */
+  | "waiting"
+  /** Somebody stopped the turn first. The message is gone. */
+  | "interrupted"
+  /** The turn ended without it. */
+  | "dropped"
+  | "unknown";
 export type CodexThreads = {
   /** Whether a message can reach this very session now. */
   isIdle: (threadId: string) => Promise<boolean>;
   send: (threadId: string, text: string) => Promise<SendResult>;
+  /**
+   * Starts a turn with a message, or adds it to the turn that is running, and
+   * returns the ID of that turn. `begin` is asked right before, and false
+   * stops it. Only `fate` tells whether the message was read.
+   */
+  prompt: (
+    threadId: string,
+    message: { id: string; text: string },
+    begin: () => boolean,
+  ) => Promise<Exclude<SendResult, "started"> | { turnId: string }>;
+  fate: (
+    threadId: string,
+    message: { id: string; turnId: string },
+  ) => Promise<MessageFate>;
 };
 
 const TIMEOUT_MS = 3_000;
@@ -26,9 +51,28 @@ const responseSchema = z.looseObject({
 const threadSchema = z.looseObject({
   thread: z.looseObject({
     id: z.string(),
-    status: z.looseObject({ type: z.string() }),
+    status: z.looseObject({
+      type: z.string(),
+      activeFlags: z.array(z.string()).optional(),
+    }),
   }),
 });
+const turnsSchema = z.looseObject({
+  data: z.array(
+    z.looseObject({
+      id: z.string(),
+      status: z.string(),
+      completedAt: z.number().nullish(),
+    }),
+  ),
+});
+const itemsSchema = z.looseObject({
+  data: z.array(
+    z.looseObject({ item: z.looseObject({ clientId: z.string().nullish() }) }),
+  ),
+  nextCursor: z.string().nullish(),
+});
+const steerSchema = z.looseObject({ turnId: z.string() });
 const turnSchema = z.looseObject({ turn: z.looseObject({ id: z.string() }) });
 
 /** Where Codex's own shared local server listens. See docs/remote-answers.md. */
@@ -133,16 +177,39 @@ async function connected<T>(
 /** Codex answered with an error, so it did not do it. */
 class RefusedError extends Error {}
 
-async function idle({ call }: Session, threadId: string) {
+/** Undefined unless this very session is loaded in the shared server. */
+async function statusOf({ call }: Session, threadId: string) {
   // Reading a thread that is not loaded here would find only its history.
   const { data } = z
     .looseObject({ data: z.array(z.string()) })
     .parse(await call("thread/loaded/list", {}));
-  if (!data.includes(threadId)) return false;
+  if (!data.includes(threadId)) return undefined;
   const { thread } = threadSchema.parse(
     await call("thread/read", { threadId, includeTurns: false }),
   );
-  return thread.id === threadId && thread.status.type === "idle";
+  return thread.id === threadId ? thread.status : undefined;
+}
+const idle = async (session: Session, threadId: string) =>
+  (await statusOf(session, threadId))?.type === "idle";
+
+/** What to call to give the session a message now, if anything. */
+async function wayIn(session: Session, threadId: string) {
+  const status = await statusOf(session, threadId);
+  if (status?.type === "idle") return ["turn/start", {}] as const;
+  // The text would not be the answer that Codex waits for.
+  if (
+    status?.type !== "active" ||
+    status.activeFlags?.includes("waitingOnUserInput")
+  )
+    return undefined;
+  const { data } = turnsSchema.parse(
+    await session.call("thread/turns/list", { threadId, limit: 1 }),
+  );
+  const [turn] = data;
+  // Codex refuses it if another turn runs by then.
+  return turn?.status === "inProgress"
+    ? (["turn/steer", { expectedTurnId: turn.id }] as const)
+    : undefined;
 }
 
 /**
@@ -180,6 +247,58 @@ export function codexThreads(
         return sent && !(error instanceof RefusedError)
           ? "uncertain"
           : "unavailable";
+      }
+    },
+    async prompt(threadId, { id, text }, begin) {
+      let sent = false;
+      try {
+        return await connected(path, async (session) => {
+          const way = await wayIn(session, threadId);
+          if (!way || !begin()) return "unavailable";
+          sent = true;
+          const [method, details] = way;
+          const result = await session.call(method, {
+            ...{ threadId, input: [{ type: "text", text }] },
+            ...{ clientUserMessageId: id, ...details },
+          });
+          return {
+            turnId:
+              method === "turn/steer"
+                ? steerSchema.parse(result).turnId
+                : turnSchema.parse(result).turn.id,
+          };
+        });
+      } catch (error) {
+        return sent && !(error instanceof RefusedError)
+          ? "uncertain"
+          : "unavailable";
+      }
+    },
+    async fate(threadId, { id, turnId }) {
+      try {
+        return await connected(path, async ({ call }) => {
+          // The state first. Whatever that turn read is listed by then.
+          const { data } = turnsSchema.parse(
+            await call("thread/turns/list", { threadId, limit: 10 }),
+          );
+          const turn = data.find((one) => one.id === turnId);
+          // The list of turns names only the first message of each.
+          const items = itemsSchema.parse(
+            await call("thread/items/list", {
+              ...{ threadId, turnId, sortDirection: "desc", limit: 50 },
+            }),
+          );
+          if (items.data.some(({ item }) => item.clientId === id))
+            return "read";
+          if (!turn) return "unknown";
+          // One that only just started can be called interrupted, too.
+          if (turn.status === "inProgress" || !turn.completedAt)
+            return "waiting";
+          if (items.nextCursor) return "unknown";
+          return turn.status === "interrupted" ? "interrupted" : "dropped";
+        });
+      } catch {
+        return "unknown";
       }
     },
   };

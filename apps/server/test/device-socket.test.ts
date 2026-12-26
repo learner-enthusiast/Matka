@@ -3,13 +3,12 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Logger } from "@matka/logger";
+import { paths, socketCloseCodes } from "@matka/protocol";
 import {
-  paths,
-  serverFrameSchema,
-  socketCloseCodes,
-  type ServerFrame,
-} from "@matka/protocol";
-import { Signals, type DevicePrincipal } from "@matka/services/auth";
+  Signals,
+  type Delivery,
+  type DevicePrincipal,
+} from "@matka/services/auth";
 import { afterEach, expect, it, vi } from "vitest";
 import { WebSocket, type ClientOptions } from "ws";
 import {
@@ -18,24 +17,40 @@ import {
 } from "../src/realtime/device-socket.ts";
 
 // Limits of the connection itself. Its services are stubs.
-const principal = { deviceId: "machine" } as DevicePrincipal;
+const principal = {
+  ...{ deviceId: "machine", credentialId: "credential" },
+} as DevicePrincipal;
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanups.splice(0)) close();
 });
 
 async function start(
-  deliver: (id: string) => ServerFrame | undefined = () => undefined,
+  deliver: (id: string) => Delivery | undefined = () => undefined,
   options: Parameters<typeof attachDeviceSocket>[3] = {},
 ) {
   const authenticate = vi.fn(() => Promise.resolve(principal));
+  const stillActive = vi.fn((ids: readonly string[]) =>
+    Promise.resolve(new Set(ids)),
+  );
   const signals = new Signals();
+  const unused = () => Promise.reject(new Error("unused"));
   const server = createServer();
   const sockets = attachDeviceSocket(
     server,
     {
-      devices: { authenticate },
-      interventions: { deliver: (_, id) => Promise.resolve(deliver(id)) },
+      devices: { authenticate, stillActive, me: vi.fn(), retireOlder: vi.fn() },
+      interventions: {
+        deliver: (_, id) => Promise.resolve(deliver(id)),
+        undelivered: () => Promise.resolve([]),
+        ...{ register: unused, report: unused, setRemote: unused },
+      },
+      ingestion: { endRun: unused },
+      batches: {
+        connect: () => ({
+          ...{ receive: () => Promise.resolve(true), close: () => undefined },
+        }),
+      },
       signals,
     },
     { info: vi.fn(), error: vi.fn() } as unknown as Logger,
@@ -71,14 +86,14 @@ async function start(
     });
     return { socket, closed, status };
   };
-  return { sockets, signals, authenticate, connect };
+  return { sockets, signals, authenticate, stillActive, connect };
 }
 const sync = (ids: string[]) => JSON.stringify({ v: 1, type: "sync", ids });
 
 it("ends a connection that sends too much", async () => {
   const { connect } = await start();
   const { socket, closed } = await connect();
-  for (let n = 0; n <= socketLimits.messagesPerMinute; n++)
+  for (let n = 0; n <= socketLimits.legacyMessagesPerMinute; n++)
     socket.send(sync([]));
   expect(await closed).toBe(socketCloseCodes.invalid);
 });
@@ -104,12 +119,19 @@ it("drops a machine that went silent, and keeps one that answers", async () => {
 
 it("does not collect answers without end for a machine that stopped reading", async () => {
   let delivered = 0;
-  const frame = {
-    ...{ v: 1, type: "decision", id: randomUUID(), runId: randomUUID() },
-    ...{ deliveryId: randomUUID() },
-    decision: { kind: "reply", text: "x".repeat(8_000) },
+  const at = new Date().toISOString();
+  const parsed: Delivery = {
+    type: "command",
+    command: {
+      ...{ commandId: randomUUID(), deliveryId: randomUUID() },
+      ...{ deviceId: randomUUID(), runId: randomUUID() },
+      ...{ issuedAt: at, expiresAt: at },
+      payload: {
+        type: "answer",
+        decision: { kind: "reply", text: "x".repeat(8_000) },
+      },
+    },
   };
-  const parsed = serverFrameSchema.parse(frame);
   const { connect, signals } = await start(() => {
     delivered++;
     return parsed;
@@ -135,9 +157,8 @@ it("does not collect answers without end for a machine that stopped reading", as
 }, 15_000);
 
 it("checks access again while it is open", async () => {
-  const { connect, authenticate } = await start(undefined, { recheckMs: 30 });
+  const { connect, stillActive } = await start(undefined, { recheckMs: 30 });
   const { closed } = await connect();
-  const { AppError } = await import("@matka/core");
-  authenticate.mockRejectedValue(new AppError("UNAUTHENTICATED"));
+  stillActive.mockResolvedValue(new Set());
   expect(await closed).toBe(socketCloseCodes.unauthorized);
 });

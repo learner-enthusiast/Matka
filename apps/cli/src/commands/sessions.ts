@@ -92,7 +92,7 @@ const trackingWords = ({ tracking }: SessionView) =>
     ? `${tracking.active ? "" : "was "}tracked, ${String(tracking.events)} ${tracking.events === 1 ? "event" : "events"}`
     : "not tracked";
 
-const sharingWords = ({ sharing, remote }: SessionView) =>
+const sharingWords = ({ sharing, remote, prompts }: SessionView) =>
   sharing
     ? [
         {
@@ -100,7 +100,9 @@ const sharingWords = ({ sharing, remote }: SessionView) =>
           closing: "sharing ended",
           blocked: "sharing refused by the server",
         }[sharing.state],
-        ...(remote ? ["remote answers on"] : []),
+        ...(remote
+          ? [prompts ? "remote answers and messages on" : "remote answers on"]
+          : []),
       ]
     : [];
 
@@ -167,7 +169,7 @@ export const usages: Record<Kind, string> = {
   events: "events <session>",
   share: "share <session> [--yes]",
   unshare: "unshare <session>",
-  remote: "remote <session> [--yes]",
+  remote: "remote <session> [--prompts] [--yes]",
   unremote: "unremote <session>",
 };
 
@@ -244,8 +246,7 @@ export async function sessionCommand(
 ): Promise<Result> {
   const [target, ...rest] = args;
   if (!target && context.mode === "interactive") return choose(kind, context);
-  const confirms = kind === "share" || kind === "remote";
-  const allowed = confirms ? 1 : 0;
+  const allowed = { share: 1, remote: 2 }[kind as string] ?? 0;
   const selector =
     target && rest.length <= allowed ? parseChoice(target) : undefined;
   if (!selector) return { code: 1, message: `Usage: ${usages[kind]}` };

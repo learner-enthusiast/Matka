@@ -154,12 +154,17 @@ describe.runIf(ready)("answers from the dashboard to the agent", () => {
       (await api.interventions.list.query({ scope: "all" })).items,
     ).toEqual([]);
     expect((await mine.status()).remote).toMatchObject({
-      ...{ sessions: 1, waiting: 0, connection: "closed" },
+      ...{ sessions: 1, waiting: 0, connection: "open" },
     });
   });
 
-  it("uses one connection for all sessions, only while something waits", async () => {
+  it("keeps one connection, with no session, with many and after them", async () => {
     const { mine, open, answer } = await setup();
+    const connected = async () =>
+      (await mine.status()).remote.connection === "open";
+    await until(connected);
+    const { connectedAt } = (await mine.status()).link;
+    expect(server.sockets.size()).toBe(1);
     const sessions = await Promise.all([
       mine.session(),
       mine.session("codex"),
@@ -169,15 +174,21 @@ describe.runIf(ready)("answers from the dashboard to the agent", () => {
       mine.ask(index === 1 ? "codex" : "claude_code", session),
     );
     const items = await open(3);
-    await until(async () => (await mine.status()).remote.connection === "open");
     expect(server.sockets.size()).toBe(1);
     await Promise.all(items.map((item) => answer(item, deny)));
     expect((await Promise.all(asked)).map((t) => spoken(t)?.behavior)).toEqual([
       ...["deny", "deny", "deny"],
     ]);
-    // Closes a short while after the last question.
+    for (const session of sessions)
+      await mine.client.request("untrack", { selector: { id: session } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect((await mine.status()).link).toMatchObject({
+      ...{ state: "connected", connectedAt, reconnects: 0 },
+    });
+    expect(server.sockets.size()).toBe(1);
+    await mine.stop();
+    machines = machines.filter((one) => one !== mine);
     await until(() => server.sockets.size() === 0);
-    expect((await mine.status()).remote.connection).toBe("closed");
   });
 
   it("lets the terminal win and ignores the late answer", async () => {

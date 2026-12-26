@@ -237,16 +237,24 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
     }, soon);
     // The very same message from another machine finds and changes nothing.
     expect(await theirs.say(stream.status(batch))).toBe("batch_unknown");
-    expect(await theirs.say(batch)).toBe("batch_accepted");
+    // The same as for a run that does not exist, and nothing is queued.
+    const unknown = terminalStream(randomUUID()).batch({ text: "x" });
     const foreign = terminalStream(runId).batch({ text: "injected" });
-    await theirs.say(foreign);
+    for (const one of [batch, unknown, foreign])
+      expect(await theirs.say(one)).toBe("batch_retry:unknown_run");
+    // The worker checks it again, for whatever got into the queue.
+    const { deviceId, credentialId, userId } = mallory.principal;
+    for (const { id, digest, kind, body } of [batch, foreign])
+      await made.producer.enqueue({
+        ...{ v: 1, device: { deviceId, credentialId, userId } },
+        ...{ id, digest, kind, runId, body },
+      });
     await vi.waitFor(async () => {
       expect((await made.producer.counts())["terminal"]).toMatchObject({
         failed: 2,
       });
     }, soon);
-    // The same as for a run that does not exist.
-    expect(theirs.about(foreign.id)).toEqual(["batch_accepted"]);
+    expect(theirs.about(foreign.id)).toEqual(["batch_retry:unknown_run"]);
     expect(theirs.about(batch.id)).not.toContain("batch_persisted");
     expect(hers.replies).toHaveLength(2);
     expect(await rows(runId)).toHaveLength(1);
@@ -390,9 +398,17 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
     await made.worker();
     const machine = made.connect(principal);
     const batch = terminalStream(request.run.id).batch({ text: "early" });
-    expect(await machine.say(batch)).toBe("batch_accepted");
+    // The machine tries again soon, instead of the worker much later.
+    expect(await machine.say(batch)).toBe("batch_retry:unknown_run");
+    const { deviceId, credentialId, userId } = principal;
+    // One that got into the queue all the same waits there.
+    const { id, digest, kind, body } = batch;
+    await made.producer.enqueue({
+      ...{ v: 1, device: { deviceId, credentialId, userId } },
+      ...{ id, digest, kind, runId: request.run.id, body },
+    });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(machine.about(batch.id)).toEqual(["batch_accepted"]);
+    expect(machine.about(batch.id)).toEqual(["batch_retry:unknown_run"]);
     await api.auth.ingestion.ingest(principal, request);
     await vi.waitFor(() => {
       expect(machine.about(batch.id)).toContain("batch_persisted");
@@ -423,11 +439,13 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
     expect(retryAfterMs).toBeGreaterThan(1_000);
     expect(retryAfterMs).toBeLessThan(8_000);
 
-    const [, , third] = batches;
-    if (!third) throw new Error("no batch");
-    const other = made.connect((await person()).principal);
+    const { principal: second } = await person();
+    const other = made.connect(second);
+    const own = await sharedRun(second);
     redis.cut();
-    expect(await other.say(third)).toBe("batch_retry:unavailable");
+    expect(await other.say(terminalStream(own).batch({ text: "x" }))).toBe(
+      "batch_retry:unavailable",
+    );
     redis.restore();
     await made.worker();
     // Both that Redis had are stored, and their space is free again.

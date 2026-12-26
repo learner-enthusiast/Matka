@@ -101,6 +101,23 @@ export async function useConnection(
   return row;
 }
 
+/** Why a person's agent has no access any more, if it ever had any. */
+export async function endedConnection(
+  db: DatabaseExecutor,
+  client: { userId: string; oauthClientId: string },
+): Promise<"expired" | "revoked" | undefined> {
+  const [row] = await db
+    .select({ state })
+    .from(mcpConnections)
+    .where(
+      and(
+        eq(mcpConnections.oauthClientId, client.oauthClientId),
+        eq(mcpConnections.userId, client.userId),
+      ),
+    );
+  return row && row.state !== "active" ? row.state : undefined;
+}
+
 /**
  * Taken before any device, run or question. A change waits for the revocation
  * of its own connection, or is finished before it.

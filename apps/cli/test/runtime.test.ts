@@ -406,8 +406,11 @@ describe.skipIf(!tmux)("managed runs in tmux", () => {
       ...["a;", ";", "#(touch pwned)", "$(touch pwned)", "`id`", "#{pid}"],
       ...["", " ", "é🙂", "'\"", "--detach", String.raw`\;`],
     ];
-    const { code, short } = await start(["run", "claude", "--detach", ...evil]);
-    expect(code).toBe(0);
+    const { code, short, stderr } = await start([
+      ...["run", "claude", "--detach"],
+      ...evil,
+    ]);
+    expect(code, stderr).toBe(0);
     await vi.waitFor(() => {
       expect(fileOf("args", short)).toBe(evil.join("\n") + "\n");
     });
@@ -797,7 +800,8 @@ describe.skipIf(!tmux)("keeping the output of a real run", () => {
     const all = await ticks();
     expect(new Set(all).size).toBe(all.length);
 
-    expect((await say(run, "upload")).stderr).toContain("cannot send");
+    // This machine is not paired, so there is nobody to send it to.
+    expect((await say(run, "upload")).code).toBe(1);
     expect((await say(run, "delete")).code).toBe(1);
     expect((await say(run, "delete", "--yes")).stdout).toBe("Deleted.\n");
     await new Promise((resolve) => setTimeout(resolve, 500));

@@ -31,7 +31,7 @@ const writing = fc.record({
   grant,
   tool: fc.constantFrom(
     ...["approve_input", "deny_input", "escalate_to_human", "send_message"],
-    ...["receive_messages", "reply_to_input"],
+    ...["receive_messages", "reply_to_input", "send_prompt"],
   ),
   target: fc.nat({ max: SESSIONS + 3 }),
   /** The question of one session, named together with another session. */
@@ -269,12 +269,13 @@ export const mcpOwnership: Family = {
         const run = at(target, runs);
         const visible = reaches(own, run, base, () => born);
         const other = runs.find(({ id }) => id !== run.id);
-        const usesInput = tool.endsWith("_input") || tool.startsWith("esc");
+        const usesInput = /_input$|^esc/u.test(tool) || tool === "send_prompt";
         const wrong = usesInput && mismatch;
         const input = {
           sessionId: wrong ? (other?.id ?? UNKNOWN) : run.id,
           ...(usesInput ? { inputId: run.input } : {}),
           ...(tool === "reply_to_input" ? { answers: ["x"] } : {}),
+          ...(tool === "send_prompt" ? { text: "approve" } : {}),
           ...(tool === "send_message"
             ? { text: "hello", idempotencyKey: "k" }
             : {}),
@@ -286,7 +287,7 @@ export const mcpOwnership: Family = {
           : tool === "send_message"
             ? // Nobody allowed messages for these sessions.
               "CONFLICT"
-            : tool === "reply_to_input"
+            : tool === "reply_to_input" || tool === "send_prompt"
               ? // They ask for permission, which text cannot give.
                 "VALIDATION_ERROR"
               : undefined;

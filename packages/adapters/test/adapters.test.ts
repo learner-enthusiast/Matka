@@ -65,8 +65,8 @@ describe.each(agentKindSchema.options)("%s", (agent) => {
     expect(capabilities.turnFailure).toBe(names.includes("StopFailure"));
     expect(capabilities.remote).toEqual(
       agent === "codex"
-        ? { permission: true, question: false, reply: true }
-        : { permission: true, question: true, reply: false },
+        ? { permission: true, question: false, reply: true, prompt: true }
+        : { permission: true, question: true, reply: false, prompt: true },
     );
   });
 

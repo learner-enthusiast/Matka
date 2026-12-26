@@ -3,7 +3,7 @@ import { Fragment, useCallback, useMemo, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { createClient } from "@matka/trpc/client";
 import type { Api } from "@matka/client";
-import { streamUrl, trpcUrl } from "../lib/config";
+import { liveUrl, trpcUrl } from "../lib/config";
 import { LiveProvider } from "./Live";
 
 /**
@@ -20,11 +20,11 @@ export function WithApi({
   children: (api: Api) => ReactNode;
 }) {
   const { getToken, userId } = useAuth();
-  const token = useCallback(() => getToken(), [getToken]);
-  const api = useMemo(
-    () => createClient(trpcUrl, () => getToken()),
+  const token = useCallback(
+    (fresh = false) => getToken({ skipCache: fresh }),
     [getToken],
   );
+  const api = useMemo(() => createClient(trpcUrl, token), [token]);
   if (!userId)
     return (
       <p role="status" className="text-body text-muted-foreground">
@@ -32,7 +32,7 @@ export function WithApi({
       </p>
     );
   return live ? (
-    <LiveProvider key={userId} url={streamUrl} getToken={token}>
+    <LiveProvider key={userId} url={liveUrl} getToken={token}>
       {children(api)}
     </LiveProvider>
   ) : (

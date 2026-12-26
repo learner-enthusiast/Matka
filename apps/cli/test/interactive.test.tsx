@@ -38,7 +38,7 @@ test("registry, argument validation and safe errors are shared across entry poin
     "login",
     "status",
     "logout",
-    ...["daemon", "detach", "run", "attach", "stop", "logs"],
+    ...["daemon", "transport", "detach", "run", "attach", "stop", "logs"],
     "sessions",
     "track",
     "untrack",
@@ -242,6 +242,7 @@ test("shows what the daemon reports, also in a narrow terminal", async () => {
               sync: { state: "off", shared: 0, blocked: 0, queued: 0 },
               remote: { state: "off", sessions: 0, waiting: 0 },
               logs: { state: "absent", streams: 0, blocked: 0 },
+              link: { state: "waiting", server: null, reason: "tls" },
             }
           : {
               entries: [
@@ -256,6 +257,20 @@ test("shows what the daemon reports, also in a narrow terminal", async () => {
                     hook: "PreToolUse",
                   },
                 },
+                ...(
+                  [
+                    { request: "permission", step: "asked" },
+                    { request: "prompt", step: "received" },
+                    { request: "prompt", step: "passed" },
+                    {
+                      ...{ request: "question", step: "closed" },
+                      reason: "timed_out",
+                    },
+                  ] as const
+                ).map((what, index) => ({
+                  ...{ ...base, n: index + 3, status: "working" },
+                  what: { kind: "remote", ...what },
+                })),
               ],
             },
       ),
@@ -264,8 +279,16 @@ test("shows what the daemon reports, also in a narrow terminal", async () => {
   await vi.waitFor(() => {
     expect(ui.lastFrame()).toMatch(/in the background\. 2 seen, 1\s+tracked/u);
   });
+  expect(ui.lastFrame()).toContain("certificate is not trusted");
   expect(ui.lastFrame()).toContain("03:04:05  Codex 0000000a  session seen");
   expect(ui.lastFrame()).toContain("tool.started  #7  PreToolUse");
+  for (const line of [
+    "asks for permission, on the dashboard too",
+    "message arrived from your account",
+    "message passed to the agent",
+    "answer not passed: timed out",
+  ])
+    expect(ui.lastFrame()).toContain(line);
   ui.unmount();
 
   const silent = render(<App context={context} machine />);

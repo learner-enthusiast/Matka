@@ -187,10 +187,11 @@ export function mailboxes(
           await one.client.request("untrack", { selector: selectorOf(to) });
           await again(to);
       }
-      same(
-        (await one.status()).remote.connection,
-        "closed",
-        "A connection that nobody needs",
+      // The machine's one connection depends on the network and nothing else.
+      await until(
+        async () => ((await one.status()).remote.connection === "open") === up,
+        up ? "the connection" : "the end of the connection",
+        15_000,
       );
     }
     up = true;
@@ -204,5 +205,7 @@ export function mailboxes(
       await one.client.request("untrack", { selector: selectorOf(session) });
     await connected.tidy(owner);
   };
-  return Object.assign(run, { stop });
+  /** Its machine stays connected between scenarios, on the same server. */
+  const machines = () => (mine ? 1 : 0);
+  return Object.assign(run, { stop, machines });
 }

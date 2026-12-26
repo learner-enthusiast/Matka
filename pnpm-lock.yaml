@@ -282,6 +282,9 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@matka/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
@@ -426,6 +429,9 @@ importers:
       '@matka/trpc':
         specifier: workspace:*
         version: link:../trpc
+      '@xterm/headless':
+        specifier: 6.0.0
+        version: 6.0.0
     devDependencies:
       '@types/node':
         specifier: ^24
@@ -673,6 +679,9 @@ importers:
       '@matka/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
+      '@matka/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@matka/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -682,6 +691,9 @@ importers:
       '@matka/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@matka/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       '@matka/trpc':
         specifier: workspace:*
         version: link:../../packages/trpc

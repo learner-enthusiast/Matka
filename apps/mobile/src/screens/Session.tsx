@@ -6,12 +6,14 @@ import {
   clock,
   eventWords,
   exactly,
+  machineWords,
   moment,
   requestTitle,
   sessionName,
   sessionState,
   stateWords,
 } from "@matka/client";
+import { useRouter } from "expo-router";
 import { colors } from "@matka/design-tokens";
 import {
   remoteSupport,
@@ -24,16 +26,20 @@ import { useScreenResource } from "../lib/live";
 import { Timeline } from "../lib/timeline";
 import { Button, Heading, Muted, Problem, useNow } from "../ui";
 import { QuestionRow } from "./Inbox";
+import { Steer } from "./Steer";
 
 export function SessionScreen({ id }: { id: string }) {
   const { api } = useAccount();
+  const router = useRouter();
   const session = useScreenResource(
     useCallback(
       (options: { signal: AbortSignal }) =>
         api.sessions.get.query({ sessionId: id }, options),
       [api, id],
     ),
-    (signal) => "sessionId" in signal && signal.sessionId === id,
+    (signal) =>
+      signal.type === "devices" ||
+      ("sessionId" in signal && signal.sessionId === id),
   );
   const [timeline] = useState(() => new Timeline());
   const read = useCallback(
@@ -101,8 +107,18 @@ export function SessionScreen({ id }: { id: string }) {
             <>
               <Facts session={data} />
               {data.tracking === "active" ? (
-                <Open sessionId={id} session={data} />
+                <>
+                  <Open sessionId={id} session={data} />
+                  <Steer session={data} onSent={session.refresh} />
+                </>
               ) : null}
+              <Button
+                title="Terminal output"
+                className="self-start"
+                onPress={() => {
+                  router.push(`/output/${id}`);
+                }}
+              />
               <Earlier id={id} />
               <View className="gap-1">
                 <Heading>Events</Heading>
@@ -180,8 +196,7 @@ function Facts({ session }: { session: SessionSummary }) {
       </Text>
       <Fact name="Status">{sessionState(session)}</Fact>
       <Fact name="Machine">
-        {machine.name}
-        {machine.revoked ? " (access revoked)" : ""}
+        {machine.name}, {machineWords(session)}
       </Fact>
       <Fact name="Last event">
         {ago(session.lastEventAt, now)}, {exactly(session.lastEventAt)}
@@ -242,7 +257,7 @@ function Open({
           <Muted>
             {reply
               ? "It can be sent a message while it is idle and runs in Codex's shared local server."
-              : `${agent} offers no supported way to send an idle session a message from outside.`}
+              : `${agent} offers no supported way to wake an idle session from outside.`}
           </Muted>
         </View>
       ) : null}

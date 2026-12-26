@@ -12,38 +12,51 @@ import {
 import {
   INTERVENTION_VERSION,
   MAX_OPEN_INTERVENTIONS,
+  MAX_OPEN_PROMPTS,
   type AgentKind,
   type CancelReason,
+  type Command,
   type Destination,
   type InterventionDecision,
   type InterventionRequest,
+  type LinkClosed,
+  type LinkStatus,
   type LocalResult,
   type Observation,
   type RemoteStatus,
-  type ServerFrame,
   type SessionSelector,
   type SessionView,
 } from "@matka/protocol";
-import { ApiError, type Api } from "../auth/api.ts";
+import { ApiError } from "../auth/api.ts";
 import type { Credentials } from "../auth/store.ts";
+import type { RemoteStep } from "../local/activity.ts";
 import { StorageError } from "../local/files.ts";
 import type { Sharing } from "../sync/sharing.ts";
-import { accountKey } from "../sync/uploader.ts";
+import type { DaemonApi } from "../link/api.ts";
+import type { DeviceLink } from "../link/connection.ts";
+import { accountKey } from "../sync/account.ts";
 import { codexThreads, type CodexThreads } from "./codex-thread.ts";
 import { Journal, journalPath } from "./journal.ts";
-import { DeviceSocket } from "./socket.ts";
 
 export type RemoteOptions = {
   credentials?: () => Promise<Credentials | undefined>;
-  api?: (server: string) => Pick<Api, "remote" | "register" | "report">;
+  api?: (server: string) => Pick<DaemonApi, "remote" | "register" | "report">;
   codex?: CodexThreads;
-  cooldownMs?: number;
+  /** Brings commands. Absent when a test stands in for the server. */
+  link?: DeviceLink;
+  /** Told what happens to questions and messages, but not what they say. */
+  watch?: (
+    session: { agent: AgentKind; sessionId: string },
+    step: RemoteStep,
+  ) => void;
   /** Shortens every wait for an answer. */
   waitMs?: number;
 };
 
 /** The server must have stored the question by then, or the hook goes on. */
 const REGISTER_MS = 5_000;
+/** Nobody waits for a place for messages. A busy server may take its time. */
+const REGISTER_PROMPT_MS = 60_000;
 /** How long to try again while the server does not answer at all. */
 const LOST_MS = 1_500;
 /** A hook that was told to wait has this long to do so. */
@@ -52,6 +65,17 @@ const CLAIM_MS = 3_000;
 const HANDOFF_MS = 5_000;
 /** How long an idle session can be sent a message. */
 const REPLY_MS = 3_600_000;
+/** Messages that wait here for one session. The next one is refused. */
+const MAX_HELD = 10;
+/** How often to look whether sessions can still be sent messages. */
+const TEND_MS = 15_000;
+/** How soon to try again when an agent could not take a message. */
+const RETRY_MS = 500;
+const MAX_RETRY_MS = 15_000;
+/** Codex could not say this often in a row whether it read a message. */
+const MAX_UNKNOWN = 5;
+/** How long reports of closed questions go before the end of consent. */
+const REPORTS_FIRST_MS = 1_000;
 const MAX_REPORT_DELAY_MS = 30_000;
 
 /** One session whose owner lets the dashboard answer. */
@@ -62,6 +86,12 @@ type Grant = {
   agent: AgentKind;
   sessionId: string;
   account: string;
+  /** Its owner also allows messages that it did not ask for. */
+  prompts: boolean;
+  offeredAt: number;
+  passing: boolean;
+  /** Something happened in the session, so it may take a message now. */
+  wake: () => void;
 };
 type Question = {
   id: string;
@@ -72,9 +102,27 @@ type Question = {
   deadline: number;
   timer: NodeJS.Timeout;
   claimed: boolean;
+  /** Something came from the server for it. */
+  used: boolean;
+  /** Set once somebody used this place for a message. */
+  message?: { text: string; n: number };
   answer: (decision: InterventionDecision | null) => void;
   answered: Promise<InterventionDecision | null>;
 };
+
+const connectionOf = (
+  state: LinkStatus["state"] | undefined,
+): RemoteStatus["connection"] =>
+  state === "connected"
+    ? "open"
+    : state === "refused"
+      ? "refused"
+      : state === "connecting" || state === "syncing" || state === "waiting"
+        ? "connecting"
+        : "closed";
+
+const isOffer = (kind: InterventionRequest["kind"]) =>
+  kind === "reply" || kind === "prompt";
 
 const endReasons: Record<RunEnd, CancelReason> = {
   session_ended: "session_ended",
@@ -91,7 +139,6 @@ const endReasons: Record<RunEnd, CancelReason> = {
 export class RemoteAnswers {
   private readonly journal: Journal | undefined;
   private readonly book = new InterventionBook();
-  private readonly socket: DeviceSocket;
   private readonly grants = new Map<string, Grant>();
   private readonly questions = new Map<string, Question>();
   private readonly credentials: () => Promise<Credentials | undefined>;
@@ -105,6 +152,12 @@ export class RemoteAnswers {
   /** Sessions being turned on. They have no grant yet. */
   private enabling = 0;
   private readonly stopping = new AbortController();
+  private messages = 0;
+  /** Messages that were given to a hook at the end of a turn. */
+  private readonly continuing = new Set<string>();
+  private readonly tending = setInterval(() => {
+    for (const grant of this.grants.values()) this.offerPrompt(grant);
+  }, TEND_MS).unref();
 
   constructor(
     home: string,
@@ -123,21 +176,30 @@ export class RemoteAnswers {
       // Sharing works without it. Turning on remote answers reports this.
       if (!(error instanceof StorageError)) throw error;
     }
-    this.socket = new DeviceSocket({
-      account: this.credentials,
-      open: () =>
-        this.book.open().filter((id) => this.questions.get(id)?.registered),
-      onFrame: (frame) => {
-        this.receive(frame);
+    options.link?.listen({
+      change: () => {
+        this.linkChanged();
       },
-      onRefused: () => {
-        this.revoked();
+      command: (command) => {
+        this.receive(command);
       },
-      ...(options.cooldownMs === undefined
-        ? {}
-        : { cooldownMs: options.cooldownMs }),
+      closed: (frame) => {
+        this.closed(frame);
+      },
     });
     this.report();
+  }
+
+  /** Both sides say what they still have, so nothing is missed. */
+  private linkChanged() {
+    const { link } = this.options;
+    if (link?.refused) this.revoked();
+    if (!link?.open) return;
+    link.sync(
+      this.book.open().filter((id) => this.questions.get(id)?.registered),
+    );
+    this.report();
+    for (const grant of this.grants.values()) this.offerPrompt(grant);
   }
 
   /** Needed to look at a session again after waiting for something. */
@@ -152,7 +214,13 @@ export class RemoteAnswers {
       if (!grant) return;
       for (const { id, reason } of this.book.settledBy(runId, body, toolKey))
         this.settle(id, reason);
-      if (body.type === "turn.completed" || body.type === "turn.interrupted")
+      if (grant.prompts) {
+        grant.wake();
+        this.offerPrompt(grant);
+      } else if (
+        body.type === "turn.completed" ||
+        body.type === "turn.interrupted"
+      )
         void this.offerReply(grant);
     },
     ended: (runId, reason) => {
@@ -162,15 +230,20 @@ export class RemoteAnswers {
 
   decorate(session: SessionView): SessionView {
     const runId = session.tracking?.runId;
-    return runId && this.grants.has(runId)
-      ? { ...session, remote: true }
-      : session;
+    const grant = runId && this.grants.get(runId);
+    if (!grant) return session;
+    return {
+      ...{ ...session, remote: true },
+      ...(grant.prompts ? { prompts: true } : {}),
+    };
   }
   status(): RemoteStatus {
     return {
       sessions: this.grants.size,
-      waiting: this.book.open().length,
-      connection: this.socket.status(),
+      waiting: this.book
+        .open()
+        .filter((id) => this.questions.get(id)?.kind !== "prompt").length,
+      connection: connectionOf(this.options.link?.status().state),
     };
   }
 
@@ -180,6 +253,7 @@ export class RemoteAnswers {
     registry: SessionRegistry,
     selector: SessionSelector,
     destination: Destination,
+    prompts = false,
   ): Promise<Change> {
     if (!this.journal) throw new TrackingError("storage_failed");
     let account;
@@ -196,8 +270,14 @@ export class RemoteAnswers {
     )
       throw new TrackingError("destination_changed");
     const before = this.shared(registry, selector);
-    if (this.grants.has(before.tracked))
-      return { session: this.view(registry, selector), changed: false };
+    const extend = (known: Grant): Change => {
+      const changed = prompts && !known.prompts;
+      known.prompts ||= prompts;
+      this.offerPrompt(known);
+      return { session: this.view(registry, selector), changed };
+    };
+    const known = this.grants.get(before.tracked);
+    if (known) return extend(known);
     let grant: Grant;
     this.enabling++;
     try {
@@ -206,14 +286,22 @@ export class RemoteAnswers {
       const now = this.shared(registry, selector);
       if (now.tracked !== before.tracked || now.runId !== before.runId)
         throw new TrackingError("not_shared");
-      grant = { ...now, account: accountKey(account) };
+      // Whoever tried again meanwhile shares one grant. A second one would
+      // orphan the questions and messages of the first.
+      const meanwhile = this.grants.get(now.tracked);
+      if (meanwhile) return extend(meanwhile);
+      grant = {
+        ...{ ...now, account: accountKey(account), prompts },
+        ...{ offeredAt: 0, passing: false, wake: () => undefined },
+      };
       this.grants.set(now.tracked, grant);
     } finally {
       this.enabling--;
       this.release();
     }
     const session = this.view(registry, selector);
-    if (session.status === "idle" || session.status === "interrupted")
+    if (prompts) this.offerPrompt(grant);
+    else if (session.status === "idle" || session.status === "interrupted")
       void this.offerReply(grant);
     return { session, changed: true };
   }
@@ -234,13 +322,15 @@ export class RemoteAnswers {
 
   /** One change at a time, so an older one can never win. */
   private setConsent(account: Credentials) {
-    const change = this.consent.then(() =>
-      this.api(account.server).remote(
+    const change = this.consent.then(async () => {
+      // The daemon may have started a moment ago.
+      await this.options.link?.opened(REGISTER_MS);
+      return this.api(account.server).remote(
         account.token,
         { v: INTERVENTION_VERSION, enabled: true },
         AbortSignal.timeout(REGISTER_MS),
-      ),
-    );
+      );
+    });
     this.consent = change.catch(() => undefined);
     return change.catch((error: unknown) => {
       if (error instanceof ApiError)
@@ -278,6 +368,11 @@ export class RemoteAnswers {
     this.consent = this.consent
       .then(async () => {
         const account = await this.credentials();
+        // Otherwise the server closes the questions first, for this reason.
+        await Promise.race([
+          this.reporting,
+          delay(REPORTS_FIRST_MS, undefined, { ref: false }),
+        ]);
         if (account && unused())
           await this.api(account.server).remote(
             account.token,
@@ -301,7 +396,6 @@ export class RemoteAnswers {
     this.grants.clear();
     for (const id of [...this.questions.keys()])
       this.settle(id, "access_revoked");
-    this.socket.update();
   }
 
   // Questions
@@ -316,7 +410,7 @@ export class RemoteAnswers {
     try {
       const { tracking } = registry.get({ agent, id: sessionId });
       const grant = tracking?.active && this.grants.get(tracking.runId);
-      if (!grant || request.kind === "reply") return no;
+      if (!grant || isOffer(request.kind)) return no;
       const waitMs = this.options.waitMs ?? adapters[agent].waitMs;
       const question = this.open(grant, request, waitMs, toolKey);
       if (!question) return no;
@@ -339,7 +433,9 @@ export class RemoteAnswers {
       !this.journal ||
       this.stopping.signal.aborted ||
       !adapters[grant.agent].capabilities.remote[request.kind] ||
-      this.book.size >= MAX_OPEN_INTERVENTIONS
+      (request.kind === "prompt"
+        ? this.book.count("prompt") >= MAX_OPEN_PROMPTS
+        : this.book.count("asked") >= MAX_OPEN_INTERVENTIONS)
     )
       return undefined;
     const id = randomUUID();
@@ -351,7 +447,7 @@ export class RemoteAnswers {
     });
     const question: Question = {
       ...{ id, grant, kind: request.kind, answer, answered },
-      ...{ registered: false, claimed: false },
+      ...{ registered: false, claimed: false, used: false },
       registering: Promise.resolve(),
       deadline: Date.now() + waitMs,
       timer: setTimeout(() => {
@@ -372,11 +468,12 @@ export class RemoteAnswers {
    */
   private async register(question: Question, request: InterventionRequest) {
     const { id, grant, deadline, kind } = question;
-    const until = Date.now() + REGISTER_MS;
+    const limit = kind === "prompt" ? REGISTER_PROMPT_MS : REGISTER_MS;
+    const until = Date.now() + limit;
     // An agent waits for a question, but nobody for an offer.
-    const patience = Date.now() + (kind === "reply" ? REGISTER_MS : LOST_MS);
+    const patience = Date.now() + (isOffer(kind) ? limit : LOST_MS);
     const signal = AbortSignal.any([
-      AbortSignal.timeout(REGISTER_MS),
+      AbortSignal.timeout(limit),
       this.stopping.signal,
     ]);
     while (this.book.has(id) && Date.now() < until) {
@@ -404,7 +501,7 @@ export class RemoteAnswers {
       }
       if (result.status === "registered") {
         question.registered = true;
-        this.socket.update();
+        if (!isOffer(kind)) this.tell(question, { step: "asked" });
         return;
       }
       if (result.reason !== "unknown_run") break;
@@ -420,7 +517,7 @@ export class RemoteAnswers {
     gone: AbortSignal,
   ): Promise<InterventionDecision | null> {
     const question = this.questions.get(id);
-    if (!question || question.claimed || question.kind === "reply") return null;
+    if (!question || question.claimed || isOffer(question.kind)) return null;
     question.claimed = true;
     const stop = () => {
       // Has no effect once an answer is on its way.
@@ -435,25 +532,40 @@ export class RemoteAnswers {
     }
   }
 
-  /** The agent has the answer. What it does with it is a separate matter. */
-  handed(id: string) {
+  /**
+   * The agent has the answer. What it does with it is a separate matter.
+   * Returns the session if a message keeps it from finishing its turn.
+   */
+  handed(id: string): Pick<Grant, "agent" | "sessionId"> | undefined {
+    const grant = this.questions.get(id)?.grant;
     this.finish(id, { outcome: "handed_off" });
+    return this.continuing.delete(id) && grant
+      ? { agent: grant.agent, sessionId: grant.sessionId }
+      : undefined;
   }
 
-  private receive(frame: Exclude<ServerFrame, { type: "ready" }>) {
-    const question = this.questions.get(frame.id);
-    if (!question) return;
-    const { id, grant, kind } = question;
-    if (frame.type === "closed") {
-      this.settle(
-        id,
-        frame.status === "expired" ? "timed_out" : "sharing_ended",
-      );
+  private closed({ id, status }: LinkClosed) {
+    this.settle(id, status === "expired" ? "timed_out" : "sharing_ended");
+  }
+
+  private receive({ commandId: id, runId, payload }: Command) {
+    const question = this.questions.get(id);
+    if (!question) {
+      void this.refuse(id);
       return;
     }
-    if (frame.runId !== grant.runId || !this.grants.has(grant.tracked)) return;
-    const { decision } = frame;
-    if (this.book.decide(id, grant.tracked, decision) !== "deliver") return;
+    const { grant, kind } = question;
+    if (runId !== grant.runId || !this.grants.has(grant.tracked)) return;
+    const { decision } = payload;
+    // A repeated one was handled, and its report is stored already.
+    const verdict = this.book.decide(id, grant.tracked, decision);
+    if (verdict === "hold" || verdict === "deliver") {
+      question.used = true;
+      this.tell(question, { step: "received" });
+    }
+    if (verdict === "hold" && decision.kind === "prompt")
+      this.hold(question, decision.text);
+    if (verdict !== "deliver") return;
     clearTimeout(question.timer);
     try {
       // Stored first. After a crash the answer counts as possibly given.
@@ -471,7 +583,200 @@ export class RemoteAnswers {
     question.timer = setTimeout(() => {
       this.finish(id, { outcome: "uncertain" });
     }, HANDOFF_MS);
-    this.socket.update();
+  }
+
+  /** Keeps a message until the agent can take it, or its time is over. */
+  private hold(question: Question, text: string) {
+    const { id, grant } = question;
+    question.message = { text, n: ++this.messages };
+    try {
+      this.journal?.hold(id);
+    } catch {
+      this.settle(id, "receiver_gone");
+      return;
+    }
+    this.report();
+    grant.offeredAt = 0;
+    this.offerPrompt(grant);
+    grant.wake();
+    void this.passToCodex(grant);
+  }
+  private held(
+    grant: Grant,
+  ): (Question & Required<Pick<Question, "message">>)[] {
+    return [...this.questions.values()]
+      .flatMap((question) => {
+        const { message } = question;
+        return question.grant === grant && message
+          ? [Object.assign(question, { message })]
+          : [];
+      })
+      .sort((a, b) => a.message.n - b.message.n);
+  }
+  /** Stored first. After a crash the message counts as possibly given. */
+  private begin({ id, grant, deadline }: Question): boolean {
+    if (
+      this.stopping.signal.aborted ||
+      this.grants.get(grant.tracked) !== grant ||
+      Date.now() >= deadline ||
+      !this.book.begin(id)
+    )
+      return false;
+    try {
+      if (this.journal?.startDelivery(id, true)) return true;
+    } catch {
+      // Then it must not be given.
+    }
+    this.book.postpone(id);
+    this.settle(id, "receiver_gone");
+    return false;
+  }
+
+  /** The next message for a session whose hook can pass it on right now. */
+  next(registry: SessionRegistry, { agent, sessionId, hook }: Observation) {
+    try {
+      const { tracking } = registry.get({ agent, id: sessionId });
+      const grant = tracking && this.grants.get(tracking.runId);
+      const question = grant && this.held(grant)[0];
+      if (!question || !this.begin(question)) return undefined;
+      const { id, message } = question;
+      clearTimeout(question.timer);
+      question.timer = setTimeout(() => {
+        this.finish(id, { outcome: "uncertain" });
+      }, HANDOFF_MS);
+      if (hook === "Stop") this.continuing.add(id);
+      return { id, text: message.text };
+    } catch {
+      // The hook just goes on without it.
+      return undefined;
+    }
+  }
+
+  /** Until something happens in the session, or `ms` passed. */
+  private async nextMoment(grant: Grant, ms: number) {
+    const woken = new Promise<void>((resolve) => {
+      grant.wake = resolve;
+    });
+    // A turn that just ended is reported shortly before it is idle.
+    await delay(RETRY_MS / 2, undefined, { ref: false });
+    await Promise.race([woken, delay(ms, undefined, { ref: false })]);
+  }
+
+  /**
+   * Codex answers as soon as it has a message, but reads it later, for example
+   * after a permission was given. Until then it can still get lost.
+   */
+  private async untilRead({ id, grant, deadline }: Question, turnId: string) {
+    let [unknown, dropped] = [0, 0];
+    for (
+      let pause = RETRY_MS / 2;
+      ;
+      pause = Math.min(MAX_RETRY_MS, pause * 2)
+    ) {
+      const fate = await this.codex.fate(grant.sessionId, { id, turnId });
+      if (fate === "read" || fate === "interrupted") return fate;
+      unknown = fate === "unknown" ? unknown + 1 : 0;
+      dropped = fate === "dropped" ? dropped + 1 : 0;
+      if (unknown >= MAX_UNKNOWN) return "uncertain";
+      // It is sent again after this, so one look is not enough.
+      if (dropped >= 2) return fate;
+      if (this.stopping.signal.aborted || Date.now() >= deadline)
+        return "uncertain";
+      await this.nextMoment(grant, pause);
+    }
+  }
+
+  /** Codex is given messages in order, one at a time. */
+  private async passToCodex(grant: Grant) {
+    if (grant.agent !== "codex" || grant.passing) return;
+    grant.passing = true;
+    try {
+      let pause = RETRY_MS;
+      for (;;) {
+        const [question] = this.held(grant);
+        if (!question || this.stopping.signal.aborted) return;
+        const { id, message, deadline } = question;
+        let begun = false;
+        const result = await this.codex.prompt(
+          grant.sessionId,
+          { id, text: message.text },
+          () => (begun = this.begin(question)),
+        );
+        if (begun && result !== "unavailable") {
+          const fate =
+            result === "uncertain"
+              ? result
+              : await this.untilRead(question, result.turnId);
+          if (fate !== "dropped") {
+            this.finish(
+              id,
+              fate === "interrupted"
+                ? { outcome: "closed", reason: "session_moved_on" }
+                : { outcome: fate === "read" ? "handed_off" : "uncertain" },
+            );
+            pause = RETRY_MS;
+            continue;
+          }
+        }
+        if (begun) {
+          this.book.postpone(id);
+          this.journal?.postpone(id);
+          if (this.grants.get(grant.tracked) !== grant)
+            this.settle(id, "sharing_ended");
+          else if (Date.now() >= deadline) this.settle(id, "timed_out");
+        }
+        await this.nextMoment(grant, pause);
+        pause = Math.min(MAX_RETRY_MS, pause * 2);
+      }
+    } catch {
+      // The next event or message starts it again.
+    } finally {
+      grant.passing = false;
+    }
+  }
+
+  /**
+   * Makes sure that there is a place for the next message. A new one opens
+   * long before the old one ends, so there always is one that lasts a while.
+   */
+  private offerPrompt(grant: Grant) {
+    const { tracked, prompts, offeredAt } = grant;
+    if (
+      !prompts ||
+      this.grants.get(tracked) !== grant ||
+      this.options.link?.open === false ||
+      Date.now() - offeredAt < 1_000
+    )
+      return;
+    void this.passToCodex(grant);
+    const mine = [...this.questions.values()].filter(
+      ({ grant: owner, kind }) => owner === grant && kind === "prompt",
+    );
+    if (
+      mine.filter(({ message }) => message).length >= MAX_HELD ||
+      mine.some(
+        ({ message, deadline }) =>
+          !message && deadline - Date.now() > REPLY_MS / 2,
+      )
+    )
+      return;
+    grant.offeredAt = Date.now();
+    try {
+      this.open(grant, { kind: "prompt" }, REPLY_MS);
+    } catch {
+      // Tried again soon.
+    }
+  }
+
+  /** Nobody waits for it here, for example after a restart. */
+  private async refuse(id: string) {
+    try {
+      const account = await this.credentials();
+      if (account && this.journal?.refuse(id, accountKey(account)))
+        this.report();
+    } catch {
+      // The server offers it again.
+    }
   }
 
   private async send({ id, grant }: Question, text: string) {
@@ -522,6 +827,10 @@ export class RemoteAnswers {
     }
   }
 
+  private tell({ grant, kind }: Question, step: Omit<RemoteStep, "request">) {
+    this.options.watch?.(grant, { request: kind, ...step });
+  }
+
   /** Ends the wait without an answer, unless one is already on its way. */
   private settle(id: string, reason: CancelReason) {
     if (!this.book.close(id)) return;
@@ -534,6 +843,19 @@ export class RemoteAnswers {
   private conclude(id: string, outcome: Parameters<Journal["finish"]>[1]) {
     const question = this.questions.get(id);
     this.questions.delete(id);
+    // Neither is it news that nobody used a place for a message, nor that a
+    // question never got to the server.
+    if (
+      question &&
+      (question.used || (question.registered && !isOffer(question.kind)))
+    )
+      this.tell(
+        question,
+        outcome.outcome === "closed"
+          ? { step: "closed", reason: outcome.reason }
+          : { step: outcome.outcome === "uncertain" ? "uncertain" : "passed" },
+      );
+    if (outcome.outcome !== "handed_off") this.continuing.delete(id);
     clearTimeout(question?.timer);
     question?.answer(null);
     try {
@@ -541,7 +863,8 @@ export class RemoteAnswers {
     } catch {
       // The next start reports it as uncertain or closed.
     }
-    this.socket.update();
+    // One message fewer waits, so there may be room for the next.
+    if (question?.message) this.offerPrompt(question.grant);
     // Sent after the question itself, which may still be on its way.
     void question?.registering.then(() => {
       this.report();
@@ -560,6 +883,8 @@ export class RemoteAnswers {
     let failures = 0;
     const { journal } = this;
     while (journal?.hasReports()) {
+      // Opening it starts this again.
+      if (this.options.link?.open === false) return;
       const account = await this.credentials();
       if (!account) return;
       const next = journal.nextReport(accountKey(account));
@@ -591,10 +916,10 @@ export class RemoteAnswers {
   /** Lets every hook go on, and gives the last reports a moment. */
   async stop(flushMs: number) {
     this.stopping.abort();
+    clearInterval(this.tending);
     this.grants.clear();
     for (const id of [...this.questions.keys()])
       this.settle(id, "daemon_stopped");
-    this.socket.stop();
     this.report();
     await Promise.race([
       this.reporting,

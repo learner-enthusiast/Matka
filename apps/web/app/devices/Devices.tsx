@@ -1,55 +1,53 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { DEVICE_ACTIVATE_PATH, type DeviceView } from "@matka/protocol";
-import { deadline, osName, problem, type Api } from "@matka/client";
+import {
+  ACTIVITY_PATH,
+  DEVICE_ACTIVATE_PATH,
+  type ListedDevice,
+} from "@matka/protocol";
+import {
+  ago,
+  deadline,
+  moment,
+  osName,
+  problem,
+  type Api,
+} from "@matka/client";
+import { LiveStatus, useResource } from "../Live";
 import { WithApi } from "../WithApi";
-import { Button } from "../ui";
+import { Button, Problem, useNow } from "../ui";
 
-const moment = (value: string) =>
-  new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
 const muted = "text-body leading-5 text-muted-foreground";
 
 export function Devices() {
-  return <WithApi>{(api) => <DeviceList api={api} />}</WithApi>;
+  return <WithApi live>{(api) => <DeviceList api={api} />}</WithApi>;
 }
 
 export function DeviceList({ api }: { api: Api }) {
-  const [devices, setDevices] = useState<DeviceView[]>();
-  const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    try {
-      setDevices(await api.devices.list.query(undefined, deadline()));
-      setError("");
-    } catch (cause) {
-      setError(problem(cause));
-    }
-  }, [api]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: devices,
+    error,
+    refresh,
+  } = useResource(
+    useCallback(
+      (options: { signal: AbortSignal }) =>
+        api.devices.list.query(undefined, options),
+      [api],
+    ),
+    // A machine that sends events was also seen.
+    ({ type }) => type === "devices" || type === "session",
+  );
+  const now = useNow();
 
   return (
     <section className="w-full max-w-2xl">
-      <h1 className="text-heading font-semibold tracking-tight">Devices</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className="text-heading font-semibold tracking-tight">Devices</h1>
+        <LiveStatus />
+      </div>
       <p className={"mt-1 " + muted}>Machines paired with your account.</p>
-      {error && (
-        <div className="mt-6">
-          <p role="alert" className="text-body leading-5">
-            {error}
-          </p>
-          <Button
-            variant="secondary"
-            className="mt-3"
-            onClick={() => void load()}
-          >
-            Try again
-          </Button>
-        </div>
-      )}
+      <Problem text={error} retry={refresh} />
       {!devices && !error && (
         <p role="status" className={"mt-6 " + muted}>
           Loading devices…
@@ -73,7 +71,11 @@ export function DeviceList({ api }: { api: Api }) {
       {devices && devices.length > 0 && (
         <ul className="mt-6 divide-y divide-border rounded-panel border border-border bg-card">
           {devices.map((device) => (
-            <Device key={device.id} device={device} api={api} reload={load} />
+            <Device
+              key={device.id}
+              {...{ device, now, api }}
+              reload={refresh}
+            />
           ))}
         </ul>
       )}
@@ -83,10 +85,12 @@ export function DeviceList({ api }: { api: Api }) {
 
 function Device({
   device,
+  now,
   api,
   reload,
 }: {
-  device: DeviceView;
+  device: ListedDevice;
+  now: number;
   api: Api;
   reload: () => Promise<void>;
 }) {
@@ -115,10 +119,24 @@ function Device({
             {osName(device.os)} · CLI {device.cliVersion}
           </p>
           <p className={muted}>
+            {device.revokedAt
+              ? `Revoked ${moment(device.revokedAt)}`
+              : device.connected
+                ? "Connected"
+                : "Not connected"}
+            {" · "}
             {device.lastSeenAt
-              ? `Last seen ${moment(device.lastSeenAt)}`
+              ? `Last seen ${ago(device.lastSeenAt, now)}, ${moment(device.lastSeenAt)}`
               : "Not seen yet"}
-            {device.revokedAt && ` · Revoked ${moment(device.revokedAt)}`}
+          </p>
+          <p className={muted}>
+            <Link
+              className="rounded-small underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              href={`${ACTIVITY_PATH}?show=events&machine=${device.id}`}
+              aria-label={`Activity of ${device.name}`}
+            >
+              Activity
+            </Link>
           </p>
         </div>
         {!device.revokedAt && !confirming && (

@@ -1,4 +1,6 @@
 import {
+  activityInputSchema,
+  activityPageSchema,
   eventListInputSchema,
   eventPageSchema,
   logSettingsSchema,
@@ -30,6 +32,13 @@ export const sessionRouter = t.router({
     .output(eventPageSchema)
     .query(({ ctx, input }) =>
       ctx.services.sessions.events(ctx.human.userId, input),
+    ),
+  /** What the agents of all machines, or of one, did last. */
+  activity: humanProcedure
+    .input(activityInputSchema)
+    .output(activityPageSchema)
+    .query(({ ctx, input }) =>
+      ctx.services.sessions.activity(ctx.human.userId, input),
     ),
   /** What a managed run printed, if its owner chose to send it. */
   terminal: humanProcedure

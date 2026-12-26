@@ -7,11 +7,13 @@ import {
   type SessionSummaryRow,
 } from "@matka/db";
 import {
+  activityInputSchema,
   runEventBodySchema,
   sessionListInputSchema,
   remoteSupport,
   STALE_MS,
   timelineEventSchema,
+  type ActivityInput,
   type SessionListInput,
   type SessionProgress,
   type SessionSummary,
@@ -25,6 +27,7 @@ import {
   encodeSequence,
   paginate,
 } from "./utils/cursor.ts";
+import { Signals } from "./utils/signals.ts";
 
 /** How ingestion stores an event. See ingestion.service.ts. */
 const payloadSchema = z.object({
@@ -53,7 +56,7 @@ export const toMachine = (row: {
   revokedAt: Date | null;
 }) => ({ id: row.id, name: row.name, revoked: row.revokedAt !== null });
 
-function toSummary(row: SessionSummaryRow): SessionSummary {
+function toSummary(row: SessionSummaryRow, online: boolean): SessionSummary {
   const { session, lastEvent } = row;
   const active = !session.trackingEndedAt && !session.endedAt;
   return {
@@ -61,6 +64,7 @@ function toSummary(row: SessionSummaryRow): SessionSummary {
     agent: session.agent,
     agentSessionId: session.agentSessionId,
     machine: toMachine(row.machine),
+    machineConnected: online,
     status: session.status,
     tracking: active ? "active" : "ended",
     stale: active && Date.now() - session.lastEventAt.getTime() > STALE_MS,
@@ -69,6 +73,7 @@ function toSummary(row: SessionSummaryRow): SessionSummary {
     endedAt: session.endedAt?.toISOString() ?? null,
     endReason: session.endReason,
     waiting: row.waiting,
+    promptInputId: active ? row.promptInputId : null,
     lastEvent: lastEvent
       ? toBody(lastEvent.type, lastEvent.payload).event
       : null,
@@ -87,9 +92,13 @@ const toTimeline = (row: EventRow): TimelineEvent =>
 /** Reads what a person's own machines shared, or the part a connection has. */
 export class SessionService {
   private readonly db: MatkaDatabase;
-  constructor(db: MatkaDatabase) {
+  private readonly signals: Signals;
+  constructor(db: MatkaDatabase, signals = new Signals()) {
     this.db = db;
+    this.signals = signals;
   }
+  private readonly summary = (row: SessionSummaryRow) =>
+    toSummary(row, this.signals.online.has(row.machine.id));
 
   async list(reader: Reader, input: SessionListInput) {
     const { cursor, limit, tracking, ...filter } =
@@ -100,7 +109,7 @@ export class SessionService {
       { ...filter, trackingOnly: tracking === "active" },
       { after: decodePosition(cursor), limit: limit + 1 },
     );
-    return paginate(rows, limit, toSummary, ({ position, session }) =>
+    return paginate(rows, limit, this.summary, ({ position, session }) =>
       encodePosition({ at: position, id: session.id }),
     );
   }
@@ -109,7 +118,7 @@ export class SessionService {
   async get(reader: Reader, sessionId: string): Promise<SessionSummary> {
     const row = await models.getOwnedSession(this.db, reader, sessionId);
     if (!row) throw new AppError("NOT_FOUND");
-    return toSummary(row);
+    return this.summary(row);
   }
 
   async events(
@@ -125,6 +134,23 @@ export class SessionService {
       limit: limit + 1,
     });
     return paginate(rows, limit, toTimeline, ({ seq }) => encodeSequence(seq));
+  }
+
+  /** What all agents did, or those of one machine. */
+  async activity(userId: string, input: ActivityInput) {
+    const { cursor, limit, deviceId } = activityInputSchema.parse(input);
+    const rows = await models.listActivity(this.db, userId, {
+      ...{ deviceId, after: decodePosition(cursor), limit: limit + 1 },
+    });
+    return paginate(
+      rows,
+      limit,
+      ({ event, machine, sessionId, agent, agentSessionId }) => ({
+        ...toTimeline(event),
+        ...{ sessionId, agent, agentSessionId, machine: toMachine(machine) },
+      }),
+      ({ position, event }) => encodePosition({ at: position, id: event.id }),
+    );
   }
 
   /** Facts that the machine reported, counted. Nothing is interpreted. */
@@ -149,7 +175,8 @@ export class SessionService {
       }
       tools.set(category, tool);
     }
-    const { permission, question, reply } = remoteSupport[session.agent];
+    const { permission, question, reply, prompt } =
+      remoteSupport[session.agent];
     return {
       ...{ session, events },
       tools: [...tools.values()].sort((a, b) =>
@@ -158,7 +185,7 @@ export class SessionService {
       acceptsMessages:
         session.tracking === "active" &&
         (await models.acceptsMessages(this.db, sessionId)),
-      capabilities: { permission, question, idleMessage: reply },
+      capabilities: { permission, question, idleMessage: reply, prompt },
       transcript: "not_available",
     };
   }

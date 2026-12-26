@@ -14,6 +14,8 @@ export const MAX_MESSAGE_LENGTH = 8_000;
 export const MAX_DETAIL_LENGTH = 4_000;
 /** Open questions of one machine. */
 export const MAX_OPEN_INTERVENTIONS = 32;
+/** Sessions of one machine that take a message at any time, twice over. */
+export const MAX_OPEN_PROMPTS = 256;
 
 export const interventionKindSchema = z.enum([
   /** The agent wants to use a tool. */
@@ -22,6 +24,11 @@ export const interventionKindSchema = z.enum([
   "question",
   /** The agent finished its turn and can take another message. */
   "reply",
+  /**
+   * Nothing was asked. The session's owner lets others send it a message at
+   * any time, and this is the place for the next one.
+   */
+  "prompt",
 ]);
 export type InterventionKind = z.infer<typeof interventionKindSchema>;
 
@@ -30,8 +37,8 @@ export const remoteSupport: Record<
   AgentKind,
   Readonly<Record<InterventionKind, boolean>>
 > = {
-  claude_code: { permission: true, question: true, reply: false },
-  codex: { permission: true, question: false, reply: true },
+  claude_code: { permission: true, question: true, reply: false, prompt: true },
+  codex: { permission: true, question: false, reply: true, prompt: true },
 };
 
 /** Text that shows what it is: no control or invisible formatting. */
@@ -72,6 +79,7 @@ export const interventionRequestSchema = z.discriminatedUnion("kind", [
     questions: z.array(agentQuestionSchema).min(1).max(4),
   }),
   z.strictObject({ kind: z.literal("reply") }),
+  z.strictObject({ kind: z.literal("prompt") }),
 ]);
 export type InterventionRequest = z.infer<typeof interventionRequestSchema>;
 
@@ -82,6 +90,9 @@ const typed = (max: number) =>
     .max(max)
     .regex(/^(?:[\n\t]|[^\p{Cc}\p{Cs}])+$/u)
     .refine((text) => text.trim() !== "");
+const message = typed(MAX_MESSAGE_LENGTH).refine(
+  (text) => !/^\s*[$/]matka\b/iu.test(text),
+);
 export const interventionDecisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("permission"),
@@ -92,12 +103,8 @@ export const interventionDecisionSchema = z.discriminatedUnion("kind", [
     /** One for each question, in the same order. */
     answers: z.array(typed(MAX_ANSWER_LENGTH)).min(1).max(4),
   }),
-  z.strictObject({
-    kind: z.literal("reply"),
-    text: typed(MAX_MESSAGE_LENGTH).refine(
-      (text) => !/^\s*[$/]matka\b/iu.test(text),
-    ),
-  }),
+  z.strictObject({ kind: z.literal("reply"), text: message }),
+  z.strictObject({ kind: z.literal("prompt"), text: message }),
 ]);
 export type InterventionDecision = z.infer<typeof interventionDecisionSchema>;
 
@@ -116,7 +123,7 @@ export function fits(
       decision.kind === "question" &&
       decision.answers.length === request.questions.length
     );
-  return decision.kind === "reply";
+  return decision.kind === request.kind;
 }
 
 // Machine API

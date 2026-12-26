@@ -60,7 +60,7 @@ On a paired machine, `matka share <session>` shows what would be sent, and `--ye
 
 ## Answer an agent from the browser
 
-`matka remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
+`matka remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. With `--prompts` you can also send the session messages that it did not ask for. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
 
 ## Connect another agent
 
@@ -101,7 +101,7 @@ The API requires PostgreSQL. Clients still work without the database when the se
 
 Other database commands: `pnpm db:migrate` (apply Drizzle migrations), `pnpm db:generate` (regenerate SQL after schema edits), `pnpm db:studio`, `pnpm db:logs`, `pnpm db:down` (does not remove the named volume). Schema reference: [docs/database-schema.md](docs/database-schema.md). `docker compose --env-file .env --profile local config -q` validates Compose.
 
-`pnpm queue:up` and `pnpm dev:worker` start Redis and the [worker](docs/terminal-output.md#run-the-queue-and-the-worker). Nothing needs them yet.
+`pnpm queue:up` and `pnpm dev:worker` start Redis and the [worker](docs/terminal-output.md#run-the-queue-and-the-worker). Production needs both. A development server works without them if `REDIS_URL` is not set.
 
 Connection pooling, Drizzle initialization and retries live in `packages/db`.
 
@@ -111,7 +111,7 @@ Connection pooling, Drizzle initialization and retries live in `packages/db`.
 - Server unit (mocked DB): `pnpm --filter @matka/server test`
 - Integration: run after `pnpm db:up`. Each suite creates and drops its own database, and is skipped when PostgreSQL cannot be reached.
 
-See [architecture](docs/architecture/overview.md), [local monitoring](docs/local-monitoring.md), [sharing sessions](docs/event-ingestion.md), [agent capabilities](docs/agent-capabilities.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
+See [architecture](docs/architecture/overview.md), [local monitoring](docs/local-monitoring.md), [the connection of a machine](docs/device-connection.md), [sharing sessions](docs/event-ingestion.md), [agent capabilities](docs/agent-capabilities.md), [verification](docs/build-progress.md) and [contributing](AGENTS.md).
 
 ## Interface development
 

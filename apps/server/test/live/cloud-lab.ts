@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -8,17 +8,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { deepStrictEqual, ok } from "node:assert/strict";
-import { createAdaptorServer } from "@hono/node-server";
 import { eq, schema } from "@matka/db/testing";
 import { ingestRequestSchema, paths } from "@matka/protocol";
+import { WebSocket } from "ws";
 import { buildHarness, disposableDatabase } from "../helpers/harness.ts";
 
 /**
- * Real agent binaries → real hooks → daemon → SQLite → HTTP → PostgreSQL.
+ * Real agent binaries → real hooks → daemon → SQLite → WebSocket → PostgreSQL.
  *
  *   node --env-file=.env apps/server/test/live/cloud-lab.ts claude|codex [--record]
  *
@@ -52,21 +51,23 @@ type Report = {
 
 const bridge = mkdtempSync(join(tmpdir(), "matka-lab-"));
 const { database, cleanup } = await disposableDatabase();
-const requests: { path: string; status: number; body: string }[] = [];
+const requests: { path: string; body: string }[] = [];
+const frames: string[] = [];
 const api = buildHarness(database, { pollIntervalSeconds: 1 });
-const server = createAdaptorServer({
-  fetch: async (request, env) => {
-    const { pathname: path } = new URL(request.url);
-    const body = await request.clone().text();
-    const response = await api.app.fetch(request, env);
-    requests.push({ path, status: response.status, body });
-    return response;
-  },
-}) as Server;
+const { fetch } = api.app;
+api.app.fetch = async (request, ...rest) => {
+  const body = await request.clone().text();
+  requests.push({ path: new URL(request.url).pathname, body });
+  return fetch(request, ...rest);
+};
+// Everything that arrives over the machine's connection, as it was sent.
+WebSocket.prototype.emit = function (event: string | symbol, ...args) {
+  if (event === "message") frames.push(String(args[0]));
+  return EventEmitter.prototype.emit.call(this, event, ...(args as unknown[]));
+};
+const server = await api.listen({}, join(bridge, "server.sock"));
 
 try {
-  server.listen(join(bridge, "server.sock"));
-  await once(server, "listening");
   const lab = spawn(
     process.execPath,
     [
@@ -131,18 +132,29 @@ try {
     seen.journal.slice(-events.length).map((line) => line.split("  ")[1]),
     events.map(({ occurredAt }) => occurredAt.toISOString()),
   );
-  const sent = requests.filter(({ path }) => path === paths.events);
+  const sent = frames
+    .map((text) => JSON.parse(text) as { type: string; body: string })
+    .filter(({ type }) => type === "batch");
   const sentIds = new Set(
     sent.flatMap(({ body }) =>
       ingestRequestSchema.parse(JSON.parse(body)).events.map(({ id }) => id),
     ),
+  );
+  // Over HTTP there was nothing but the pairing.
+  const pairing: string[] = [paths.start, paths.poll, paths.me];
+  deepStrictEqual(
+    requests.filter(
+      // The person who approves the pairing is in this process.
+      ({ path }) => !pairing.includes(path) && !path.startsWith("/trpc/"),
+    ),
+    [],
   );
   deepStrictEqual(sentIds, new Set(rows.map((row) => row.events.id)));
 
   // B did the same work at the same time.
   const hooksOfB = seen.hooks.filter(({ session }) => session === seen.idB);
   ok(hooksOfB.length >= beforeResume.length);
-  const wire = requests.map(({ body }) => body).join("\n");
+  const wire = [...requests.map(({ body }) => body), ...frames].join("\n");
   for (const secret of [
     ...[seen.idB, seen.project, "LAB:", "PRIVATE-CONTENT", "notes.txt"],
     ...["made.txt", "sample.test", "synthetic"],
@@ -158,7 +170,7 @@ try {
   const evidence = {
     agent,
     version: report.version,
-    real: "agent binary, hooks, CLI, daemon, SQLite, HTTP, PostgreSQL",
+    real: "agent binary, hooks, CLI, daemon, SQLite, WebSocket, PostgreSQL",
     simulated: "model answers, Clerk identity",
     ...report.results["slowCloudSharesOnlyA"],
     rowsOfA: rows.map(({ events: { seq, type, payload } }) =>
@@ -170,7 +182,8 @@ try {
     hooksOfA: beforeResume.length,
     hooksOfB: hooksOfB.length,
     rowsOfB: sessions.filter((row) => row.agentSessionId === seen.idB).length,
-    requestsWithEvents: sent.length,
+    batchesOfEvents: sent.length,
+    connections: api.logs.records("device connected").length,
     endReason: sessions[0]?.endReason,
   };
   console.log(JSON.stringify(evidence, null, 2));
@@ -183,8 +196,7 @@ try {
     );
   }
 } finally {
-  server.closeAllConnections();
-  server.close();
+  await server.close();
   await cleanup();
   rmSync(bridge, { recursive: true, force: true });
 }

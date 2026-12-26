@@ -1,3 +1,4 @@
+import { AppError, isUnexpected } from "@matka/core";
 import type { Logger } from "@matka/logger";
 import { router, type TrpcContext } from "@matka/trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
@@ -27,8 +28,12 @@ export const createTrpcController = (
         ...(auth ? { services: auth } : {}),
       }),
       onError({ error }) {
-        if (error.code === "INTERNAL_SERVER_ERROR")
-          logUnexpected(logger, c, error);
+        const { cause } = error;
+        const unexpected =
+          cause instanceof AppError
+            ? isUnexpected(cause)
+            : error.code === "INTERNAL_SERVER_ERROR";
+        if (unexpected) logUnexpected(logger, c, error);
       },
     }),
 });

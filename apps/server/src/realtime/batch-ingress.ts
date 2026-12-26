@@ -7,7 +7,7 @@ import {
   type BatchReply,
   type BatchStatus,
 } from "@matka/protocol";
-import type { BatchProducer } from "@matka/queue";
+import type { BatchJob, Enqueued, JobState } from "@matka/queue";
 import {
   batchDigest,
   readBatch,
@@ -26,17 +26,41 @@ export const ingressDefaults = {
 type Budget = { bytes: number; at: number };
 type Send = (reply: BatchReply) => void;
 
+/** Where accepted batches go. The queue of a worker, or the database itself. */
+export interface BatchStore {
+  enqueue(job: BatchJob): Promise<Enqueued | "persisted" | "not_yet">;
+  state(
+    deviceId: string,
+    batch: { id: string; digest: string; kind: Batch["kind"] },
+  ): Promise<JobState>;
+}
+/**
+ * Stores batches at once, in this process. For a server without Redis, which
+ * only development allows.
+ */
+export const directStore = (
+  batches: Pick<BatchService, "store">,
+): BatchStore => ({
+  async enqueue({ device, ...batch }) {
+    const result = await batches.store({ kind: "device", ...device }, batch);
+    if (result.status === "persisted") return "persisted";
+    return result.status === "later" ? "not_yet" : { rejected: result.reason };
+  },
+  // Nothing waits here, so PostgreSQL alone knows what became of it.
+  state: () => Promise.resolve("unknown"),
+});
+
 /**
  * Takes batches from authenticated connections and passes them to the queue.
- * It knows nothing about sockets, which phase 3 connects to it. It never holds
- * a batch itself: either Redis has it, or the machine keeps it.
+ * It knows nothing about sockets. It never holds a batch itself: either the
+ * store has it, or the machine keeps it.
  */
 export class BatchIngress {
   private readonly connections = new Map<string, Set<Send>>();
   private readonly budgets = new Map<string, Budget>();
   private readonly options: typeof ingressDefaults;
   private readonly deps: {
-    producer: Pick<BatchProducer, "enqueue" | "state">;
+    producer: BatchStore;
     batches: Pick<BatchService, "admit" | "isStored">;
     options?: Partial<typeof ingressDefaults>;
     now?: () => number;
@@ -122,12 +146,16 @@ export class BatchIngress {
     if (wait) return later(batch, "rate_limited", wait);
     const problem = await this.deps.batches.admit(principal, content);
     if (problem?.status === "rejected") return refuse(batch, problem.reason);
+    if (problem?.status === "later") return later(batch, problem.reason, 1_000);
     const { deviceId, credentialId, userId } = principal;
     const result = await this.deps.producer.enqueue({
       ...{ v: 1, device: { deviceId, credentialId, userId } },
       ...{ id, digest, kind, runId: content.runId, body },
     });
     if (result === "accepted") return accepted(batch);
+    if (result === "persisted")
+      return { v: BATCH_VERSION, type: "batch_persisted", id, digest };
+    if (result === "not_yet") return later(batch, "unknown_run", 1_000);
     if (result === "conflict") return refuse(batch, "conflict");
     if (result === "full")
       return later(batch, "queue_full", this.options.busyMs);

@@ -12,12 +12,17 @@ import {
 } from "./sessions.ts";
 
 /** What the person agrees to. Keep it equal to docs/remote-answers.md. */
-function terms({ agent }: SessionView, server: string) {
+function terms({ agent }: SessionView, server: string, prompts: boolean) {
   const { name, capabilities, waitMs } = adapters[agent];
   const { question, reply } = capabilities.remote;
   return [
     `Anyone signed in to your Matka account can then answer this ${name} session's permission requests${question ? " and questions" : ""}${reply ? ", and send it messages while it is idle" : ""}.`,
     `Sent to ${server} and kept there: the command, file names or address that needs permission${question ? ", the agent's questions" : ""}, and the answers. Text that looks like a password or key is hidden, but not every secret can be recognized.`,
+    ...(prompts
+      ? [
+          `They can also send it messages at any time, without being asked, and ${name} acts on them with the permissions that this session has. ${agent === "codex" ? "A message joins the turn that is running, or starts one." : "Claude gets a message after its next tool or at the end of its turn. While it is idle, the message waits for up to an hour."} The messages are kept on the server too.`,
+        ]
+      : []),
     "Nothing is approved without an answer. You can always answer in the terminal instead.",
     ...(agent === "codex"
       ? [
@@ -30,9 +35,11 @@ function terms({ agent }: SessionView, server: string) {
 
 export const remote = (args: readonly string[], context: Context) =>
   guarded(async (): Promise<Result> => {
-    const [target, flag, ...rest] = args;
+    const [target, ...flags] = args;
     const selector = target && parseChoice(target);
-    if (!selector || rest.length || (flag !== undefined && flag !== "--yes"))
+    const yes = flags.includes("--yes");
+    const prompts = flags.includes("--prompts");
+    if (!selector || flags.length !== Number(yes) + Number(prompts))
       return { code: 1, message: `Usage: ${usages.remote}` };
     const refusal = refuseInsideAgent(context);
     if (refusal) return refusal;
@@ -45,7 +52,9 @@ export const remote = (args: readonly string[], context: Context) =>
       };
     const client = daemonClient(context);
     const { server, deviceId } = account;
-    if (flag !== "--yes") {
+    const chosen = prompts ? ["--prompts", "--yes"] : ["--yes"];
+    const what = prompts ? "Remote answers and messages" : "Remote answers";
+    if (!yes) {
       const { sessions } = await client.request("sessions", {}, { signal });
       const found = sessions.filter(
         ({ agent, sessionId, instanceId }) =>
@@ -60,26 +69,26 @@ export const remote = (args: readonly string[], context: Context) =>
           message:
             "No single shared session matches, so nothing was changed. Run sessions to list them.",
         };
-      const detail = terms(session, server);
+      const detail = terms(session, server, prompts);
       if (context.mode === "direct")
         return {
           code: 1,
           message: [
-            `Remote answers are off for ${sessionLabel(session)}.`,
+            `${what} are off for ${sessionLabel(session)}.`,
             ...detail,
-            `To turn them on, run: remote ${target} --yes`,
+            `To turn them on, run: remote ${target} ${chosen.join(" ")}`,
           ].join("\n"),
         };
       return {
         code: 0,
         message: "",
         choose: {
-          title: `Turn on remote answers for ${sessionLabel(session)}?`,
+          title: `Turn on ${what.toLowerCase()} for ${sessionLabel(session)}?`,
           detail: detail.join("\n"),
           options: [
             {
-              label: "Turn on remote answers",
-              args: ["remote", target, "--yes"],
+              label: `Turn on ${what.toLowerCase()}`,
+              args: ["remote", target, ...chosen],
             },
           ],
         },
@@ -87,7 +96,10 @@ export const remote = (args: readonly string[], context: Context) =>
     }
     const { session, changed } = await client.request(
       "remote",
-      { selector, destination: { server, deviceId } },
+      {
+        ...{ selector, destination: { server, deviceId } },
+        ...(prompts ? { prompts: true } : {}),
+      },
       // The daemon waits for the server.
       { signal, timeoutMs: 8_000 },
     );
@@ -95,15 +107,15 @@ export const remote = (args: readonly string[], context: Context) =>
       code: 0,
       kind: changed ? "success" : "info",
       message: [
-        `Remote answers are ${changed ? "now" : "already"} on for ${sessionLabel(session)}.`,
-        ...terms(session, server),
+        `${what} are ${changed ? "now" : "already"} on for ${sessionLabel(session)}.`,
+        ...terms(session, server, session.prompts === true),
       ].join("\n"),
     };
   });
 
 const connections: Record<RemoteStatus["connection"], string> = {
-  closed: "not connected, which is normal while nothing waits",
-  connecting: "connecting to the server",
+  closed: "not connected to the server",
+  connecting: "trying to reach the server",
   open: "connected to the server",
   refused: "refused by the server. Run status",
 };

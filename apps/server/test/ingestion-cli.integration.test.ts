@@ -3,14 +3,11 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
-import type { IncomingMessage, Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAdaptorServer } from "@hono/node-server";
 import type { DatabaseHandle } from "@matka/db";
 import { eq, schema } from "@matka/db/testing";
-import { paths } from "@matka/protocol";
+import { BatchService } from "@matka/services/auth";
 import {
   afterAll,
   afterEach,
@@ -26,6 +23,7 @@ import {
   disposableDatabase,
   postgresReady,
 } from "./helpers/harness.ts";
+import { directStore } from "../src/realtime/batch-ingress.ts";
 
 const root = import.meta.dirname + "/../../..";
 const main = root + "/apps/cli/dist/main.js";
@@ -43,7 +41,7 @@ const captured = (agent: string) =>
 const fixtures = { claude_code: captured("claude"), codex: captured("codex") };
 
 /**
- * Hook process → daemon → SQLite → HTTP → PostgreSQL, with the compiled CLI.
+ * Hook process → daemon → SQLite → WebSocket → PostgreSQL, with the compiled CLI.
  * Payloads were captured from real agents and are replayed here. Clerk is
  * replaced by a test identity.
  */
@@ -51,38 +49,37 @@ describe.runIf(ready)("shared sessions from hook to database", () => {
   let database: DatabaseHandle;
   let cleanup: () => Promise<void>;
   let api: ReturnType<typeof buildHarness>;
-  let server: Server;
+  let server: Awaited<ReturnType<typeof api.listen>> | undefined;
   let port = 0;
   let home: string;
   let children: ChildProcess[] = [];
-  /** Commits this many event requests without answering them. */
+  /** Commits this many batches and then cuts the connection. */
   let loseAnswers = 0;
-  let received: { path: string; body: string }[] = [];
+  let received: { id: string; body: string }[] = [];
 
   async function listen() {
-    api = buildHarness(database, { pollIntervalSeconds: 1 });
-    server = createAdaptorServer({
-      fetch: async (request, env) => {
-        const path = new URL(request.url).pathname;
-        const body = await request.clone().text();
-        if (path === paths.events || path === paths.endRun)
-          received.push({ path, body });
-        const response = await api.app.fetch(request, env);
-        if (path === paths.events && loseAnswers > 0) {
-          loseAnswers--;
-          (env as { incoming: IncomingMessage }).incoming.socket.destroy();
-        }
-        return response;
+    const store = directStore(new BatchService(database.db));
+    api = buildHarness(
+      ...[database, { pollIntervalSeconds: 1 }, undefined, undefined],
+      {
+        ...store,
+        async enqueue(job) {
+          received.push({ id: job.id, body: job.body });
+          const result = await store.enqueue(job);
+          if (loseAnswers > 0) {
+            loseAnswers--;
+            server?.cut();
+          }
+          return result;
+        },
       },
-    }) as Server;
-    server.listen(port, "127.0.0.1");
-    await once(server, "listening");
-    ({ port } = server.address() as AddressInfo);
+    );
+    server = await api.listen({}, port);
+    ({ port } = server);
   }
   const unlisten = async () => {
-    server.closeAllConnections();
-    server.close();
-    await once(server, "close");
+    await server?.close();
+    server = undefined;
   };
 
   beforeAll(async () => {
@@ -102,7 +99,7 @@ describe.runIf(ready)("shared sessions from hook to database", () => {
     for (const child of children) child.kill("SIGKILL");
     children = [];
     // A test that failed during its outage must not affect the next one.
-    if (!server.listening) await listen();
+    if (!server) await listen();
     await rm(home, { recursive: true, force: true });
   });
 

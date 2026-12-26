@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logLevels } from "@matka/logger";
 import { parseTrustedOrigin } from "@matka/protocol";
+import { redisUrlSchema } from "@matka/queue";
 
 const postgresUrl = z
   .string()
@@ -24,6 +25,11 @@ const base = z.object({
   DB_MAX_RETRIES: z.coerce.number().int().min(1).max(20).default(5),
   DB_RETRY_DELAY_MS: z.coerce.number().int().min(0).max(60_000).default(2000),
   LOG_LEVEL: z.enum(logLevels).default("info"),
+  /**
+   * The queue between machines and apps/worker. Without it, this process
+   * stores everything itself, which only development allows.
+   */
+  REDIS_URL: redisUrlSchema.optional(),
 });
 
 /** Both names for the local web app. Clerk works with the first. */
@@ -188,7 +194,8 @@ const schema = z
     const production = env["NODE_ENV"] === "production";
     const wanted = production || secrets.some((key) => env[key] !== undefined);
     const auth = wanted ? authSchema(production).safeParse(env) : undefined;
-    if (!server.success || auth?.success === false) {
+    const queued = !production || server.data?.REDIS_URL !== undefined;
+    if (!server.success || auth?.success === false || !queued) {
       context.addIssue({ code: "custom", message: "Invalid configuration" });
       return z.NEVER;
     }

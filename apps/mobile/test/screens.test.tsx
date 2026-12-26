@@ -12,6 +12,8 @@ import { Account } from "../src/screens/Account";
 import { Devices } from "../src/screens/Devices";
 import { Inbox } from "../src/screens/Inbox";
 import { QuestionScreen } from "../src/screens/Question";
+import { ActivityScreen } from "../src/screens/Activity";
+import { OutputScreen } from "../src/screens/Output";
 import { SessionScreen } from "../src/screens/Session";
 import { Sessions } from "../src/screens/Sessions";
 import {
@@ -350,7 +352,110 @@ describe("sessions", () => {
     screen.getByText("rm -r build1");
     expect(screen.queryByText("rm -r build2")).toBeNull();
     await press("What can be answered here?");
-    screen.getByText(/Claude Code offers no supported way to send/u);
+    screen.getByText(/Claude Code offers no supported way to wake/u);
+  });
+});
+
+describe("messages that no agent asked for", () => {
+  test("a lost answer is sent again to the same place", async () => {
+    const { api, fake } = fakeApi({
+      sessions: [session(1, { promptInputId: uuid(700) })],
+    });
+    fake.decide.mockRejectedValueOnce(new TypeError("Network request failed"));
+    fake.decide.mockResolvedValueOnce({ status: "recorded" });
+    await show(api, <SessionScreen id={uuid(1)} />);
+    const field = await screen.findByLabelText(/did not ask for this/u);
+    await fireEvent.changeText(field, "use the other file");
+    await press("Send message");
+    await screen.findByText(/Your message is still here/u);
+    await press("Send message");
+    fake.questions = [
+      question(1, {
+        ...{ id: uuid(700), state: "handed_off", request: { kind: "prompt" } },
+      }),
+    ];
+    // What the server says about it, and nothing more.
+    await stream.say({
+      ...{ type: "intervention", id: uuid(700), sessionId: uuid(1) },
+    });
+    await screen.findByText(/^Passed to Claude Code\./u, undefined, {
+      timeout: 3_000,
+    });
+    const sent = {
+      ...{ id: uuid(700), sessionId: uuid(1) },
+      decision: { kind: "prompt", text: "use the other file" },
+    };
+    expect(fake.decide).toHaveBeenCalledTimes(2);
+    expect(fake.decide).toHaveBeenNthCalledWith(1, sent);
+    expect(fake.decide).toHaveBeenNthCalledWith(2, sent);
+  });
+  test("without its owner's consent there is no field", async () => {
+    const { api } = fakeApi({ sessions: [session(1)] });
+    await show(api, <SessionScreen id={uuid(1)} />);
+    await screen.findByText("That is everything since sharing started.");
+    screen.getByText(/^This session takes no messages/u);
+    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+  });
+});
+
+describe("terminal output", () => {
+  const page = (cursor: string, text: string, reset = false) => ({
+    ...{ type: "terminal", sessionId: uuid(1), reset, cursor },
+    page: {
+      ...{ more: reset, collecting: true },
+      items: text
+        ? [
+            {
+              ...{ cursor, streamId: uuid(7), generation: 1, removed: false },
+              receivedAt: new Date().toISOString(),
+              records: [
+                {
+                  ...{ kind: "output", seq: 1, offset: 0, text },
+                  at: new Date().toISOString(),
+                },
+              ],
+            },
+          ]
+        : [],
+    },
+  });
+  test("follows, pauses, and goes on where it stopped", async () => {
+    const { api, fake } = fakeApi();
+    await show(api, <OutputScreen id={uuid(1)} />);
+    const watch = { type: "watch", sessionId: uuid(1) };
+    await waitFor(() => {
+      expect(stream.last().sent).toEqual([watch]);
+    });
+    await stream.say(page("a", "", true));
+    await screen.findByText(/^Nothing was sent yet/u);
+    await stream.say(
+      page("b", "\u001b[31mred\u001b[0m\r\n<b>plain</b>\r\n", true),
+    );
+    const red = await screen.findByText("red");
+    expect(red.props.style).toMatchObject({ color: "#ff7b72" });
+    screen.getByText("<b>plain</b>");
+    await press("Pause");
+    expect(stream.last().sent.at(-1)).toEqual({ ...watch, type: "unwatch" });
+    await press("Follow");
+    expect(stream.last().sent.at(-1)).toEqual({ ...watch, after: "b" });
+    fake.terminal.mockResolvedValue({
+      ...page("0", "earlier\r\n").page,
+      more: false,
+    });
+    await press("Show earlier output");
+    await screen.findByText("earlier");
+    expect(sent(fake.terminal)).toMatchObject({ before: "b" });
+    // Out of sight nothing is sent any more.
+    await act(() => {
+      appState("background");
+    });
+    expect(stream.live()).toBe(0);
+    await act(() => {
+      appState("active");
+    });
+    await waitFor(() => {
+      expect(stream.last().sent).toEqual([{ ...watch, after: "b" }]);
+    });
   });
 });
 
@@ -383,12 +488,10 @@ describe("life of the app", () => {
     await screen.findByText("Nothing is waiting for you.");
     await view.rerender(wrap(api, <Inbox />, "bob"));
     await waitFor(() => {
-      expect(stream.opened).toHaveLength(2);
+      expect(stream.sockets).toHaveLength(2);
     });
     expect(stream.live()).toBe(1);
-    expect(stream.opened[0]?.headers).toEqual({
-      Authorization: "Bearer token",
-    });
+    expect(stream.tokens).toEqual(["Bearer token", "Bearer token"]);
   });
 });
 
@@ -396,7 +499,27 @@ describe("devices", () => {
   const device = {
     ...{ id: uuid(900), name: "workstation", os: "Linux", cliVersion: "0.1.0" },
     ...{ lastSeenAt: new Date().toISOString(), revokedAt: null },
+    connected: true,
   };
+  test("shows its connection, and leads to what it did", async () => {
+    const { api } = fakeApi({
+      devices: [device],
+      activity: [
+        {
+          ...{ ...event(1), sessionId: uuid(1), agent: "codex" },
+          ...{ agentSessionId: "thread-12345678", machine: device },
+        },
+      ],
+    });
+    const view = await show(api, <Devices />);
+    await screen.findByText(/^Connected\. Last seen/u);
+    await press("Activity of workstation");
+    expect(router.push).toHaveBeenLastCalledWith(`/activity/${uuid(900)}`);
+    await view.rerender(wrap(api, <ActivityScreen deviceId={uuid(900)} />));
+    await screen.findByText(/Codex 12345678/u);
+    await press(/Codex 12345678/u);
+    expect(router.push).toHaveBeenLastCalledWith(`/sessions/${uuid(1)}`);
+  });
   test("revoking asks first", async () => {
     const { api, fake } = fakeApi({ devices: [device] });
     fake.revoke.mockResolvedValue({ status: "revoked" });

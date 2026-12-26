@@ -11,15 +11,13 @@ import type {
   SessionView,
   SyncStatus,
 } from "@matka/protocol";
-import { createApi } from "../auth/api.ts";
-import { Store } from "../auth/store.ts";
 import { StorageError } from "../local/files.ts";
 import { Outbox, outboxPath } from "./outbox.ts";
-import { accountKey, Uploader, type UploaderDeps } from "./uploader.ts";
+import { accountKey } from "./account.ts";
+import { Uploader, type UploaderDeps } from "./uploader.ts";
 
-export type SharingOptions = Partial<
-  Pick<UploaderDeps, "credentials" | "api" | "minIntervalMs">
->;
+export type SharingOptions = Pick<UploaderDeps, "credentials" | "api"> &
+  Partial<Pick<UploaderDeps, "link" | "minIntervalMs">>;
 
 /**
  * Connects tracking with the outbox and the uploader. Only a run that its
@@ -32,9 +30,8 @@ export class Sharing {
   /** Tracking runs that lost an event and must never get another one. */
   private readonly broken = new Set<string>();
 
-  constructor(home: string, options: SharingOptions = {}) {
-    const store = new Store(home);
-    this.credentials = options.credentials ?? (() => store.readCredentials());
+  constructor(home: string, options: SharingOptions) {
+    this.credentials = options.credentials;
     try {
       this.outbox = new Outbox(outboxPath(home));
       // Nothing is tracked after a restart, so no run can continue. What was
@@ -45,14 +42,11 @@ export class Sharing {
       if (!(error instanceof StorageError)) throw error;
       return;
     }
-    this.uploader = new Uploader({
-      outbox: this.outbox,
-      credentials: this.credentials,
-      api: options.api ?? ((server) => createApi(server)),
-      ...(options.minIntervalMs === undefined
-        ? {}
-        : { minIntervalMs: options.minIntervalMs }),
-    });
+    this.uploader = new Uploader({ outbox: this.outbox, ...options });
+  }
+
+  linkChanged() {
+    this.uploader?.linkChanged();
   }
 
   readonly listener: RunListener = {

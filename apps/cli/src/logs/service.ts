@@ -13,7 +13,7 @@ import { LogStore, logsPath } from "./store.ts";
 /** The last lines of a session arrive just after its end was reported. */
 const TAIL_MS = 1_000;
 export type LogOptions = {
-  /** Absent as long as no connection can carry terminal output. */
+  /** The daemon's connection. Absent when a test does without one. */
   link?: BatchLink;
   delivery?: DeliveryOptions;
   tailMs?: number;

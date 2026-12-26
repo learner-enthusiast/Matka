@@ -42,6 +42,7 @@ export default [
   {
     files: [
       "packages/{adapters,client,db,logger,queue,trpc}/test/**/*.ts",
+      "packages/client/src/testing.ts",
       "apps/{cli,server,worker}/test/**/*.{ts,tsx}",
       "apps/web/**/*.test.tsx",
       "apps/mobile/test/**/*.{ts,tsx}",

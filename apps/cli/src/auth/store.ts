@@ -32,6 +32,13 @@ const credentialsSchema = z.object({
   token: deviceTokenSchema,
   deviceId: z.uuid(),
   expiresAt: z.iso.datetime(),
+  /** Made for a renewal that the server has not confirmed yet. */
+  next: deviceTokenSchema.optional(),
+  /** Set once the token was renewed. Identifies the pairing it came from. */
+  pairing: z
+    .string()
+    .regex(/^[\da-f]{64}$/u)
+    .optional(),
 });
 export type Credentials = z.infer<typeof credentialsSchema>;
 

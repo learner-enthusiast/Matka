@@ -20,13 +20,10 @@ import type {
   SessionSummary,
   Signal,
 } from "@matka/protocol";
-import {
-  type Api,
-  auditText,
-  eventData,
-  listen,
-  type LiveState,
-} from "@matka/client";
+import { type Api, auditText } from "@matka/client";
+import { fakeLive, type FakeLive } from "@matka/client/testing";
+import { ActivityView } from "./activity/Activity";
+import { readView } from "./activity/view";
 import { LiveProvider } from "./Live";
 import { SessionView } from "./sessions/[id]/Session";
 import { SessionsView } from "./sessions/Sessions";
@@ -71,45 +68,24 @@ const noMessages = {
 const summary: SessionSummary = {
   ...{ id: id(500), agent: "codex", agentSessionId: "thread-12345678" },
   ...{ machine, status: "working", tracking: "active", stale: true },
+  machineConnected: true,
   ...{ startedAt: now, lastEventAt: now, endedAt: null, endReason: null },
-  ...{ waiting: 0, lastEvent: { type: "turn.completed" } },
+  ...{ waiting: 0, promptInputId: null, lastEvent: { type: "turn.completed" } },
 };
 
-let emit: (signal: Signal) => void;
-let closeStream: () => void;
-const fetched = vi.fn<typeof fetch>();
+let live: FakeLive;
+const emit = (signal: Signal) => {
+  live.last().say(signal);
+};
 beforeEach(() => {
   window.history.replaceState(null, "", "/sessions");
-  fetched.mockImplementation((_url, init) => {
-    const encoder = new TextEncoder();
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        emit = (signal) => {
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify(signal)}\n\n`),
-          );
-        };
-        closeStream = () => {
-          controller.close();
-        };
-        init?.signal?.addEventListener("abort", () => {
-          try {
-            controller.error(new Error("aborted"));
-          } catch {
-            // It was closed before.
-          }
-        });
-        emit({ type: "ready" });
-      },
-    });
-    return Promise.resolve(new Response(body, { status: 200 }));
-  });
-  vi.stubGlobal("fetch", fetched);
+  live = fakeLive();
+  vi.stubGlobal("fetch", live.fetch);
+  vi.stubGlobal("WebSocket", live.Socket);
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  fetched.mockReset();
 });
 
 function setup(items: InterventionView[] = [], sessions = [summary]) {
@@ -148,7 +124,7 @@ function setup(items: InterventionView[] = [], sessions = [summary]) {
   const view = (account: string) => (
     <LiveProvider
       key={account}
-      url="http://127.0.0.1:4000/v1/stream"
+      url="http://127.0.0.1:4000/v1/live"
       getToken={() => Promise.resolve(`token-${account}`)}
     >
       <SessionsView api={api} />
@@ -303,12 +279,12 @@ test("reads again on a signal, on every new stream, and never overlaps", async (
   });
   expect(await screen.findByText("rm made.txt")).toBeDefined();
   expect(most).toBe(1);
-  const streams = fetched.mock.calls.length;
+  const before = live.sockets.length;
   act(() => {
-    closeStream();
+    live.last().end();
   });
   await waitFor(() => {
-    expect(fetched.mock.calls.length).toBe(streams + 1);
+    expect(live.sockets.length).toBe(before + 1);
   });
   await waitFor(() => {
     expect(answers).toHaveLength(3);
@@ -321,73 +297,16 @@ test("another account sees no draft, no list and no stream of the last one", asy
   fireEvent.change(screen.getByRole("textbox"), {
     target: { value: "private" },
   });
-  const old = fetched.mock.calls[0]?.[1]?.signal;
+  const old = live.last();
   rerender(view("bob"));
-  expect(old?.aborted).toBe(true);
+  expect(old.closed).toBe(true);
   expect(screen.queryByText("Which color?")).toBeNull();
   await screen.findByText("Which color?");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
-  const [url, init] = fetched.mock.lastCall ?? [];
-  expect(init?.headers).toEqual({ Authorization: "Bearer token-bob" });
-  expect(url).not.toContain("token");
+  expect(live.tokens.at(-1)).toBe("Bearer token-bob");
+  expect(live.last().url).toBe("ws://127.0.0.1:4000/v1/live");
   unmount();
-  expect(init?.signal?.aborted).toBe(true);
-});
-
-test("the stream stops when access ends, and backs off when offline", async () => {
-  vi.useFakeTimers();
-  try {
-    const states: LiveState[] = [];
-    const run = (answers: (Response | Error)[]) => {
-      states.length = 0;
-      const abort = new AbortController();
-      const request = vi.fn<typeof fetch>(() => {
-        const next = answers.shift();
-        if (!next) abort.abort();
-        return next instanceof Response
-          ? Promise.resolve(next)
-          : Promise.reject(next ?? new Error("done"));
-      });
-      const done = listen({
-        ...{ url: "http://x/", signal: abort.signal, request },
-        getToken: () => Promise.resolve("t"),
-        onSignal: () => undefined,
-        onState: (state) => states.push(state),
-        random: () => 1,
-      });
-      return { done, request };
-    };
-    const refused = run([1, 2, 3].map(() => new Response("", { status: 401 })));
-    await vi.runAllTimersAsync();
-    await refused.done;
-    expect(refused.request).toHaveBeenCalledTimes(2);
-    expect(states.at(-1)).toBe("ended");
-    const started = Date.now();
-    const offline = run([1, 2, 3, 4, 5, 6].map(() => new Error("offline")));
-    await vi.runAllTimersAsync();
-    await offline.done;
-    expect(Date.now() - started).toBe(1000 * (1 + 2 + 4 + 8 + 16 + 30));
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("event data survives any split of the bytes", async () => {
-  const bytes = new TextEncoder().encode(
-    ": hi\r\n\r\ndata: é🟦\n\ndata: b\n\n",
-  );
-  for (let cut = 0; cut <= bytes.length; cut++) {
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(bytes.slice(0, cut));
-        controller.enqueue(bytes.slice(cut));
-        controller.close();
-      },
-    });
-    const found = [];
-    for await (const data of eventData(body)) found.push(data);
-    expect(found).toEqual(["é🟦", "b"]);
-  }
+  expect(live.open()).toEqual([]);
 });
 
 test("what could not be read is read again without a new signal", async () => {
@@ -454,7 +373,7 @@ test("offers that nobody used are not listed as questions", async () => {
   } as unknown as Api;
   render(
     <LiveProvider
-      url="http://127.0.0.1:4000/v1/stream"
+      url="http://127.0.0.1:4000/v1/live"
       getToken={() => Promise.resolve("token")}
     >
       <SessionView api={api} id={summary.id} />
@@ -465,6 +384,12 @@ test("offers that nobody used are not listed as questions", async () => {
   const entry = { kind: "reply", action: "requested" } as AuditEntry;
   expect(auditText(entry)).not.toContain("Asked");
   expect(auditText({ ...entry, kind: "permission" })).toBe("Asked");
+  // Nobody asked for a message, so nobody answered.
+  const sent = { ...entry, action: "answered" as const };
+  expect(auditText(sent)).toBe("You sent it");
+  expect(auditText({ ...sent, actor: "supervisor" })).toBe(
+    "A connected agent sent it",
+  );
 });
 
 test("an outage is said once on a session's page, and what was read stays", async () => {
@@ -485,7 +410,7 @@ test("an outage is said once on a session's page, and what was read stays", asyn
   } as unknown as Api;
   render(
     <LiveProvider
-      url="http://127.0.0.1:4000/v1/stream"
+      url="http://127.0.0.1:4000/v1/live"
       getToken={() => Promise.resolve("token")}
     >
       <SessionView api={api} id={summary.id} />
@@ -506,4 +431,255 @@ test("an outage is said once on a session's page, and what was read stays", asyn
   });
   expect(screen.getAllByText(/Cannot reach the Matka server/u)).toHaveLength(1);
   expect(row()).toBe(entry);
+});
+
+test("a message to an agent is never lost, nor sent twice", async () => {
+  const get = vi.fn(() =>
+    Promise.resolve({ ...summary, promptInputId: id(7) }),
+  );
+  const decide = vi.fn<(input: DecideInput) => Promise<{ status: string }>>();
+  let state: InterventionView["state"] = "submitted";
+  const progress = {
+    query: () => Promise.resolve(item(8, { kind: "prompt" }, { state })),
+  };
+  const page = {
+    query: () => Promise.resolve({ items: [], nextCursor: null }),
+  };
+  const api = {
+    sessions: { get: { query: get }, events: page },
+    interventions: { list: page, get: progress, decide: { mutate: decide } },
+    messages: noMessages,
+  } as unknown as Api;
+  render(
+    <LiveProvider
+      url="http://127.0.0.1:4000/v1/live"
+      getToken={() => Promise.resolve("token")}
+    >
+      <SessionView api={api} id={summary.id} />
+    </LiveProvider>,
+  );
+  const field = await screen.findByLabelText<HTMLTextAreaElement>(
+    /Codex did not ask for this\. It joins the turn/u,
+  );
+  press("Send message");
+  expect(screen.getByText("Write a message first.")).toBeDefined();
+  expect(decide).not.toHaveBeenCalled();
+  const type = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+  };
+  // Stored, but the answer got lost. Meanwhile there is a new place.
+  type("use the other file");
+  decide.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  press("Send message");
+  await screen.findByText(/Your message is still here/u);
+  get.mockResolvedValue({ ...summary, promptInputId: id(8) });
+  act(() => {
+    emit({ type: "session", sessionId: summary.id });
+  });
+  decide.mockResolvedValueOnce({ status: "already_answered" });
+  press("Send message");
+  await screen.findByText(/Send yours again/u);
+  expect(field.value).toBe("use the other file");
+  expect(decide.mock.calls.map(([input]) => input.id)).toEqual([id(7), id(7)]);
+  await waitFor(() => {
+    expect(get.mock.calls.length).toBeGreaterThan(1);
+  });
+  decide.mockResolvedValueOnce({ status: "recorded" });
+  press("Send message");
+  await screen.findByText("Saved. Waiting for the machine to connect.");
+  expect(decide.mock.lastCall?.[0]).toMatchObject({
+    ...{ id: id(8), sessionId: summary.id },
+    decision: { kind: "prompt", text: "use the other file" },
+  });
+  expect(field.value).toBe("");
+  // Its way is shown where it was sent, and never more than is known.
+  state = "handed_off";
+  act(() => {
+    emit({ type: "intervention", sessionId: summary.id, id: id(8) });
+  });
+  await screen.findByText(/^Passed to Claude Code\./u);
+});
+
+test("a message that cannot be sent says why, and who would get it", async () => {
+  const page = {
+    query: () => Promise.resolve({ items: [], nextCursor: null }),
+  };
+  const get = vi.fn(() => Promise.resolve<SessionSummary>(summary));
+  const api = {
+    sessions: { get: { query: get }, events: page },
+    interventions: { list: page },
+    messages: noMessages,
+  } as unknown as Api;
+  render(
+    <LiveProvider
+      url="http://127.0.0.1:4000/v1/live"
+      getToken={() => Promise.resolve("token")}
+    >
+      <SessionView api={api} id={summary.id} />
+    </LiveProvider>,
+  );
+  await screen.findByText(/^This session takes no messages/u);
+  expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+  get.mockResolvedValue({
+    ...{ ...summary, promptInputId: id(7), machineConnected: false },
+  });
+  act(() => {
+    emit({ type: "devices" });
+  });
+  await screen.findByText(
+    /^To Codex 12345678 on workstation\. The machine is not connected/u,
+  );
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDefined();
+});
+
+test("output is text, can be paused, and goes on where it stopped", async () => {
+  const page = {
+    query: () => Promise.resolve({ items: [], nextCursor: null }),
+  };
+  const calls = {
+    allow: vi.fn(() => Promise.resolve({})),
+    earlier: vi.fn(() =>
+      Promise.resolve({ ...print("a", "older line\r\n"), more: false }),
+    ),
+    remove: vi.fn(() => Promise.resolve()),
+  };
+  const print = (cursor: string, text: string, collecting = true) => ({
+    ...{ collecting, more: true },
+    items: text
+      ? [
+          {
+            ...{ cursor, streamId: id(1), generation: 1, receivedAt: now },
+            removed: false,
+            records: [{ kind: "output", seq: 1, offset: 0, at: now, text }],
+          },
+        ]
+      : [],
+  });
+  const api = {
+    sessions: {
+      get: { query: () => Promise.resolve(summary) },
+      events: page,
+      terminal: { query: calls.earlier },
+      logSettings: {
+        query: () =>
+          Promise.resolve({ terminalOutput: false, retentionDays: 9 }),
+      },
+      setLogSettings: { mutate: calls.allow },
+      removeTerminal: { mutate: calls.remove },
+    },
+    interventions: { list: page },
+    messages: noMessages,
+  } as unknown as Api;
+  render(
+    <LiveProvider
+      url="http://127.0.0.1:4000/v1/live"
+      getToken={() => Promise.resolve("token")}
+    >
+      <SessionView api={api} id={summary.id} />
+    </LiveProvider>,
+  );
+  const watch = { type: "watch", sessionId: summary.id };
+  await waitFor(() => {
+    expect(live.last().sent).toContainEqual(watch);
+  });
+  const say = (cursor: string, text: string, reset = false, on = true) =>
+    act(async () => {
+      live.last().say({
+        ...{ type: "terminal", sessionId: summary.id, reset, cursor },
+        page: print(cursor, text, on),
+      });
+      await Promise.resolve();
+    });
+  // Nothing is accepted before the person says so.
+  await say("0", "", true, false);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Allow terminal output" }),
+  );
+  await screen.findByText(/^Nothing was sent yet/u);
+  expect(calls.allow).toHaveBeenCalledWith(
+    { terminalOutput: true, retentionDays: 9 },
+    expect.anything(),
+  );
+  const hostile = '<img src=x onerror="alert(1)">';
+  await say("b", `\u001b[31m${hostile}\u001b[0m\r\nsecond\r\n`, true);
+  const output = await screen.findByRole("region", {
+    name: "Output of Codex 12345678",
+  });
+  expect(output.querySelector("img")).toBeNull();
+  expect(within(output).getByText(hostile).style.color).toBe(
+    "rgb(255, 123, 114)",
+  );
+  press("Show earlier output");
+  await within(output).findByText("older line");
+  expect(calls.earlier.mock.calls[0]?.at(0)).toMatchObject({ before: "b" });
+  press("Pause");
+  expect(live.last().sent.at(-1)).toEqual({ ...watch, type: "unwatch" });
+  press("Follow");
+  expect(live.last().sent.at(-1)).toEqual({ ...watch, after: "b" });
+  await say("c", "third\r\n");
+  await within(output).findByText("third");
+  expect(
+    within(output).getAllByText(/line|onerror|second|third/u),
+  ).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText("Show only lines with"), {
+    target: { value: "THIRD" },
+  });
+  expect(output.textContent).toBe("third");
+  // Deleting asks first.
+  press("Delete…");
+  expect(calls.remove).not.toHaveBeenCalled();
+  press("Delete output");
+  await waitFor(() => {
+    expect(calls.remove).toHaveBeenCalledOnce();
+  });
+});
+
+test("activity shows what the agents of one machine did", async () => {
+  const start = readView({ show: "events", machine: machine.id });
+  expect(readView({ show: ["events"], machine: "<b>" })).toEqual({
+    ...{ show: "questions", machine: "" },
+  });
+  const activity = vi.fn(() =>
+    Promise.resolve({
+      items: [
+        {
+          ...{ id: id(1), seq: "1", occurredAt: now, receivedAt: now },
+          ...{ status: "working", source: "PreToolUse", machine },
+          event: { type: "tool.started", category: "shell" },
+          ...{ sessionId: id(500), agent: "codex" },
+          agentSessionId: "thread-12345678",
+        },
+      ],
+      nextCursor: null,
+    }),
+  );
+  const audit = vi.fn(() => Promise.resolve({ items: [], nextCursor: null }));
+  const api = {
+    sessions: { activity: { query: activity } },
+    interventions: { audit: { query: audit } },
+    devices: { list: { query: () => Promise.resolve([machine]) } },
+  } as unknown as Api;
+  render(
+    <LiveProvider
+      url="http://127.0.0.1:4000/v1/live"
+      getToken={() => Promise.resolve("token")}
+    >
+      <ActivityView api={api} start={start} />
+    </LiveProvider>,
+  );
+  await screen.findByText("Started a command");
+  expect(activity.mock.calls[0]?.at(0)).toMatchObject({
+    deviceId: machine.id,
+  });
+  expect(
+    screen.getByRole("link", { name: "Codex 12345678" }).getAttribute("href"),
+  ).toBe(`/sessions/${id(500)}`);
+  expect(audit).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Show"), {
+    target: { value: "questions" },
+  });
+  await waitFor(() => {
+    expect(audit).toHaveBeenCalled();
+  });
+  expect(window.location.search).toBe("");
 });

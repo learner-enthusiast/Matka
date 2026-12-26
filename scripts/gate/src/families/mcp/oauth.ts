@@ -374,7 +374,9 @@ export const mcpOAuth: Family = {
             if (entry) entry.status = down ? 503 : 200;
             const { status, tools } = await visit(one.token);
             const inside = one.active && one.good;
-            same(status, down ? 503 : inside ? 200 : 401, "Access");
+            // A valid token of an ended connection: signing in cannot help.
+            const refused = one.good ? 403 : 401;
+            same(status, down ? 503 : inside ? 200 : refused, "Access");
             if (!down && inside)
               same(
                 tools,

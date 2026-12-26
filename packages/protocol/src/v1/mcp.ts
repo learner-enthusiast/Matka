@@ -22,10 +22,12 @@ export const mcpScopes = {
   "matka:devices:read": "See assigned machines",
   "matka:sessions:read": "See assigned sessions and their progress",
   "matka:events:read": "See the events of assigned sessions",
+  "matka:logs:read": "Read what assigned sessions printed, if you keep it",
   "matka:inputs:read": "See what assigned sessions ask",
   "matka:messages:read": "Read messages in assigned sessions' mailboxes",
   "matka:messages:write": "Leave messages for sessions that accept them",
   "matka:inputs:reply": "Answer agents' questions with text",
+  "matka:prompts:send": "Send messages to sessions that take them any time",
   "matka:inputs:approve": "Approve permission requests",
   "matka:inputs:deny": "Deny permission requests",
   "matka:inputs:escalate": "Ask you to decide a request",
@@ -221,6 +223,8 @@ export const mcpAuditPageSchema = z.object({
 export const mcpDeviceSchema = machineSchema.extend({
   os: z.string(),
   lastSeenAt: time.nullable(),
+  /** Its daemon has a connection now. Says nothing about its agents. */
+  connected: z.boolean(),
 });
 export type McpDevice = z.infer<typeof mcpDeviceSchema>;
 export const sessionProgressSchema = z.object({
@@ -242,6 +246,8 @@ export const sessionProgressSchema = z.object({
     permission: z.boolean(),
     question: z.boolean(),
     idleMessage: z.boolean(),
+    /** While it works too. See `promptInputId` of the session. */
+    prompt: z.boolean(),
   }),
   /** Matka stores no conversation text yet. */
   transcript: z.literal("not_available"),

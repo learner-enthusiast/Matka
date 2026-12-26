@@ -19,6 +19,7 @@ import {
 } from "@matka/protocol";
 import type {
   ConnectionPrincipal,
+  EndedConnection,
   OAuthClients,
   OAuthVerifier,
   VerifiedOAuthToken,
@@ -129,12 +130,14 @@ export class McpConnectionService {
   /**
    * The grant behind an access token, if it is active now. Its scopes are
    * those that both the person and the token allow. Undefined for every token
-   * that gives no access, without a reason.
+   * that gives no access, without a reason. Only the person's own agent, with
+   * a valid token, learns that its connection ended. Signing in again would
+   * not help it.
    */
   async authenticate(
     accessToken: string,
     requestId?: string,
-  ): Promise<ConnectionPrincipal | undefined> {
+  ): Promise<ConnectionPrincipal | EndedConnection | undefined> {
     if (!this.verifier) throw new AppError("AUTH_UNAVAILABLE");
     let token: VerifiedOAuthToken | undefined;
     try {
@@ -147,13 +150,13 @@ export class McpConnectionService {
     if (!token || token.expiresAt * 1000 <= Date.now()) return undefined;
     const { clientId, scopes, subject } = token;
     const userId = await models.findUserIdByClerkId(this.db, subject);
-    const row =
-      userId &&
-      (await models.useConnection(this.db, {
-        userId,
-        oauthClientId: clientId,
-      }));
-    if (!row) return undefined;
+    if (!userId) return undefined;
+    const client = { userId, oauthClientId: clientId };
+    const row = await models.useConnection(this.db, client);
+    if (!row) {
+      const ended = await models.endedConnection(this.db, client);
+      return ended && { kind: "ended", ended };
+    }
     return {
       kind: "connection",
       ...{ connectionId: row.id, userId: row.userId, name: row.name },

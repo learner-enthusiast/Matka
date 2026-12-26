@@ -4,7 +4,10 @@ import { z } from "zod";
 export const redisUrlSchema = z
   .url({ protocol: /^rediss?$/u })
   // Jobs contain what people agreed to send, so an open Redis is refused.
-  .refine((value) => new URL(value).password !== "", "Redis needs a password");
+  .refine(
+    (value) => URL.canParse(value) && new URL(value).password !== "",
+    "Redis needs a password",
+  );
 
 /** Fails at once instead of collecting work in this process. */
 export const producerConnection = (url: string) =>

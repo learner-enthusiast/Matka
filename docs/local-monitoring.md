@@ -100,6 +100,8 @@ Claude Code activates only on an event that a prompt scheduled by the model did 
 
 ## Problems
 
+For the connection to the server, see [its states](device-connection.md).
+
 Start with `matka doctor`. It checks the agents, the hooks, the skill and the daemon.
 
 | Symptom                                     | What to do                                                                |

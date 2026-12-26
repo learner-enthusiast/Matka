@@ -95,6 +95,31 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
     expect(migrationMeta.rows[0]?.exists).toBe(true);
   });
 
+  it("survives losing a connection in the middle of a transaction", async () => {
+    const [one, other] = await Promise.all([
+      connectDisposable(disposable),
+      connectDisposable(disposable),
+    ]);
+    try {
+      const client = await one.pool.connect();
+      await client.query("BEGIN");
+      const { rows } = await client.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      // Without a listener, this would be an uncaught error of the process.
+      const lost = new Promise((resolve) => client.once("end", resolve));
+      await other.pool.query("SELECT pg_terminate_backend($1)", [rows[0]?.pid]);
+      await lost;
+      await expect(client.query("COMMIT")).rejects.toThrow();
+      client.release(true);
+      await expect(one.pool.query("SELECT 1")).resolves.toMatchObject({
+        rowCount: 1,
+      });
+    } finally {
+      await Promise.all([one.close(), other.close()]);
+    }
+  });
+
   it("is idempotent when migrations are reapplied", async () => {
     await runMigrations(disposable.connectionString);
     await runMigrations(disposable.connectionString);

@@ -53,7 +53,10 @@ const api = () => ({
   },
 });
 async function restart() {
-  daemon = await startDaemon({ home, sharing: { api, minIntervalMs: 1 } });
+  daemon = await startDaemon({
+    ...{ home, link: false },
+    sharing: { api, minIntervalMs: 1 },
+  });
   const { close } = daemon;
   onTestFinished(() => close());
 }

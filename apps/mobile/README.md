@@ -35,9 +35,9 @@ Not in the app: creating an account, signing in through Google or GitHub (use th
 ## How it behaves
 
 - Clerk's tokens are in the phone's encrypted store. Sessions, questions and unsent answers are only in memory.
-- One stream is open while the app is on screen, and none in the background. Coming back reads everything again.
+- One connection is open while the app is on screen, and none in the background. Coming back reads everything again.
 - An answer that could not be sent is never kept for later, since it could be wrong by then.
-- A person's data hangs on their account ID. Signing out or switching drops the stream, all content and every draft.
+- A person's data hangs on their account ID. Signing out or switching drops the connection, all content and every draft.
 - "Clear this phone" also works without a connection. It removes the tokens and restarts the app.
 
 ## Code

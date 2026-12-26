@@ -15,6 +15,7 @@ import {
   LATER_MS,
   listen,
   nothingRead,
+  type LiveConnection,
   type LiveState,
   type Reader,
   type Reading,
@@ -22,6 +23,8 @@ import {
 
 type Listener = (signal: Signal) => void;
 type Live = {
+  /** For following output. Absent until it was opened. */
+  connection: LiveConnection | undefined;
   state: LiveState;
   subscribe: (listener: Listener) => () => void;
   /** Unsent text by question. It ends with the page and the account. */
@@ -30,7 +33,7 @@ type Live = {
 const LiveContext = createContext<Live | undefined>(undefined);
 
 /**
- * One stream for the page. It is mounted below the key of the signed-in user,
+ * One connection for the page. It is mounted below the key of the signed-in user,
  * so signing out or switching accounts ends it and drops every draft.
  */
 export function LiveProvider({
@@ -39,15 +42,16 @@ export function LiveProvider({
   children,
 }: {
   url: string;
-  getToken: () => Promise<string | null>;
+  getToken: (fresh?: boolean) => Promise<string | null>;
   children: ReactNode;
 }) {
   const [state, setState] = useState<LiveState>("connecting");
+  const [connection, setConnection] = useState<LiveConnection>();
   const [listeners] = useState(() => new Set<Listener>());
   const [drafts] = useState(() => new Map<string, string[]>());
   useEffect(() => {
     const abort = new AbortController();
-    void listen({
+    const opened = listen({
       url,
       getToken,
       signal: abort.signal,
@@ -59,22 +63,25 @@ export function LiveProvider({
           for (const listener of [...listeners]) listener(signal);
       },
     });
+    setConnection(opened);
     return () => {
       abort.abort();
     };
   }, [url, getToken, listeners]);
+  // The same one as long as the provider lives, so a change of the state does
+  // not make every reader start over.
+  const subscribe = useCallback(
+    (listener: Listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    [listeners],
+  );
   const live = useMemo(
-    () => ({
-      state,
-      drafts,
-      subscribe: (listener: Listener) => {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    }),
-    [state, drafts, listeners],
+    () => ({ state, drafts, connection, subscribe }),
+    [state, drafts, connection, subscribe],
   );
   return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
 }

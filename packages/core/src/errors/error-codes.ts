@@ -13,6 +13,7 @@ export const errorMessages = {
   PAYLOAD_TOO_LARGE: "Request too large",
   RATE_LIMITED: "Too many attempts",
   AUTH_UNAVAILABLE: "Authentication is not configured",
+  UNAVAILABLE: "Temporarily unavailable",
   INTERNAL_ERROR: "Internal server error",
 } as const;
 

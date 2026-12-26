@@ -24,18 +24,21 @@ export function AccountProvider({
   client,
 }: {
   config: Config;
-  getToken: () => Promise<string | null>;
+  getToken: (fresh?: boolean) => Promise<string | null>;
   children: ReactNode;
   /** Injected by tests. */
   client?: Api;
 }) {
-  const token = useCallback(() => within(TOKEN_MS, getToken()), [getToken]);
+  const token = useCallback(
+    (fresh = false) => within(TOKEN_MS, getToken(fresh)),
+    [getToken],
+  );
   const api = useMemo(
     () => client ?? createClient(config.trpcUrl, token, { fetch: strictFetch }),
     [client, config.trpcUrl, token],
   );
   return (
-    <LiveProvider url={config.streamUrl} getToken={token}>
+    <LiveProvider url={config.liveUrl} getToken={token}>
       <WithQuestions api={api}>{children}</WithQuestions>
     </LiveProvider>
   );

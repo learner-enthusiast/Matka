@@ -92,6 +92,13 @@ export function sessionState(session: SessionSummary): string {
   return statusWords[session.status];
 }
 
+export const machineWords = (session: SessionSummary) =>
+  session.machine.revoked
+    ? "access revoked"
+    : session.machineConnected
+      ? "connected"
+      : "not connected";
+
 const tools: Record<ToolCategory, string> = {
   shell: "a command",
   read: "a file read",
@@ -137,6 +144,7 @@ export function eventWords(event: RunEventBody): string {
 export function requestTitle(request: InterventionRequest): string {
   if (request.kind === "question") return "Asks a question";
   if (request.kind === "reply") return "Is idle and can take a message";
+  if (request.kind === "prompt") return "Message to the agent";
   return {
     shell: "Wants to run a command",
     read: "Wants to read a file",
@@ -157,7 +165,7 @@ const reasonWords: Record<CancelReason, string> = {
   remote_off: "Remote answers were turned off on the machine.",
   daemon_stopped: "The Matka daemon stopped.",
   receiver_gone: "The agent stopped waiting.",
-  timed_out: "The agent stopped waiting.",
+  timed_out: "It took too long.",
   access_revoked: "The machine's access was revoked.",
 };
 export const reasonText = (reason: CancelReason | null) =>
@@ -207,9 +215,12 @@ const offerWords: Partial<typeof auditWords> = {
   requested: "Possible, the session is idle",
   cancelled: "No longer possible",
   expired: "No longer possible",
+  answered: "You sent it",
 };
 export const auditText = ({ kind, action, actor }: AuditEntry) =>
-  (actor === "supervisor" ? "A connected agent answered" : undefined) ??
+  (actor === "supervisor"
+    ? `A connected agent ${kind === "reply" ? "sent it" : "answered"}`
+    : undefined) ??
   (kind === "reply" ? offerWords[action] : undefined) ??
   auditWords[action];
 export const kindWords: Record<AuditEntry["kind"], string> = {
@@ -227,6 +238,40 @@ export const decisionNotes: Record<DecideOutput["status"], string> = {
   expired: "",
   cancelled: "",
   unavailable: "The session can no longer be reached. ",
+};
+
+/** What a message that the agent did not ask for does, and when. */
+export function promptHelp({
+  agent,
+  status,
+}: Pick<SessionSummary, "agent" | "status">): string {
+  const name = agentNames[agent];
+  const working = status === "working" || status === "waiting_for_input";
+  const when =
+    agent === "codex"
+      ? working
+        ? "It joins the turn that is running."
+        : "It starts a new turn."
+      : working
+        ? "Claude gets it after its next tool or at the end of its turn."
+        : "Claude is not working now. It gets this once it works again, or not at all after an hour.";
+  return `${name} did not ask for this. ${when} It approves nothing.`;
+}
+/** Which agent exactly gets it, and what may delay it. */
+export function promptTarget(session: SessionSummary): string {
+  const to = `To ${sessionName(session)} on ${session.machine.name}.`;
+  return session.machineConnected
+    ? to
+    : `${to} The machine is not connected, so the message waits until it is back, for an hour at most.`;
+}
+export const promptRefused =
+  "This session takes no messages. To allow them, run “matka remote <session> --prompts” on its machine.";
+/** Why a message was not taken, when the person should send it again. */
+export const promptNotes: Partial<Record<DecideOutput["status"], string>> = {
+  already_answered: "Another message was sent just before. Send yours again.",
+  expired: "It was too late for this one. Send it again.",
+  cancelled: "The session does not take messages any more.",
+  unavailable: "The session does not take messages any more.",
 };
 
 /** Why a message cannot be sent, or nothing. */

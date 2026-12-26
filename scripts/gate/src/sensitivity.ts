@@ -59,7 +59,7 @@ const defects: readonly Defect[] = [
   {
     ...{ family: "state", what: "a second answer is delivered", file: book },
     ...{
-      from: 'entry.state === "delivering")\n            return "duplicate"',
+      from: 'entry.state !== "open")\n            return "duplicate"',
       to: 'false)\n            return "duplicate"',
     },
   },
@@ -125,7 +125,10 @@ const defects: readonly Defect[] = [
       what: "the owner hears nothing of reports",
       file: service,
     },
-    ...{ from: "this.signals.users.emit(", to: "void (" },
+    ...{
+      from: "tell(...questionChange({ userId, deviceId, runId: found.runId, id }, false));",
+      to: "",
+    },
   },
   {
     ...{ family: "mcp-protocol", what: "text can hide its direction" },

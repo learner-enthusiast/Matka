@@ -76,11 +76,12 @@ Services and middleware throw `AppError` with a code from `packages/core`. Expec
 | `PAYLOAD_TOO_LARGE` | 413 `payload_too_large` | `PAYLOAD_TOO_LARGE`     |
 | `RATE_LIMITED`      | 429 `rate_limited`      | `TOO_MANY_REQUESTS`     |
 | `AUTH_UNAVAILABLE`  | 503 `auth_unavailable`  | `SERVICE_UNAVAILABLE`   |
+| `UNAVAILABLE`       | 503 `unavailable`       | `SERVICE_UNAVAILABLE`   |
 | `INTERNAL_ERROR`    | 500, generic message    | `INTERNAL_SERVER_ERROR` |
 
 - HTTP errors have the body `{"error": "…"}`. `middleware/error.middleware.ts` in `apps/server` is the only place that builds them. It also covers Hono's own exceptions, without repeating their messages.
 - tRPC keeps its native envelope. `middleware/error.middleware.ts` in `packages/trpc` converts `AppError`, and the formatter in `trpc.ts` hides internal messages.
-- Anything that is not an `AppError` is a fault. Clients get a generic 500, and the cause is logged once.
+- Anything that is not an `AppError` is a fault. Clients get a generic 500, and the cause is logged once. A lost connection, to PostgreSQL for example, is an outage and becomes `UNAVAILABLE`, so clients know that trying again can help. It is logged too.
 
 `AppError.message` is public. Put private detail in `cause` or `metadata`, which are never sent.
 

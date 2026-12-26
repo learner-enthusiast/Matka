@@ -243,7 +243,9 @@ function Request({
         ))}
       </View>
     );
-  return decision?.kind === "reply" ? <Answer text={decision.text} /> : null;
+  return decision?.kind === "reply" || decision?.kind === "prompt" ? (
+    <Answer text={decision.text} />
+  ) : null;
 }
 
 type ControlProps = {

@@ -1,6 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { readdirSync, statSync } from "node:fs";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { connectDatabase, runMigrations, type DatabaseHandle } from "@matka/db";
@@ -25,6 +26,30 @@ async function assertFree(port: number) {
   await new Promise((done) => probe.close(done));
 }
 
+/** An older build would prove something about code that is no longer there. */
+function assertBuilt() {
+  const newest = (path: string): number =>
+    readdirSync(path, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile() && !/\.test\./u.test(file.name))
+      .reduce(
+        (latest, { parentPath, name }) =>
+          Math.max(latest, statSync(join(parentPath, name)).mtimeMs),
+        0,
+      );
+  for (const [built, ...sources] of [
+    ["apps/web/.next/BUILD_ID", "apps/web/app", "packages/client/src"],
+    ["apps/server/dist", "apps/server/src"],
+    ["apps/cli/dist", "apps/cli/src"],
+    ["packages/services/dist", "packages/services/src"],
+    ["packages/protocol/dist", "packages/protocol/src"],
+  ] as const) {
+    const path = join(repo, built);
+    const at = statSync(path).isFile() ? statSync(path).mtimeMs : newest(path);
+    if (sources.some((source) => newest(join(repo, source)) > at))
+      throw new Error(`${built} is older than its sources. Run pnpm build.`);
+  }
+}
+
 /**
  * The real server and dashboard, with a PostgreSQL container of its own. Every
  * resource carries the run's name, and only those are ever removed.
@@ -32,6 +57,9 @@ async function assertFree(port: number) {
 export class Stack {
   readonly container: string;
   private url = "";
+  /** With an image of the worker, everything passes Redis and two of them. */
+  private readonly image = process.env["LAB_WORKER_IMAGE"];
+  private redisUrl = "";
   private server: ChildProcess | undefined;
   private web: ChildProcess | undefined;
   readonly logs: string[] = [];
@@ -46,13 +74,17 @@ export class Stack {
     this.container = `matka-lab-${run}`;
   }
   async start() {
+    assertBuilt();
     await assertFree(4000);
     await assertFree(3001);
     const port = await freePort();
     const password = randomBytes(12).toString("hex");
+    if (this.image)
+      docker("network", "create", "--label", this.label, this.container);
     docker(
       ...["run", "-d", "--name", this.container],
-      ...["--label", `matka.lab=${this.container}`],
+      ...(this.image ? ["--network", this.container] : []),
+      ...["--label", this.label],
       ...["-p", `127.0.0.1:${String(port)}:5432`, "--memory", "1g"],
       ...["-e", `POSTGRES_PASSWORD=${password}`, "postgres:17"],
     );
@@ -60,6 +92,7 @@ export class Stack {
     await this.databaseReady();
     await runMigrations(this.url);
     await this.connect();
+    if (this.image) await this.startWorkers(this.image, password);
     await this.startServer();
     this.web = spawn(
       process.execPath,
@@ -76,6 +109,38 @@ export class Stack {
       async () => (await fetch(WEB).catch(() => undefined))?.ok ?? false,
       40_000,
     );
+  }
+  private get label() {
+    return `matka.lab=${this.container}`;
+  }
+  private async startWorkers(image: string, password: string) {
+    const port = await freePort();
+    const start = (name: string, ...args: string[]) =>
+      docker(
+        ...["run", "-d", "--name", `${this.container}-${name}`],
+        ...["--label", this.label, "--network", this.container],
+        ...["--network-alias", name, ...args],
+      );
+    start(
+      ...(["redis", "-p", `127.0.0.1:${String(port)}:6379`] as const),
+      ...["--memory", "512m", "redis:7.4", "redis-server"],
+      ...["--requirepass", password, "--maxmemory-policy", "noeviction"],
+    );
+    this.redisUrl = `redis://:${password}@127.0.0.1:${String(port)}`;
+    const inside = `postgresql://postgres:${password}@${this.container}:5432/postgres`;
+    for (const name of ["worker-1", "worker-2"])
+      start(
+        ...([name, "--memory", "256m", "--read-only"] as const),
+        ...["--cap-drop", "ALL", "-e", `DATABASE_URL=${inside}`],
+        ...["-e", `REDIS_URL=redis://:${password}@redis:6379`, image],
+      );
+  }
+  /** What the workers wrote, and how many batches they stored. */
+  workerLogs(): string {
+    if (!this.image) return "";
+    return ["worker-1", "worker-2"]
+      .map((name) => docker("logs", `${this.container}-${name}`))
+      .join("\n");
   }
   async databaseReady() {
     await until(
@@ -108,6 +173,7 @@ export class Stack {
       env: {
         ...process.env,
         ...{ DATABASE_URL: this.url, PORT: "4000", LOG_LEVEL: "debug" },
+        ...(this.redisUrl ? { REDIS_URL: this.redisUrl } : {}),
         ...{ MATKA_WEB_ORIGIN: WEB, MATKA_ALLOWED_WEB_ORIGINS: WEB },
         MATKA_DEVICE_POLL_INTERVAL_SECONDS: "1",
         MATKA_NATIVE_CLIENTS: String(this.native),
@@ -163,14 +229,13 @@ export class Stack {
     await (this.database as DatabaseHandle | undefined)
       ?.close()
       .catch(() => undefined);
-    try {
-      docker("rm", "-f", "-v", this.container);
-    } catch {
-      // It was never created.
-    }
-    const left = docker(
-      ...["ps", "-a", "-q", "--filter", `label=matka.lab=${this.container}`],
-    );
+    const mine = ["-a", "-q", "--filter", `label=${this.label}`];
+    const created = docker("ps", ...mine)
+      .split("\n")
+      .filter(Boolean);
+    if (created.length) docker("rm", "-f", "-v", ...created);
+    if (this.image) docker("network", "rm", this.container);
+    const left = docker("ps", ...mine);
     return { container: this.container, removed: left === "" };
   }
 }

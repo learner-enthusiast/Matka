@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { ago, deadline, moment, osName, problem } from "@matka/client";
 import { colors } from "@matka/design-tokens";
-import type { DeviceView } from "@matka/protocol";
+import type { ListedDevice } from "@matka/protocol";
 import { useAccount } from "../lib/account";
 import { advice } from "../lib/api";
 import { useScreenResource } from "../lib/live";
@@ -58,11 +59,12 @@ function Device({
   now,
   reload,
 }: {
-  device: DeviceView;
+  device: ListedDevice;
   now: number;
   reload: () => Promise<void>;
 }) {
   const { api } = useAccount();
+  const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -89,6 +91,11 @@ function Device({
           {osName(device.os)}, CLI {device.cliVersion}
         </Muted>
         <Muted>
+          {device.revokedAt
+            ? ""
+            : device.connected
+              ? "Connected. "
+              : "Not connected. "}
           {device.lastSeenAt
             ? `Last seen ${ago(device.lastSeenAt, now)}`
             : "Not seen yet"}
@@ -99,6 +106,14 @@ function Device({
           </Text>
         ) : null}
       </View>
+      <Button
+        title="Activity"
+        accessibilityLabel={`Activity of ${device.name}`}
+        className="self-start"
+        onPress={() => {
+          router.push(`/activity/${device.id}`);
+        }}
+      />
       {device.revokedAt ? null : confirming ? (
         <View className="gap-3">
           <Text className="text-body text-foreground">

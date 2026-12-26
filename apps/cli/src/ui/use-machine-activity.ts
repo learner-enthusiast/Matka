@@ -13,6 +13,7 @@ export type MachineFeed =
   | {
       state: "running";
       status: LocalResult<"status">;
+      readAt: number;
       entries: readonly Activity[];
     };
 
@@ -36,7 +37,11 @@ export function useMachineActivity(context: Context, wanted: boolean) {
         const after = entries.at(-1)?.n ?? 0;
         const next = await client.request("activity", { after }, { signal });
         entries = [...entries, ...next.entries].slice(-MAX_ACTIVITY);
-        if (!signal.aborted) setFeed({ state: "running", status, entries });
+        if (!signal.aborted)
+          setFeed({
+            ...{ state: "running", status, entries },
+            readAt: Date.now(),
+          });
       } catch (error) {
         if (signal.aborted) return;
         const absent =

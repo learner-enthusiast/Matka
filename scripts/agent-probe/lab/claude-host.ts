@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { JsonProcess, until, type Bench, type Json } from "./bench.ts";
+import { JsonProcess, REAL, until, type Bench, type Json } from "./bench.ts";
 
 export const events = [
   ...["SessionStart", "UserPromptSubmit", "UserPromptExpansion"],
@@ -50,8 +50,12 @@ export class ClaudeHost extends JsonProcess {
       ],
       options.project ?? bench.project,
       {
-        ANTHROPIC_BASE_URL: modelUrl,
-        ANTHROPIC_API_KEY: "synthetic",
+        ...(REAL
+          ? {}
+          : {
+              ANTHROPIC_BASE_URL: modelUrl,
+              ANTHROPIC_API_KEY: "synthetic",
+            }),
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
         ENABLE_TOOL_SEARCH: "false",
         ...options.env,

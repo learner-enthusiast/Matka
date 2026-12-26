@@ -1,6 +1,6 @@
 # Terminal output
 
-Matka can keep what a [managed run](managed-runs.md) prints, on your computer. It is off until you turn it on for one run. The way to a server exists and is tested, but no version of Matka can use it yet, because the connection that will carry it comes later.
+Matka can keep what a [managed run](managed-runs.md) prints, on your computer. It is off until you turn it on for one run. A second choice sends it to your account, where you can follow it in the dashboard and the phone app.
 
 ## Use it
 
@@ -11,7 +11,7 @@ Matka can keep what a [managed run](managed-runs.md) prints, on your computer. I
 | `matka logs <run>`                    | Prints the last 200 lines. In the interface, `/logs` follows them |
 | `matka logs <run> keep`, `pause`      | Starts keeping it now, or stops for a while                       |
 | `matka logs <run> delete --yes`       | Deletes what was kept, and stops                                  |
-| `matka logs <run> upload`, `unupload` | Will send new output to your account. Refused for now             |
+| `matka logs <run> upload`, `unupload` | Sends new output to your account, or stops                        |
 
 Matka refuses these commands in a shell that belongs to an agent.
 
@@ -43,7 +43,7 @@ They are never mixed. Output is not used to guess what an agent does. Status, qu
 ## How it works
 
 ```
-agent ─► private tmux ─► receiver ─► logs.db ─► daemon ─┈ phase 3 ┈► gateway ─► Redis ─► worker ─► PostgreSQL
+agent ─► private tmux ─► receiver ─► logs.db ─► daemon ─► connection ─► gateway ─► Redis ─► worker ─► PostgreSQL
               pipe-pane    cleans     0600      batches               checks     queue    stores      receipt
 ```
 
@@ -64,7 +64,7 @@ One receiver for each run reads the output from tmux, cleans it and writes it to
 
 ### On the server
 
-- **Gateway** (`apps/server/src/realtime/batch-ingress.ts`). Checks the content, the credential, the consent and the rate of each machine, then passes the batch to Redis. It holds none itself. It is not connected to a socket yet.
+- **Gateway** (`apps/server/src/realtime/batch-ingress.ts`). Checks the content, the credential, the consent and the rate of each machine, then passes the batch to Redis. It holds none itself. [The connection of the machine](device-connection.md) brings them.
 - **Queue** (`packages/queue`). Three BullMQ queues: `critical` for events that people wait for, `events` and `terminal`. The bytes in each are limited to 32, 64 and 128 MiB. If one is full or Redis is away, the machine keeps the batch.
 - **Worker** (`apps/worker`). Takes a batch when it has room, checks everything again and stores it in one transaction. Then it announces the result through PostgreSQL. If that is lost, the machine asks and gets the stored receipt.
 - **Receipt.** One batch is one row in `transcript_entries`, with its ID, digest and position. So the receipt and the content cannot be stored apart. No table or column was added.
@@ -77,18 +77,62 @@ Redis is a queue, not a record. If it loses everything, the machines send it aga
 
 Sending needs three choices: the session is shared, `upload` for this run, and "terminal output" in the account's settings, which is off at first. The worker checks again, so a batch on its way is refused after you change your mind. `unupload`, `unshare`, `untrack` and `logout` stop it and delete what was not sent. Earlier output is never sent.
 
-Only the owner can read it, page by page, through `sessions.terminal`. There is no screen for it yet. Connected agents cannot read it. `sessions.removeTerminal` deletes the text, and so does the worker after the account's number of days, 30 at first. One empty row for each stream stays, so that a late repeat cannot bring the text back.
+Only the owner can read it, and [connected agents](mcp/README.md#permissions) to which the owner gave the scope `matka:logs:read`. `sessions.removeTerminal` deletes the text, and so does the worker after the account's number of days, 30 at first. One empty row for each stream stays, so that a late repeat cannot bring the text back.
+
+### On the page and the phone
+
+A session's page shows its output under **Terminal**, and the phone app behind **Terminal output**.
+
+- It is drawn by a terminal emulator without a screen, `@xterm/headless`, and shown as plain text with colors. So what a program prints cannot become a link, a picture, a script or an access to the clipboard. There is no way to type.
+- Each start of a program is a stream of its own. They are never mixed, and up to five can be chosen on the page.
+- The server sends it over [the page's connection](remote-answers.md#how-pages-stay-current), from a position in the database. After a break it goes on from there, without a gap or a repetition. It checks the rights at every step.
+- A page that is slower than the output skips to the newest part, and older output can be loaded. Where output is missing, the text says why.
+- **Pause** stops the sending, and **Follow** goes on where it stopped. The filter works on what the page has.
+- **Delete…** removes what the server stored for this session.
+
+| Limit                           | Value             |
+| ------------------------------- | ----------------- |
+| Lines on the page               | Newest 500        |
+| Pieces kept to draw it again    | 200               |
+| Sessions followed by one page   | 4                 |
+| One answer to a connected agent | 20,000 characters |
 
 ## Run the queue and the worker
 
-They are optional, because nothing sends batches yet. Set `REDIS_PASSWORD` and `REDIS_URL` in `.env`, as in `.env.example`.
+Production needs both. For development, set `REDIS_PASSWORD` and `REDIS_URL` in `.env`, as in `.env.example`. A development server without `REDIS_URL` stores batches itself, without a queue.
 
 ```sh
 pnpm queue:up      # Redis 7.4 on 127.0.0.1, with a password and a named volume
 pnpm dev:worker
 ```
 
-`WORKER_CRITICAL_CONCURRENCY`, `WORKER_EVENTS_CONCURRENCY`, `WORKER_TERMINAL_CONCURRENCY` and `WORKER_DATABASE_CONNECTIONS` default to 2, 3, 5 and 10. The worker refuses a Redis without a password. SIGTERM lets running jobs finish.
+`WORKER_COMMAND_CONCURRENCY`, `WORKER_CRITICAL_CONCURRENCY`, `WORKER_EVENTS_CONCURRENCY`, `WORKER_TERMINAL_CONCURRENCY` and `WORKER_DATABASE_CONNECTIONS` default to 4, 2, 3, 5 and 10. The worker refuses a Redis without a password. SIGTERM lets running jobs finish.
+
+### In Docker
+
+```sh
+docker build -f apps/worker/Dockerfile -t matka-worker .
+docker run -d --restart unless-stopped --read-only --cap-drop ALL \
+  -e DATABASE_URL -e REDIS_URL matka-worker
+```
+
+The image has no root user and no `.env` file, and needs about 45 MB of memory. Several may run at once. Give it at least 10 seconds to stop.
+
+### When something breaks
+
+A machine keeps every batch in SQLite until PostgreSQL has it, so a failure costs time and no output. `apps/server/test/live/worker-containers.ts` checks that with three worker containers and 40 simulated machines. Every line has to arrive once and in order. Results of 2026-12-26:
+
+| What breaks while output is flowing     | All of it stored after |
+| --------------------------------------- | ---------------------- |
+| One worker is killed                    | 59 s                   |
+| All three are killed for 3 seconds      | 68 s                   |
+| Redis is killed for 2 seconds           | 10 s                   |
+| PostgreSQL is killed for 2 seconds      | 13 s                   |
+| One worker has no network for 5 seconds | 10 s                   |
+| One worker is frozen for 45 seconds     | 47 s                   |
+| One worker is stopped with SIGTERM      | 12 s                   |
+
+The times include 2,400 new batches. A killed worker's jobs wait until its lock ends, which takes 30 to 60 seconds. Only the machines with such a job wait that long.
 
 Measured on one computer with PostgreSQL and Redis in containers, on 2026-12-26, for 100 streams:
 
@@ -111,6 +155,6 @@ pnpm --filter @matka/server test
 pnpm --filter @matka/agent-probe lab claude slowKeptOutput   # the real agent, also with codex
 ```
 
-Tests that need Redis or PostgreSQL are skipped without them. The path from a machine's file to PostgreSQL is tested with a connection inside the process that loses, delays and repeats messages. A real socket is not tested, because there is none yet.
+Tests that need Redis or PostgreSQL are skipped without them. The path from a machine's file to PostgreSQL is tested twice: with a connection inside the process that loses, delays and repeats messages, and with a real daemon, socket, worker and an outage.
 
 Limits: rates are counted in each gateway process. A machine's clock sets the times of its output. macOS is untested.

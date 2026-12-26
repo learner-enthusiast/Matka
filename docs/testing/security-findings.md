@@ -75,3 +75,27 @@ Also reviewed by the implementer. No critical or high finding is known to be ope
 | A connection cannot prove which agent session is calling              | Low      | It would need a bridge on the machine                                                          |
 | Tokens lie in the agents' own storage                                 | Low      | They end after about a day, work only for one connection, and can be revoked                   |
 | Two agents that poll on their own can answer each other without end   | Low      | Mailboxes and changes are limited, and the owner can revoke either one                         |
+
+## The connection of a machine, 2026-12-26
+
+Also reviewed by the implementer. No critical or high finding is known to be open. How it works is in [the connection of a machine](../device-connection.md). The evidence is `apps/server/test/link.integration.test.ts` and `commands.integration.test.ts` there, unless something else is named.
+
+| Risk                                                  | What prevents it                                                                                          | Evidence                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Someone without a credential is upgraded first        | Everything is decided before 101. Fifteen kinds of wrong requests got none, over TLS                      | "says 101 to nobody else"                        |
+| A credential reaches a false server                   | Certificates and names are checked, no redirect is followed, plain HTTP only on this computer             | A foreign authority and a wrong name got nothing |
+| A token in an address, log or status                  | Header only. An address with a query is refused without a look at it                                      | Logs and status are searched                     |
+| A browser of the owner is used to connect             | Any `Origin` is refused, and a cookie is no credential                                                    | Same test                                        |
+| One machine speaks for another                        | The device comes from the credential. IDs of others are answered like unknown ones                        | "nobody reaches the questions"                   |
+| Access ends while connected                           | Signal at once, all connections each minute, and the database at every use                                | "access that ends"                               |
+| Revoked between the check and the upgrade             | The connection listens for revocation first and then reads the credential again                           | `apps/server/test/device-socket.test.ts`         |
+| An old connection still acts                          | A random generation for each, newest wins, and what arrives over the old one is ignored                   | "the newest connection counts"                   |
+| Forged jobs in Redis                                  | Redis needs a password. Jobs are parsed, and owner, consent and state are checked again before each write | "with every right checked"                       |
+| A command is applied twice or after its time          | Same ID, receipt on disk first, expiry checked at each step, nothing unclear is repeated                  | Delivery tests, `delivery` family                |
+| Flooding by handshakes, frames or a reader that stops | Limits for address, machine, handshakes under way, frame size, frames a minute and unread bytes           | Socket tests, load of 1,000 machines             |
+
+| Finding                                                          | Severity | Why, and what would help                                                                                                    |
+| ---------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Behind a proxy, refused credentials are counted for the proxy    | Medium   | After 300 in a minute nobody new can connect until it is over. Existing connections stay. The proxy has to limit by address |
+| A copied credential can push the real machine off its connection | Medium   | Both replace each other and say so. Revoking ends both. Binding to a key would help                                         |
+| An expired credential can stay connected for up to a minute      | Low      | It can do nothing in that time, since every use is checked                                                                  |

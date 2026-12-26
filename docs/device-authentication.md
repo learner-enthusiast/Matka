@@ -2,12 +2,12 @@
 
 Matka has two separate kinds of identity:
 
-|            | Person                                | Machine                                                   |
-| ---------- | ------------------------------------- | --------------------------------------------------------- |
-| Credential | Clerk session token, about 60 seconds | Matka device token (`matka_dev_…`), 90 days               |
-| Issued by  | Clerk                                 | Matka, after a person approves the machine                |
-| Used by    | Web app, through tRPC                 | CLI, through `/v1/device/*`                               |
-| Stored in  | Clerk's browser SDK                   | A private file on the machine. The server keeps a digest. |
+|            | Person                                | Machine                                                                     |
+| ---------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| Credential | Clerk session token, about 60 seconds | Matka device token (`matka_dev_…`), 90 days                                 |
+| Issued by  | Clerk                                 | Matka, after a person approves the machine                                  |
+| Used by    | Web app, through tRPC                 | CLI over `/v1/device/*`, daemon over its [connection](device-connection.md) |
+| Stored in  | Clerk's browser SDK                   | A private file on the machine. The server keeps a digest.                   |
 
 Neither credential works in place of the other. Clerk also offers an OAuth device flow. Matka does not use it, because each machine needs its own name, approval and revocation.
 
@@ -32,11 +32,12 @@ Open the web app at `http://localhost:3000`. The dev server is started with that
 | `MATKA_DEVICE_CODE_PEPPER`           |                                            | 32 or more random bytes in hex or base64. Changing it invalidates pending codes only.                            |
 | `MATKA_WEB_ORIGIN`                   | `http://localhost:3000`                    | Origin in pairing links. Required, and HTTPS, in production.                                                     |
 | `MATKA_ALLOWED_WEB_ORIGINS`          | Both local names in development, else none | Extra browser origins, separated by commas                                                                       |
+| `REDIS_URL`                          |                                            | The queue for [machines](device-connection.md#running-it). Required in production                                |
 | `MATKA_NATIVE_CLIENTS`               | `false`                                    | `true` also accepts the [phone app](#phone-app)                                                                  |
 | `MATKA_MCP_URL`                      |                                            | Public address of `/mcp` for [connected agents](mcp/README.md). HTTPS outside development. Without it MCP is off |
 | `MATKA_DEVICE_AUTH_TTL_SECONDS`      | 600                                        | 60 to 1800                                                                                                       |
 | `MATKA_DEVICE_POLL_INTERVAL_SECONDS` | 5                                          | 1 to 30                                                                                                          |
-| `MATKA_DEVICE_TOKEN_TTL_DAYS`        | 90                                         | 1 to 365. Expired machines must pair again.                                                                      |
+| `MATKA_DEVICE_TOKEN_TTL_DAYS`        | 90                                         | 1 to 365. Renewed in its last third.                                                                             |
 
 With no authentication values set, a development server starts and logs `authentication disabled`. Protected routes then return 503. A partial or invalid setup stops startup. `NODE_ENV=production` always requires a complete one. No variable or header can turn on a test identity.
 
@@ -84,6 +85,21 @@ stateDiagram-v2
 
 The server cannot show a token twice. If the connection drops after redemption, the CLI reports that the credential never arrived. Run `matka login` again. The new approval revokes the lost credential. You can also revoke the machine on the Devices page.
 
+## When access runs out
+
+| Who             | Lasts                                         | Before the end                                              | After the end                                                                                                      |
+| --------------- | --------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Machine         | 90 days                                       | The daemon renews it in the last third. Nobody has to act   | It says that access has expired. Agents ask at their own terminal. Pair again, then share the sessions again       |
+| Browser         | About a minute, renewed by Clerk              | A token that ran out on the way is replaced once, unnoticed | The page says that the session has ended                                                                           |
+| Phone app       | The same                                      | The same                                                    | The same                                                                                                           |
+| Connected agent | About a day, and the connection 1 to 365 days | The agent renews the token itself                           | A token: 401, and the agent signs in again. The connection: 403 with the reason, because signing in would not help |
+
+**Renewal of a machine.** The daemon looks when it starts and every hour. In the last 30 days it makes a new token, saves it next to the current one and sends only its SHA-256 digest to `POST /v1/device/renew`. The server agrees in the last third of the token's life. The old token works until the new one has connected, and then ends. A lost reply or a crash at any point therefore locks nobody out, and repeating the request changes nothing. Shared sessions, consent and stored events stay, because the pairing is the same.
+
+A machine that was off past the end of its access cannot renew it and has to be paired again. Revoking a machine ends all its tokens, including a renewed one that it has not used yet. The server alone decides what has expired, so a wrong clock on the machine locks nobody out.
+
+If the server's database is away, everybody gets 503 `unavailable`, never 401, so nobody is signed out by an outage.
+
 ## API
 
 Requests and responses are defined in `@matka/protocol`. Errors have the form `{"error":"code"}`.
@@ -94,6 +110,7 @@ Requests and responses are defined in `@matka/protocol`. Errors have the form `{
 | `POST /v1/device-auth/poll`            | Device code    | See below                                                                                        |
 | `GET /v1/device/me`                    | Device token   | 200 with the device and credential expiry. Updates last seen, as do shared events and questions. |
 | `POST /v1/device/logout`               | Device token   | 200. Revokes this machine and all its credentials.                                               |
+| `POST /v1/device/renew`                | Device token   | 200 `renewed` with the new expiry, or `early`. Takes the digest of the next token.               |
 | `POST /v1/events`, `POST /v1/runs/end` | Device token   | See [sharing sessions](event-ingestion.md#server-side)                                           |
 
 | Poll status        | HTTP | CLI action                     |
@@ -106,7 +123,7 @@ Requests and responses are defined in `@matka/protocol`. Errors have the form `{
 | `expired`          | 410  | Stop                           |
 | `cancelled`        | 410  | Stop                           |
 
-Other failures are 400 `invalid_request` (also used for unknown device codes), 401 `unauthorized`, 413 `payload_too_large`, 429 `rate_limited` and 503 `auth_unavailable`.
+Other failures are 400 `invalid_request` (also used for unknown device codes), 401 `unauthorized`, 413 `payload_too_large`, 429 `rate_limited`, 503 `auth_unavailable` and 503 `unavailable`, when trying again later can help.
 
 Signed-in tRPC procedures are `deviceAuth.lookup`, `deviceAuth.approve`, `deviceAuth.deny`, `devices.list` and `devices.revoke`. Lookup is a mutation so that the human code travels in the body and not in a URL. `health` stays public.
 

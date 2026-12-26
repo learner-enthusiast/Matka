@@ -11,7 +11,7 @@ import { bearerToken } from "../utils/bearer-token.ts";
  */
 export function mcpAuth(
   connections: Pick<McpConnectionService, "authenticate">,
-  endpoint: Pick<McpEndpoint, "challenge">,
+  endpoint: Pick<McpEndpoint, "challenge" | "ended">,
 ): MiddlewareHandler<McpEnv> {
   return async (c, next) => {
     const token = bearerToken(c.req.header("authorization"));
@@ -21,6 +21,7 @@ export function mcpAuth(
       c.get("requestId"),
     );
     if (!connection) return endpoint.challenge("invalid");
+    if (connection.kind === "ended") return endpoint.ended(connection.ended);
     c.set("connection", connection);
     await next();
     return undefined;

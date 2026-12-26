@@ -12,6 +12,7 @@ export const configSchema = z
       .refine((value) => /^postgres(?:ql)?:\/\//u.test(value)),
     REDIS_URL: redisUrlSchema,
     LOG_LEVEL: z.enum(logLevels).default("info"),
+    WORKER_COMMAND_CONCURRENCY: count(4),
     WORKER_CRITICAL_CONCURRENCY: count(2),
     WORKER_EVENTS_CONCURRENCY: count(3),
     WORKER_TERMINAL_CONCURRENCY: count(5),
@@ -24,6 +25,7 @@ export const configSchema = z
     logLevel: value.LOG_LEVEL,
     connections: value.WORKER_DATABASE_CONNECTIONS,
     concurrency: {
+      commands: value.WORKER_COMMAND_CONCURRENCY,
       critical: value.WORKER_CRITICAL_CONCURRENCY,
       events: value.WORKER_EVENTS_CONCURRENCY,
       terminal: value.WORKER_TERMINAL_CONCURRENCY,

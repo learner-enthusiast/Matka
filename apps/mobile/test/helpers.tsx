@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { act, render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Api } from "@matka/client";
+import { fakeLive } from "@matka/client/testing";
 import type {
   InterventionView,
+  LiveMessage,
   SessionSummary,
-  Signal,
   TimelineEvent,
 } from "@matka/protocol";
 import { AccountProvider } from "../src/lib/account";
@@ -27,6 +28,7 @@ export const session = (
   ...{ status: "working", tracking: "active", stale: false },
   ...{ startedAt: at(-600), lastEventAt: at(-30) },
   ...{ endedAt: null, endReason: null, waiting: 0, lastEvent: null },
+  ...{ promptInputId: null, machineConnected: true },
   ...more,
 });
 export const question = (
@@ -60,16 +62,23 @@ export type Fake = {
   questions: InterventionView[];
   events: TimelineEvent[];
   devices: unknown[];
+  activity: unknown[];
   decide: jest.Mock;
   revoke: jest.Mock;
   list: jest.Mock;
+  terminal: jest.Mock;
   failing?: Error | undefined;
 };
 /** A server that answers from memory. */
 export function fakeApi(start: Partial<Fake> = {}) {
   const fake: Fake = {
-    ...{ sessions: [], questions: [], events: [], devices: [] },
-    ...{ decide: jest.fn(), revoke: jest.fn(), list: jest.fn() },
+    ...{ sessions: [], questions: [], events: [], devices: [], activity: [] },
+    ...{
+      decide: jest.fn(),
+      revoke: jest.fn(),
+      list: jest.fn(),
+      terminal: jest.fn(),
+    },
     ...start,
   };
   const query = <I, O>(read: (input: I) => O) => ({
@@ -93,6 +102,8 @@ export function fakeApi(start: Partial<Fake> = {}) {
         fake.sessions.find(({ id }) => id === sessionId),
       ),
       events: query(() => ({ items: fake.events, nextCursor: null })),
+      activity: query(() => ({ items: fake.activity, nextCursor: null })),
+      terminal: { query: fake.terminal },
     },
     interventions: {
       list: query(() => ({ items: fake.questions, nextCursor: null })),
@@ -113,49 +124,20 @@ export const testConfig: Config = {
   clerkKey: "pk_test_x",
   origin: "https://matka.example",
   trpcUrl: "https://matka.example/trpc",
-  streamUrl: "https://matka.example/v1/stream",
+  liveUrl: "https://matka.example/v1/live",
 };
 
-/** The page stream, written to by hand. */
+/** The live connection, written to by hand. */
 export function fakeStream() {
-  const opened: { signal: AbortSignal; headers: Record<string, string> }[] = [];
-  let send: ReadableStreamDefaultController<Uint8Array> | undefined;
-  const say = (signal: Signal) => {
-    send?.enqueue(
-      new TextEncoder().encode(`data: ${JSON.stringify(signal)}\n\n`),
-    );
-  };
-  const fetch = jest.fn(
-    (
-      _url: string,
-      init: { signal: AbortSignal; headers: Record<string, string> },
-    ) => {
-      opened.push(init);
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          send = controller;
-        },
-      });
-      init.signal.addEventListener("abort", () => {
-        try {
-          send?.error(new Error("aborted"));
-        } catch {
-          // Already closed.
-        }
-      });
-      setTimeout(() => {
-        say({ type: "ready" });
-      }, 0);
-      return Promise.resolve({ ok: true, status: 200, body });
-    },
-  );
-  global.fetch = fetch as unknown as typeof global.fetch;
+  const live = fakeLive();
+  global.fetch = live.fetch;
+  global.WebSocket = live.Socket;
   return {
-    opened,
-    live: () => opened.filter(({ signal }) => !signal.aborted).length,
-    say: (signal: Signal) =>
+    ...live,
+    live: () => live.open().length,
+    say: (message: LiveMessage | Record<string, unknown>) =>
       act(async () => {
-        say(signal);
+        live.last().say(message);
         await Promise.resolve();
       }),
   };

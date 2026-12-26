@@ -4,6 +4,8 @@ import {
   endRunResponseSchema,
   ingestResponseSchema,
   logoutResponseSchema,
+  renewResponseSchema,
+  type RenewRequest,
   paths,
   pollResponseSchema,
   receivedMessagesSchema,
@@ -158,6 +160,8 @@ export function createApi(
       call(paths.messages, receivedMessagesSchema, {
         ...{ token, signal, body: { v: 1, runId } },
       }),
+    renew: (token: string, body: RenewRequest) =>
+      call(paths.renew, renewResponseSchema, { token, body }),
     logout: (token: string) =>
       call(paths.logout, logoutResponseSchema, { token }),
   };

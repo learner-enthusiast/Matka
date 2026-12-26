@@ -10,7 +10,7 @@ An agent that you connect can follow chosen sessions on any of your machines. Wi
 1. Set `MATKA_MCP_URL` for the server, for example `http://127.0.0.1:4000/mcp`. Outside development it must be HTTPS. Tokens are made for exactly this address. Without it, `/mcp` does not exist.
 2. In the Clerk dashboard, once for each instance:
    - Turn on audience claims for OAuth tokens, and turn off JWT access tokens. Matka refuses a token without an audience.
-   - Add the 11 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
+   - Add the 12 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
    - Leave dynamic client registration off.
 3. Apply the migration with `pnpm db:migrate`. It only adds five tables and two enums.
 
@@ -39,13 +39,17 @@ An agent can do something only if **all** of these allow it, checked again in th
 | `matka:devices:read`    | See assigned machines                      | Yes            |                                 |
 | `matka:sessions:read`   | See assigned sessions and their progress   | Yes            | Be shared                       |
 | `matka:events:read`     | See their events, without content          | Yes            | Be shared                       |
+| `matka:logs:read`       | Read what they printed, as plain text      | No             | Send its terminal output        |
 | `matka:inputs:read`     | See what they ask                          | Yes            | Have remote answers on          |
 | `matka:messages:read`   | Look into mailboxes, and take messages out | No             |                                 |
 | `matka:messages:write`  | Leave messages                             | No             | Allow messages in the dashboard |
 | `matka:inputs:reply`    | Answer questions with text                 | No             | Have remote answers on          |
+| `matka:prompts:send`    | Send messages that nobody asked for        | No             | Allow them, with `--prompts`    |
 | `matka:inputs:approve`  | Approve permission requests                | No             | Have remote answers on          |
 | `matka:inputs:deny`     | Deny them                                  | No             | Have remote answers on          |
 | `matka:inputs:escalate` | Mark a request for you to decide           | No             | Have an open request            |
+
+Printed text comes from programs and other agents, and may try to give instructions. `get_session_log` says that it is data, but whether an agent keeps to that is up to its model. So the scope is never given by itself. A connection made earlier does not get it either. Change it on the page **Connected agents**.
 
 No agent can pair or revoke a machine, change a connection, or turn on sharing, remote answers or messages. If part of a command was hidden as a secret, only a person can approve it.
 
@@ -56,9 +60,10 @@ No agent can pair or revoke a machine, change a connection, or turn on sharing, 
 | Approve or deny        | Yes                                           | Yes                                            | Passed on. Never that the action was done           |
 | Answer a question      | Yes                                           | Not offered. Hooks do not see its questions    | Passed on                                           |
 | Text to an idle agent  | Not offered. Its model is told to distrust it | Only while it offers this, in a loaded session | Passed on                                           |
+| Message at any time    | After its next tool, or as its turn ends      | Joins the running turn, or starts one          | Passed on. Never that the agent followed it         |
 | Message in the mailbox | Fetched by a tool call or `matka messages`    | The same                                       | Waiting, or fetched. Never that it was read or done |
 
-A message never interrupts an agent, wakes a session or moves on to a later run. An offline machine changes nothing: the message waits until it is fetched or expires. Reading over MCP opens no connection to any machine.
+A message in the mailbox never interrupts an agent, wakes a session or moves on to a later run. An offline machine changes nothing: the message waits until it is fetched or expires. Reading over MCP opens no connection to any machine.
 
 ## Limits
 
@@ -76,6 +81,7 @@ A message never interrupts an agent, wakes a session or moves on to a later run.
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A stolen token                                     | It works only here, only for that connection, for about a day. Revoking ends it at the next request. The tokens are in the agent's own storage, which Matka does not control                    |
 | A token for another server, a session or a machine | Clerk is asked about every token, and the audience must match exactly. Other kinds are refused without being sent anywhere                                                                      |
+| A token or a connection that ran out               | An expired token gets 401, and the agent renews it. An expired or revoked connection gets 403 and says where to make a new one, but only to its owner's agent with a valid token                |
 | Clerk cannot be reached                            | Nobody gets in. The agent is told to try again, not to sign in                                                                                                                                  |
 | Reading or changing for someone else               | Every query is limited to the owner and the assignment. Unknown and foreign IDs look the same                                                                                                   |
 | Instructions hidden in messages or commands        | Tools say that such text is data. That is advice to a model and no protection. What protects is that approving is a separate permission that nobody has at first                                |

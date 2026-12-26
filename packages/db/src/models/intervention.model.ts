@@ -37,6 +37,9 @@ const isOpen = and(
   gt(pendingInputs.expiresAt, clock),
 );
 
+/** A place for a message that nobody asked for, not a question. */
+const isPrompt = sql<boolean>`(${pendingInputs.request}->'context'->>'kind' = 'prompt')`;
+
 export async function insertAudit(
   tx: DatabaseExecutor,
   rows: readonly NewAudit[],
@@ -51,12 +54,19 @@ export async function insertAudit(
 export async function countOpenInterventions(
   db: DatabaseExecutor,
   deviceId: string,
+  kind: "asked" | "prompt",
 ): Promise<number> {
   const [row] = await db
     .select({ open: count() })
     .from(pendingInputs)
     .innerJoin(sessions, eq(pendingInputs.sessionId, sessions.id))
-    .where(and(eq(sessions.deviceId, deviceId), isOpen));
+    .where(
+      and(
+        eq(sessions.deviceId, deviceId),
+        isOpen,
+        kind === "prompt" ? isPrompt : sql`NOT ${isPrompt}`,
+      ),
+    );
   return row?.open ?? 0;
 }
 
@@ -327,6 +337,8 @@ export function listInterventions(
           ? eq(pendingInputs.sessionId, filter.sessionId)
           : undefined,
         filter.open ? isOpen : undefined,
+        // Those that nobody used are shown with their session instead.
+        sql`(${pendingInputs.answer} IS NOT NULL OR NOT ${isPrompt})`,
         before(pendingInputs.createdAt, pendingInputs.id, page),
       ),
     )
@@ -350,13 +362,21 @@ export async function lockDelivery(
   tx: DatabaseExecutor,
   target: { deviceId: string; id: string },
 ): Promise<
-  { input: InterventionRow; tracking: boolean; overdue: boolean } | undefined
+  | {
+      input: InterventionRow;
+      tracking: boolean;
+      overdue: boolean;
+      /** Long enough that nobody can wait for it any more. */
+      lapsed: boolean;
+    }
+  | undefined
 > {
   const [row] = await tx
     .select({
       input: pendingInputs,
       tracking: sql<boolean>`${isNull(sessions.trackingEndedAt)}`,
       overdue: details.overdue,
+      lapsed: sql<boolean>`${pendingInputs.expiresAt} + interval '5 seconds' <= clock_timestamp()`,
     })
     .from(pendingInputs)
     .innerJoin(sessions, eq(pendingInputs.sessionId, sessions.id))
@@ -368,6 +388,65 @@ export async function lockDelivery(
     )
     .for("update", { of: pendingInputs });
   return row;
+}
+
+const undelivered = and(
+  eq(pendingInputs.status, "answered"),
+  gt(pendingInputs.expiresAt, clock),
+  isNull(pendingInputs.receivedAt),
+  isNull(sessions.trackingEndedAt),
+  isNull(devices.revokedAt),
+  sql`NOT EXISTS (
+    SELECT 1 FROM ${approvalAudit} a
+    WHERE a.pending_input_id = ${pendingInputs.id}
+      AND a.action IN ('rejected', 'delivery_uncertain'))`,
+);
+/**
+ * Answers that were committed and that their machine has not confirmed yet.
+ * This is the outbox: the answer and its delivery are one row, so neither can
+ * exist without the other. Oldest first, and only while they are of use.
+ */
+export function listUndelivered(
+  db: DatabaseExecutor,
+  target: { deviceId: string } | { olderThanSeconds: number },
+  limit: number,
+): Promise<{ deviceId: string; id: string }[]> {
+  return db
+    .select({ deviceId: sessions.deviceId, id: pendingInputs.id })
+    .from(pendingInputs)
+    .innerJoin(sessions, eq(pendingInputs.sessionId, sessions.id))
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(
+      and(
+        undelivered,
+        "deviceId" in target
+          ? eq(sessions.deviceId, target.deviceId)
+          : lte(
+              pendingInputs.answeredAt,
+              sql`${clock} - ${seconds(target.olderThanSeconds)}`,
+            ),
+      ),
+    )
+    .orderBy(asc(pendingInputs.answeredAt))
+    .limit(limit);
+}
+export async function isUndelivered(
+  db: DatabaseExecutor,
+  target: { deviceId: string; id: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: pendingInputs.id })
+    .from(pendingInputs)
+    .innerJoin(sessions, eq(pendingInputs.sessionId, sessions.id))
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(
+      and(
+        undelivered,
+        eq(pendingInputs.id, target.id),
+        eq(sessions.deviceId, target.deviceId),
+      ),
+    );
+  return rows.length > 0;
 }
 
 export function listAudit(db: DatabaseExecutor, userId: string, page: Page) {
@@ -391,6 +470,7 @@ export function listAudit(db: DatabaseExecutor, userId: string, page: Page) {
     .where(
       and(
         eq(devices.userId, userId),
+        sql`(NOT ${isPrompt} OR (${pendingInputs.answer} IS NOT NULL AND ${approvalAudit.action} <> 'requested'))`,
         before(approvalAudit.createdAt, approvalAudit.id, page),
       ),
     )

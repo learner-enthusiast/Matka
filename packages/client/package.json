@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@matka/protocol": "workspace:*",
-    "@matka/trpc": "workspace:*"
+    "@matka/trpc": "workspace:*",
+    "@xterm/headless": "6.0.0"
   },
   "devDependencies": {
     "@types/node": "^24",
@@ -19,6 +20,8 @@
     "vitest": "^4.0.0"
   },
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./terminal": "./dist/terminal.js",
+    "./testing": "./dist/testing.js"
   }
 }

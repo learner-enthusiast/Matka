@@ -60,7 +60,34 @@ it("remembers a bounded number of answered questions", () => {
     add(String(n));
     book.close(String(n));
   }
-  expect(book.size).toBe(0);
+  expect(book.count("asked")).toBe(0);
   expect(book.decide("0", "run", approve)).toBe("unknown");
   expect(book.decide("1", "run", approve)).toBe("duplicate");
+});
+
+it("holds a message until the agent can take it, and gives it once", () => {
+  const book = new InterventionBook();
+  const place = {
+    runId: "run",
+    request: { kind: "prompt" },
+    toolKey: undefined,
+  } as const;
+  const text = { kind: "prompt", text: "go on" } as const;
+  book.add({ ...place, id: "a" });
+  expect(book.decide("a", "run", { kind: "reply", text: "x" })).toBe("unfit");
+  expect(book.decide("a", "run", text)).toBe("hold");
+  expect(book.decide("a", "run", text)).toBe("duplicate");
+  // Nothing that the session does settles it, except its end.
+  for (const type of ["prompt.submitted", "turn.completed"] as const)
+    expect(book.settledBy("run", { type }, undefined)).toEqual([]);
+  expect(book.begin("a")).toBe(true);
+  expect(book.begin("a")).toBe(false);
+  expect(book.close("a")).toBe(false);
+  expect(book.postpone("a")).toBe(true);
+  expect(book.settledBy("run", { type: "session.ended" }, undefined)).toEqual([
+    { id: "a", reason: "session_ended" },
+  ]);
+  expect(book.close("a")).toBe(true);
+  expect(book.begin("a")).toBe(false);
+  expect(book.decide("a", "run", text)).toBe("duplicate");
 });

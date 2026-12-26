@@ -1023,6 +1023,87 @@ await runLab(
           model.requests.some((r) => r.raw.includes("LAB:cont")),
       };
     },
+    /** A message nobody asked for, added after a tool or as a turn ends. */
+    async steerAfterTool() {
+      const bench = new Bench();
+      bench.answer("PostToolUse", {
+        stdout: JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "PostToolUse",
+            additionalContext: "STEER-TOOL use the other file",
+          },
+        }),
+      });
+      const claude = new Claude(bench);
+      await claude.turn("LAB:read");
+      const request = model.requests.find((r) => r.raw.includes("STEER-TOOL"));
+      const at = request?.raw.indexOf("STEER-TOOL") ?? 0;
+      const sequence = bench.sequence();
+      await finish(claude);
+      return {
+        reachedModel: request !== undefined,
+        framing: request?.raw.slice(Math.max(0, at - 260), at + 80),
+        sequence,
+      };
+    },
+    async steerAtStop() {
+      const bench = new Bench();
+      bench.answer("Stop", {
+        delayMs: 300,
+        stdout: JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "Stop",
+            additionalContext: "STEER-STOP also check the tests",
+          },
+        }),
+      });
+      const claude = new Claude(bench);
+      claude.prompt("LAB:plain");
+      await until("first stop", () => bench.hooks("Stop").length);
+      bench.answer("Stop");
+      await until("result", () => claude.results().length);
+      const request = model.requests.find((r) => r.raw.includes("STEER-STOP"));
+      const at = request?.raw.indexOf("STEER-STOP") ?? 0;
+      await finish(claude);
+      return {
+        reachedModel: request !== undefined,
+        framing: request?.raw.slice(Math.max(0, at - 260), at + 80),
+        stopActiveFlags: bench
+          .hooks("Stop")
+          .map((r) => r.payload?.["stop_hook_active"]),
+        resultsForOnePrompt: claude.results().length,
+      };
+    },
+    /** Somebody stops the turn while a hook passes a message on. */
+    async steerInterruptedHook() {
+      const bench = new Bench();
+      bench.answer("PostToolUse", {
+        delayMs: 2_000,
+        stdout: JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "PostToolUse",
+            additionalContext: "STEER-ESC",
+          },
+        }),
+      });
+      const claude = new Claude(bench);
+      claude.prompt("LAB:read");
+      await until("hook", () => bench.hooks("PostToolUse").length);
+      await sleep(500);
+      claude.interrupt();
+      await until("result", () => claude.results().length);
+      await sleep(2_500);
+      bench.answer("PostToolUse");
+      await claude.turn("LAB:plain");
+      const ended = bench.hooks("PostToolUse", "end").length;
+      const signals = bench.hooks("PostToolUse", "signal").map((r) => r.signal);
+      await finish(claude);
+      return {
+        hookFinished: ended > 0,
+        signals,
+        reachedModel: model.requests.some((r) => r.raw.includes("STEER-ESC")),
+      };
+    },
     /** The model schedules "/matka start". Nobody typed it. */
     slowScheduledPrompt: () => scheduled(true),
     slowScheduledPromptInvocableSkill: () => scheduled(false),

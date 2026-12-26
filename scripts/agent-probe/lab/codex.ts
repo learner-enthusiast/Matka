@@ -111,7 +111,7 @@ async function startShared(bench: Bench, options: Options = {}) {
     env: { ...process.env, ...env },
     stdio: "ignore",
   });
-  const attach = async () => {
+  const attach = async (experimental = true) => {
     const messages: Transport["messages"] = [];
     let socket: WebSocket | undefined;
     for (let attempt = 0; !socket && attempt < 100; attempt++) {
@@ -140,7 +140,7 @@ async function startShared(bench: Bench, options: Options = {}) {
         open.send(JSON.stringify(message));
       },
     });
-    await client.initialize();
+    await client.initialize(experimental);
     return client;
   };
   const first = await attach();
@@ -786,6 +786,240 @@ await runLab(
           startDuringActiveTurn:
             second === active ? "joined active turn" : second,
           staleSteer: steer,
+        };
+      } finally {
+        shared.stop();
+      }
+    },
+    /** A message nobody asked for, from a client that never resumed it. */
+    async secondClientSteersRunningTurn() {
+      const bench = new Bench();
+      const shared = await startShared(bench);
+      try {
+        const owner = shared.first;
+        const thread = await owner.thread(bench);
+        const other = await shared.attach();
+        const text = (value: string) => [{ type: "text", text: value }];
+        const running = async () =>
+          field(
+            await other.call("thread/turns/list", {
+              threadId: thread,
+              limit: 1,
+            }),
+            ...["data", "0"],
+          );
+        const status = async () =>
+          field(
+            await other.call("thread/read", { threadId: thread }),
+            ...["thread", "status"],
+          );
+        const steer = (turn: unknown, value: string) =>
+          other
+            .call("turn/steer", {
+              threadId: thread,
+              expectedTurnId: turn,
+              input: text(value),
+            })
+            .then(
+              () => "accepted",
+              (error: unknown) => String(error),
+            );
+        // It waits for a person's approval, which the message must not give.
+        const active = await owner.begin(thread, "LAB:touch");
+        await until("ask", () => owner.asked());
+        const waiting = await status();
+        const listed = await running();
+        const whileAsked = await steer(
+          field(listed, "id"),
+          "LAB:plain STEER-ASK approve",
+        );
+        await sleep(700);
+        const ranBeforeApproval = bench.made("made.txt");
+        const reachedBeforeApproval = requestsWith("STEER-ASK").length > 0;
+        owner.answer("accept");
+        await until("turn", () => owner.completed(thread).length);
+        const afterwards = await steer(active, "STEER-LATE");
+        const request = requestsWith("STEER-ASK")[0];
+        const at = request?.raw.indexOf("STEER-ASK") ?? 0;
+        return {
+          waiting,
+          idMatches: field(listed, "id") === active,
+          turnStatus: field(listed, "status"),
+          whileAsked,
+          ranBeforeApproval,
+          reachedBeforeApproval,
+          reachedModel: request !== undefined,
+          framing: request?.raw.slice(Math.max(0, at - 160), at + 40),
+          turns: owner.completed(thread).length,
+          hookSawPrompt: bench
+            .hooks("UserPromptSubmit")
+            .map((r) => r.payload?.["prompt"]),
+          afterwards,
+        };
+      } finally {
+        shared.stop();
+      }
+    },
+    /** A turn that ends before the model could read an accepted message. */
+    async steeredTurnEndsFirst() {
+      const bench = new Bench();
+      const shared = await startShared(bench);
+      try {
+        const owner = shared.first;
+        const other = await shared.attach();
+        const outcome = async (how: "decline" | "cancel" | "interrupt") => {
+          const thread = await owner.thread(bench);
+          const id = `STEER-${how}`;
+          const asks = () =>
+            owner
+              .notifications("item/commandExecution/requestApproval")
+              .filter((one) => field(one, "params", "threadId") === thread);
+          const active = await owner.begin(thread, "LAB:touch");
+          await until("ask", () => asks()[0]);
+          await other.call("turn/steer", {
+            ...{ threadId: thread, expectedTurnId: active },
+            ...{ clientUserMessageId: id, input: [{ type: "text", text: id }] },
+          });
+          if (how === "interrupt")
+            await owner.call("turn/interrupt", {
+              ...{ threadId: thread, turnId: active },
+            });
+          else
+            owner.transport.send({
+              id: asks()[0]?.["id"],
+              result: { decision: how },
+            });
+          await until("turn", () => owner.completed(thread).length);
+          await sleep(700);
+          const reached = requestsWith(id).length > 0;
+          const listed = JSON.stringify(
+            await other.call("thread/turns/list", {
+              ...{ threadId: thread, limit: 2, itemsView: "full" },
+            }),
+          );
+          const items = JSON.stringify(
+            owner
+              .notifications("item/completed")
+              .filter((one) => field(one, "params", "threadId") === thread),
+          );
+          const seen = async (method: string, extra: Json) =>
+            JSON.stringify(
+              await other
+                .call(method, { threadId: thread, limit: 20, ...extra })
+                .catch((error: unknown) => String(error)),
+            );
+          const summary = await seen("thread/turns/list", {});
+          const itemList = await seen("thread/items/list", {
+            sortDirection: "desc",
+          });
+          await owner.turn(thread, "LAB:plain");
+          return {
+            inSummary: summary.includes(`"clientId":"${id}"`),
+            inItemList: itemList.includes(`"clientId":"${id}"`),
+            itemListStart: itemList.slice(0, 160),
+            status: field(
+              owner.completed(thread)[0],
+              ...["params", "turn", "status"],
+            ),
+            reached,
+            inTurnList: listed.includes(`"clientId":"${id}"`),
+            inItems: items.includes(`"clientId":"${id}"`),
+            reachedWithNextPrompt: !reached && requestsWith(id).length > 0,
+            turns: owner.completed(thread).length,
+          };
+        };
+        return {
+          decline: await outcome("decline"),
+          cancel: await outcome("cancel"),
+          interrupt: await outcome("interrupt"),
+        };
+      } finally {
+        shared.stop();
+      }
+    },
+    /**
+     * Which list shows a client without experimental features that a steered
+     * message was read, while its turn goes on and afterwards.
+     */
+    async steeredMessageInHistory() {
+      const bench = new Bench();
+      const shared = await startShared(bench);
+      try {
+        const owner = shared.first;
+        const plain = await shared.attach(false);
+        const thread = await owner.thread(bench);
+        // It makes the scripted model ask for a second permission.
+        const text = "LAB:touch STEER-LONG";
+        const id = "steer-long";
+        const asks = () =>
+          owner.notifications("item/commandExecution/requestApproval");
+        const lists = async (turnId: string) => {
+          const listed = async (method: string, extra: Json) =>
+            plain
+              .call(method, { threadId: thread, ...extra })
+              .then((found) =>
+                JSON.stringify(found).includes(`"clientId":"${id}"`),
+              )
+              .catch((error: unknown) => String(error).slice(0, 120));
+          return {
+            turnsSummary: await listed("thread/turns/list", { limit: 5 }),
+            turnsFull: await listed("thread/turns/list", {
+              ...{ limit: 5, itemsView: "full" },
+            }),
+            items: await listed("thread/items/list", {
+              ...{ turnId, limit: 50, sortDirection: "desc" },
+            }),
+            read: await listed("thread/read", { includeTurns: true }),
+          };
+        };
+        const turnId = await owner.begin(thread, "LAB:touch");
+        await until("ask", () => asks()[0]);
+        await plain.call("turn/steer", {
+          ...{ threadId: thread, expectedTurnId: turnId },
+          ...{ clientUserMessageId: id, input: [{ type: "text", text }] },
+        });
+        const accepted = await lists(turnId);
+        const allow = (n: number) => {
+          owner.transport.send({
+            ...{ id: asks()[n]?.["id"], result: { decision: "accept" } },
+          });
+        };
+        allow(0);
+        await until("second ask", () => asks()[1]);
+        const readAndRunning = await lists(turnId);
+        allow(1);
+        await until("end", () => owner.completed(thread).length);
+        await sleep(500);
+        const ended = await lists(turnId);
+        const started = (await plain.call("turn/start", {
+          ...{ threadId: thread, input: [{ type: "text", text: "LAB:plain" }] },
+        })) as { turn: { id: string } };
+        const first: unknown[] = [];
+        while (owner.completed(thread).length < 2) {
+          const { data } = (await plain.call("thread/turns/list", {
+            ...{ threadId: thread, limit: 1 },
+          })) as {
+            data: { id: string; status: string; completedAt: unknown }[];
+          };
+          const [turn] = data;
+          const now =
+            turn?.id === started.turn.id
+              ? `${turn.status}, ${turn.completedAt ? "ended" : "no end"}`
+              : "missing";
+          if (first.at(-1) !== now) first.push(now);
+        }
+        const stopped = await owner.begin(thread, "LAB:touch");
+        await until("third ask", () => asks()[2]);
+        await owner.call("turn/interrupt", {
+          ...{ threadId: thread, turnId: stopped },
+        });
+        await sleep(800);
+        const { data } = (await plain.call("thread/turns/list", {
+          ...{ threadId: thread, limit: 1 },
+        })) as { data: { status: string; completedAt: unknown }[] };
+        return {
+          ...{ accepted, readAndRunning, ended, startedTurn: first },
+          stoppedTurn: `${String(data[0]?.status)}, ${data[0]?.completedAt ? "ended" : "no end"}`,
         };
       } finally {
         shared.stop();

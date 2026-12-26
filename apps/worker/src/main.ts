@@ -31,6 +31,7 @@ if (!parsed.success) {
     });
     const worker = startWorker({
       ...{ db: database.db, logger, redisUrl, concurrency },
+      connectionString: databaseUrl,
     });
     let stopping = false;
     const stop = () => {

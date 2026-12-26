@@ -26,6 +26,16 @@ export const isAllowedEscape = (sequence: string) =>
 export const isSafeTerminalText = (text: string) =>
   !forbidden.test(text.replace(escapes, ""));
 
+/**
+ * Text for a reader that is not a terminal. Programs that draw on the whole
+ * screen repeat themselves in it.
+ */
+export const plainTerminalText = (text: string) =>
+  text
+    .replace(escapes, "")
+    .replace(/[^\n]*\r(?!\n)/gu, "")
+    .replace(/[\r\u0008]/gu, "");
+
 /** Cuts text into pieces without cutting a character or an escape. */
 export function splitTerminalText(
   text: string,
@@ -168,6 +178,20 @@ export const terminalPageSchema = z.object({
   collecting: z.boolean(),
 });
 export type TerminalPage = z.infer<typeof terminalPageSchema>;
+
+export const MAX_LOG_TEXT = 20_000;
+/** For connected agents: words without colors and movements. */
+export const sessionLogSchema = z.object({
+  /** In the order in which it was printed. */
+  text: z.string(),
+  /** Text at the beginning was left out, because it was too long. */
+  cut: z.boolean(),
+  /** For what was printed before this. Null at the beginning. */
+  before: z.string().nullable(),
+  /** For what is printed after this. Null while there is nothing. */
+  after: z.string().nullable(),
+});
+export type SessionLog = z.infer<typeof sessionLogSchema>;
 
 export const logSettingsSchema = z.strictObject({
   /** Off until the owner turns it on. */

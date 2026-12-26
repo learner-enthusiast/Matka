@@ -4,9 +4,33 @@ import { Box, Text } from "ink";
 import { remoteLine } from "../commands/remote.ts";
 import { logLine } from "../commands/logs.ts";
 import { syncLine } from "../commands/sharing.ts";
+import { linkLine } from "../commands/transport.ts";
+import type { RemoteStep } from "../local/activity.ts";
 import { shortId, statusWords } from "../local/labels.ts";
 import { theme } from "./theme.ts";
 import type { MachineFeed } from "./use-machine-activity.ts";
+
+const requests = {
+  permission: ["asks for permission", "answer"],
+  question: ["asks a question", "answer"],
+  reply: ["can be sent a message", "message"],
+  prompt: ["can be sent a message", "message"],
+} as const;
+function remoteWords({ request, step, reason }: RemoteStep) {
+  const [asked, answer] = requests[request];
+  switch (step) {
+    case "asked":
+      return `${asked}, on the dashboard too`;
+    case "received":
+      return `${answer} arrived from your account`;
+    case "passed":
+      return `${answer} passed to the agent`;
+    case "uncertain":
+      return `${answer} may not have reached the agent`;
+    case "closed":
+      return `${answer} not passed: ${(reason ?? "closed").replaceAll("_", " ")}`;
+  }
+}
 
 function words({ what, status }: Activity) {
   switch (what.kind) {
@@ -20,6 +44,8 @@ function words({ what, status }: Activity) {
       return "no longer tracked";
     case "event":
       return `${what.type}  #${String(what.seq)}${what.hook ? `  ${what.hook}` : ""}`;
+    case "remote":
+      return remoteWords(what);
   }
 }
 /** One line for each entry. Holds nothing but names, IDs and times. */
@@ -47,8 +73,8 @@ export function MachinePanel({
           : "Daemon  does not answer. Restart it."}
       </Text>
     );
-  const { status, entries } = feed;
-  const { mode, sessions, tracked, sync, remote, logs } = status;
+  const { status, entries, readAt: now } = feed;
+  const { mode, sessions, tracked, sync, remote, logs, link } = status;
   const output = logLine(logs);
   const place =
     mode === "detached" ? "in the background" : "until its terminal closes";
@@ -58,6 +84,12 @@ export function MachinePanel({
       <Text>
         <Text bold>Daemon</Text> running {place}. {sessions} seen, {tracked}{" "}
         tracked.
+      </Text>
+      <Text {...(link.state === "connected" ? {} : theme.warning)}>
+        {linkLine(link)}
+        {link.state === "connected" && link.heardAt
+          ? ` Last sign ${String(Math.max(0, Math.round((now - Date.parse(link.heardAt)) / 1_000)))} s ago.`
+          : ""}
       </Text>
       {sync.state !== "off" && (
         <Text {...(sync.state === "ready" ? {} : theme.warning)}>

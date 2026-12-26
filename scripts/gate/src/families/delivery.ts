@@ -98,9 +98,7 @@ export async function openDelivery({ overMcp = false } = {}): Promise<Open> {
           const way = await link(server.port, nextAddress());
           return {
             link: way,
-            machine: await machine(harness, way.origin, owner, {
-              remote: { cooldownMs: 300 },
-            }),
+            machine: await machine(harness, way.origin, owner),
           };
         }),
       );
@@ -416,7 +414,10 @@ export async function openDelivery({ overMcp = false } = {}): Promise<Open> {
         if (target)
           same(threadId, target.session, "A message reached another session");
       }
-    check(server.sockets.size() <= 2, "More than one connection for a machine");
+    check(
+      server.sockets.size() <= 2 + ("machines" in speak ? speak.machines() : 0),
+      "More than one connection for a machine",
+    );
     if (overMcp) await connected.tidy(owner);
     await Promise.all(
       all.map((one) =>

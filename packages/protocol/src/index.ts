@@ -8,3 +8,5 @@ export * from "./v1/mcp.ts";
 export * from "./v1/terminal.ts";
 export * from "./v1/batch.ts";
 export * from "./v1/notice.ts";
+export * from "./v1/live.ts";
+export * from "./v1/link.ts";

@@ -45,9 +45,9 @@ Sharing never resumes by itself. Sharing again starts a new run without the even
 ## How it works
 
 ```
-hook ─► daemon ─► outbox.db ─► uploader ── HTTPS ─► POST /v1/events ─► PostgreSQL
-        memory    SQLite       one request            one transaction
-                  0600         at a time              per request
+hook ─► daemon ─► outbox.db ─► uploader ══ the machine's connection ═► gateway ─► Redis ─► worker ─► PostgreSQL
+        memory    SQLite       one batch                                                             one transaction
+                  0600         for each run                                                          per batch
 ```
 
 | Part                                         | Role                                        |
@@ -78,14 +78,15 @@ The device and its owner come from the credential, never from the body. `seq` is
 - Events are deleted after the server confirms them. Without an answer, the identical events are sent again.
 - The queue remembers which server, device and credential it was meant for, as a hash. The credential file is read before every request, and anything meant for another pairing is deleted. The token is never in the queue.
 - Deleted events are overwritten in the file (`secure_delete`), and the write-ahead log is truncated.
-- One request runs at a time for all sessions, at most every 0.3 seconds. Runs take turns.
-- A failed request is repeated after a random delay of up to 1 second, which doubles up to 5 minutes, but not before `Retry-After` (at most 1 hour). A request times out after 10 seconds. Redirects are refused.
-- 401 pauses delivery until you pair again. 400, 413 and conflicts stop that run only.
+- One batch of each run is under way, and at most four of a machine. Runs take turns.
+- The server confirms twice: Redis has it, expected within 5 seconds, and PostgreSQL has it, within 30. Only the second counts. If it is missing, the daemon first asks, then sends the identical batch again.
+- A failed batch is repeated after a random delay of up to 1 second, which doubles up to 60, but not before the time that the server names. Without a connection it waits for the next one.
+- Lost access pauses delivery until you pair again. Conflicts and refused batches stop that run only.
 - Stopping the daemon normally waits up to 2 seconds for delivery.
 
 ### Server side
 
-`POST /v1/events` takes one run and 1 to 100 consecutive events, at most 256 KiB. All are stored, or none.
+A batch holds one run and 1 to 100 consecutive events, at most 256 KiB. All are stored, or none. [The connection](device-connection.md) carries it to the same service as `POST /v1/events`, which older versions of Matka use and which this table describes.
 
 | Answer                                                | HTTP | Meaning                                                     |
 | ----------------------------------------------------- | ---- | ----------------------------------------------------------- |
@@ -118,14 +119,14 @@ These are single measurements on one machine, not guarantees.
 
 ## Tests
 
-| Suite                                                | Real                                                              | Simulated                                  |
-| ---------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------ |
-| `apps/cli/test/outbox.test.ts`                       | SQLite files, a killed process                                    | Events                                     |
-| `apps/cli/test/uploader.test.ts`                     | SQLite, HTTP                                                      | Server answers                             |
-| `apps/cli/test/sharing.test.tsx`                     | Daemon, socket, SQLite, commands                                  | Server, observations                       |
-| `apps/server/test/ingestion.integration.test.ts`     | PostgreSQL, services, routes                                      | Clerk identity                             |
-| `apps/server/test/ingestion-cli.integration.test.ts` | Compiled CLI, hook and daemon processes, SQLite, HTTP, PostgreSQL | Agents (captured payloads), Clerk identity |
-| `apps/server/test/live/cloud-lab.ts`                 | All of that, and the installed Claude Code or Codex               | The model's answers, Clerk identity        |
+| Suite                                                | Real                                                                   | Simulated                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------ |
+| `apps/cli/test/outbox.test.ts`                       | SQLite files, a killed process                                         | Events                                     |
+| `apps/cli/test/uploader.test.ts`                     | SQLite, HTTP for the server's answers                                  | Server answers                             |
+| `apps/cli/test/sharing.test.tsx`                     | Daemon, socket, SQLite, commands                                       | Server, observations                       |
+| `apps/server/test/ingestion.integration.test.ts`     | PostgreSQL, services, routes                                           | Clerk identity                             |
+| `apps/server/test/ingestion-cli.integration.test.ts` | Compiled CLI, hook and daemon processes, SQLite, WebSocket, PostgreSQL | Agents (captured payloads), Clerk identity |
+| `apps/server/test/live/cloud-lab.ts`                 | All of that, and the installed Claude Code or Codex                    | The model's answers, Clerk identity        |
 
 The PostgreSQL suites are skipped if the database cannot be reached. The live lab is not part of `pnpm check`. After `pnpm db:up` and a build, run:
 

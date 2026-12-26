@@ -106,8 +106,27 @@ export class Journal {
       ...[id, account, this.now()],
     );
   }
+  /** A message is here, but the agent cannot take it yet. */
+  hold(id: string) {
+    transaction(this.db, () => {
+      const row = this.db
+        .prepare(
+          "SELECT account FROM questions WHERE id = ? AND state = 'open'",
+        )
+        .get(id);
+      const { account } = z.object({ account: z.string() }).parse(row);
+      this.add(id, account, { outcome: "received" });
+    });
+  }
+  /** The agent certainly did not take it, so it may be tried again. */
+  postpone(id: string) {
+    this.run(
+      "UPDATE questions SET state = 'open' WHERE id = ? AND state = 'delivering'",
+      id,
+    );
+  }
   /** True exactly once. Only then may the agent be given the answer. */
-  startDelivery(id: string): boolean {
+  startDelivery(id: string, held = false): boolean {
     return transaction(this.db, () => {
       const row = this.db
         .prepare(
@@ -117,8 +136,23 @@ export class Journal {
       if (!row) return false;
       const { account } = z.object({ account: z.string() }).parse(row);
       this.run("UPDATE questions SET state = 'delivering' WHERE id = ?", id);
-      this.add(id, account, { outcome: "received" });
+      if (!held) this.add(id, account, { outcome: "received" });
       return true;
+    });
+  }
+  /**
+   * A command for a question that nobody waits for. True when it is reported
+   * now. Whatever is known about it already stays as it is.
+   */
+  refuse(id: string, account: string): boolean {
+    return transaction(this.db, () => {
+      const isNew = this.run(
+        "INSERT INTO questions VALUES (?, ?, 'done', ?) ON CONFLICT DO NOTHING",
+        ...[id, account, this.now()],
+      );
+      if (isNew)
+        this.add(id, account, { outcome: "closed", reason: "receiver_gone" });
+      return isNew > 0;
     });
   }
   finish(id: string, outcome: Outcome) {

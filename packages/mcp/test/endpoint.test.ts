@@ -92,7 +92,14 @@ test("an expected refusal keeps its code", async () => {
 test("fields that the contract does not name never leave the server", async () => {
   const device = () =>
     Promise.resolve({
-      ...{ id, name: "one", os: "Linux", lastSeenAt: null, revoked: false },
+      ...{
+        id,
+        name: "one",
+        os: "Linux",
+        lastSeenAt: null,
+        connected: false,
+        revoked: false,
+      },
       machineSecret: "canary",
     });
   const { client } = await connect({ device });

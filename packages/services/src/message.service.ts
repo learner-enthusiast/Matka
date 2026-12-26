@@ -16,7 +16,7 @@ import {
 } from "@matka/protocol";
 import type { ConnectionPrincipal, DevicePrincipal } from "./principal.ts";
 import { decodePosition, encodePosition, paginate } from "./utils/cursor.ts";
-import type { Signals } from "./utils/signals.ts";
+import { publish, sessionChange, Signals } from "./utils/signals.ts";
 
 function toView({
   message,
@@ -50,23 +50,18 @@ const digest = (sessionId: string, text: string) =>
  */
 export class MessageService {
   private readonly db: MatkaDatabase;
-  private readonly signals: Signals | undefined;
-  constructor(db: MatkaDatabase, signals?: Signals) {
+  private readonly signals: Signals;
+  constructor(db: MatkaDatabase, signals = new Signals()) {
     this.db = db;
     this.signals = signals;
   }
-  /** After a commit. Only the person's own pages hear it, never a machine. */
-  private notify(userId: string, sessionId: string) {
-    this.signals?.users.emit(userId, { type: "session", sessionId });
-  }
-
   // For people
 
   async setConsent(
     userId: string,
     { sessionId, enabled }: { sessionId: string; enabled: boolean },
   ) {
-    await this.db.transaction(async (tx) => {
+    await publish(this.db, this.signals, async (tx, tell) => {
       const run = await this.lockRun(tx, userId, sessionId);
       if (enabled && !run.open)
         throw new AppError("CONFLICT", {
@@ -74,8 +69,9 @@ export class MessageService {
         });
       await models.setMessageConsent(tx, { userId, sessionId }, enabled);
       if (!enabled) await models.cancelMessages(tx, { runId: sessionId });
+      // Only the person's own pages hear it, never a machine.
+      tell(sessionChange(userId, sessionId));
     });
-    this.notify(userId, sessionId);
     return { sessionId, enabled };
   }
   async consent(reader: Reader, sessionId: string) {
@@ -119,83 +115,90 @@ export class MessageService {
     const { sessionId, text, idempotencyKey, ttlSeconds } = input;
     const { connectionId, userId } = by;
     const bodyDigest = digest(sessionId, text);
-    const { status, id } = await this.db.transaction(async (tx) => {
-      const grant = await models.lockActiveConnection(tx, by);
-      if (!grant) throw new AppError("UNAUTHENTICATED");
-      if (!grant.scopes.includes("matka:messages:write"))
-        throw new AppError("FORBIDDEN");
-      const run = await this.lockRun(tx, by, sessionId);
-      const known = await models.findMessageByKey(
-        tx,
-        connectionId,
-        idempotencyKey,
-      );
-      if (known) {
-        if (known.bodyDigest !== bodyDigest)
+    const { status, id } = await publish(
+      this.db,
+      this.signals,
+      async (tx, tell) => {
+        const grant = await models.lockActiveConnection(tx, by);
+        if (!grant) throw new AppError("UNAUTHENTICATED");
+        if (!grant.scopes.includes("matka:messages:write"))
+          throw new AppError("FORBIDDEN");
+        const run = await this.lockRun(tx, by, sessionId);
+        const known = await models.findMessageByKey(
+          tx,
+          connectionId,
+          idempotencyKey,
+        );
+        if (known) {
+          if (known.bodyDigest !== bodyDigest)
+            throw new AppError("CONFLICT", {
+              publicMessage: "This idempotency key belongs to another message",
+            });
+          return { status: "repeated" as const, id: known.id };
+        }
+        if (!run.open || !(await models.acceptsMessages(tx, sessionId)))
           throw new AppError("CONFLICT", {
-            publicMessage: "This idempotency key belongs to another message",
+            publicMessage:
+              "The mailbox of this session is closed. An instruction for its agent goes through send_prompt, if you have that",
           });
-        return { status: "repeated" as const, id: known.id };
-      }
-      if (!run.open || !(await models.acceptsMessages(tx, sessionId)))
-        throw new AppError("CONFLICT", {
-          publicMessage: "This session does not accept messages",
+        if (
+          (await models.countQueuedMessages(tx, sessionId)) >=
+          MAX_QUEUED_MESSAGES
+        )
+          throw new AppError("CONFLICT", {
+            publicMessage: "This session's mailbox is full",
+          });
+        const id = await models.insertMessage(tx, {
+          ...{ connectionId, userId, sessionId, idempotencyKey },
+          ...{ body: text, bodyDigest, ttlSeconds },
         });
-      if (
-        (await models.countQueuedMessages(tx, sessionId)) >= MAX_QUEUED_MESSAGES
-      )
-        throw new AppError("CONFLICT", {
-          publicMessage: "This session's mailbox is full",
+        await models.insertMcpAudit(tx, {
+          ...{ connectionId, userId, sessionId, messageId: id },
+          ...{ action: "send", outcome: "stored", requestId: by.requestId },
         });
-      const id = await models.insertMessage(tx, {
-        ...{ connectionId, userId, sessionId, idempotencyKey },
-        ...{ body: text, bodyDigest, ttlSeconds },
-      });
-      await models.insertMcpAudit(tx, {
-        ...{ connectionId, userId, sessionId, messageId: id },
-        ...{ action: "send", outcome: "stored", requestId: by.requestId },
-      });
-      return { status: "stored" as const, id };
-    });
-    if (status === "stored") this.notify(userId, sessionId);
+        tell(sessionChange(userId, sessionId));
+        return { status: "stored" as const, id };
+      },
+    );
     return { status, message: await this.get(by, id) };
   }
 
   /** Gives out what waits, once. The caller may be any reader of this run. */
-  async receive(by: ConnectionPrincipal, sessionId: string) {
-    const received = await this.db.transaction(async (tx) => {
+  receive(by: ConnectionPrincipal, sessionId: string) {
+    return publish(this.db, this.signals, async (tx, tell) => {
       const grant = await models.lockActiveConnection(tx, by);
       if (!grant?.scopes.includes("matka:messages:read"))
         throw new AppError(grant ? "FORBIDDEN" : "UNAUTHENTICATED");
       const run = await this.lockRun(tx, by, sessionId);
       const received = await this.take(tx, sessionId, run.open, by);
-      if (received.messages.length)
+      if (received.messages.length) {
         await models.insertMcpAudit(tx, {
           ...{ connectionId: by.connectionId, userId: by.userId, sessionId },
           ...{ action: "receive", outcome: "retrieved" },
           requestId: by.requestId,
         });
+        tell(sessionChange(by.userId, sessionId));
+      }
       return received;
     });
-    if (received.messages.length) this.notify(by.userId, sessionId);
-    return received;
   }
 
   // For machines
 
   /** The machine itself fetches the messages of one of its runs. */
-  async receiveOnDevice(principal: DevicePrincipal, runId: string) {
+  receiveOnDevice(principal: DevicePrincipal, runId: string) {
     const { deviceId } = principal;
-    const received = await this.db.transaction(async (tx) => {
+    return publish(this.db, this.signals, async (tx, tell) => {
       await models.lockDeviceForIngestion(tx, principal);
       if (!(await models.isCredentialActive(tx, principal)))
         throw new AppError("UNAUTHENTICATED");
       const run = await models.lockRun(tx, { deviceId, runId });
       if (!run) throw new AppError("NOT_FOUND");
-      return this.take(tx, runId, isOpen(run));
+      const received = await this.take(tx, runId, isOpen(run));
+      if (received.messages.length)
+        tell(sessionChange(principal.userId, runId));
+      return received;
     });
-    if (received.messages.length) this.notify(principal.userId, runId);
-    return received;
   }
 
   /** Runs regularly. Expiry already counts before this records it. */

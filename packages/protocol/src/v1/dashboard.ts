@@ -54,6 +54,8 @@ export const sessionSummarySchema = z.object({
   agent: agentKindSchema,
   agentSessionId: z.string(),
   machine: machineSchema,
+  /** Without it, answers and messages wait until the machine is back. */
+  machineConnected: z.boolean(),
   status: sessionStatusSchema,
   /** `ended` means that nothing more arrives, not that the agent stopped. */
   tracking: z.enum(["active", "ended"]),
@@ -65,6 +67,11 @@ export const sessionSummarySchema = z.object({
   endReason: z.string().nullable(),
   /** Questions that block the agent. An offer to an idle session is none. */
   waiting: z.int().nonnegative(),
+  /**
+   * Answer this with a `prompt` to send the agent a message that it did not
+   * ask for. Null when its owner did not allow that. Each takes one message.
+   */
+  promptInputId: z.uuid().nullable(),
   lastEvent: runEventBodySchema.nullable(),
 });
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;
@@ -90,6 +97,24 @@ export const timelineEventSchema = z.object({
   event: runEventBodySchema.nullable(),
 });
 export type TimelineEvent = z.infer<typeof timelineEventSchema>;
+/** What the agents of one or all machines did, newest first. */
+export const activityInputSchema = z.strictObject({
+  cursor,
+  limit,
+  deviceId: z.uuid().optional(),
+});
+export type ActivityInput = z.input<typeof activityInputSchema>;
+export const activityEntrySchema = timelineEventSchema.extend({
+  sessionId: z.uuid(),
+  agent: agentKindSchema,
+  agentSessionId: z.string(),
+  machine: machineSchema,
+});
+export type ActivityEntry = z.infer<typeof activityEntrySchema>;
+export const activityPageSchema = z.object({
+  items: z.array(activityEntrySchema),
+  nextCursor: z.string().nullable(),
+});
 /** Newest first, strictly by sequence. */
 export const eventPageSchema = z.object({
   items: z.array(timelineEventSchema),

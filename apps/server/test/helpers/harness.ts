@@ -1,14 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 import { connectDatabase, runMigrations, type DatabaseHandle } from "@matka/db";
 import { paths, type StartResponse } from "@matka/protocol";
 import type { HumanVerifier, OAuthVerifier } from "@matka/services/auth";
+import type { BatchStore } from "../../src/realtime/batch-ingress.ts";
 import { createClient } from "@matka/trpc/client";
 import { createApp } from "../../src/app.ts";
 import { createAuthRuntime } from "../../src/auth.ts";
 import { createHttpServer } from "../../src/http-server.ts";
 import { attachDeviceSocket } from "../../src/realtime/device-socket.ts";
+import { attachLiveSocket } from "../../src/realtime/live-socket.ts";
 import { captureLogs } from "./logs.ts";
 import { fakeOAuth, MCP_ISSUER, MCP_RESOURCE } from "./mcp.ts";
 
@@ -83,13 +85,15 @@ export function buildHarness(
   webOrigin = WEB_ORIGIN,
   /** Another verifier of OAuth tokens in place of the stand-in. */
   verifyOAuth?: OAuthVerifier,
+  /** Otherwise this process stores batches itself. */
+  queue?: BatchStore,
 ) {
   // Each caller gets its own address so limits only apply where tested.
   let ip = 0;
   const logs = captureLogs();
   const oauth = fakeOAuth();
   const auth = createAuthRuntime({
-    db: database.db,
+    ...{ db: database.db, queue },
     verifier: fakeVerifier,
     webOrigins: [webOrigin],
     mcp: {
@@ -112,19 +116,37 @@ export function buildHarness(
   });
   /** The same app behind a real listener, with the device socket. */
   async function listen(
-    options: Parameters<typeof attachDeviceSocket>[3] = {},
-    port = 0,
+    options: Parameters<typeof attachDeviceSocket>[3] & {
+      live?: Parameters<typeof attachLiveSocket>[3];
+    } = {},
+    /** Or the path of a Unix socket. */
+    port: number | string = 0,
+    tls?: { key: string; cert: string },
   ) {
-    const server = createHttpServer(app, logs.logger);
+    const server = createHttpServer(app, logs.logger, tls);
     const sockets = attachDeviceSocket(server, auth, logs.logger, options);
-    server.listen(port, "127.0.0.1");
+    const pages = attachLiveSocket(server, auth, logs.logger, options.live);
+    const open = new Set<Socket>();
+    server.on("connection", (socket: Socket) => {
+      open.add(socket);
+      socket.on("close", () => open.delete(socket));
+    });
+    if (typeof port === "string") server.listen(port);
+    else server.listen(port, "127.0.0.1");
     await once(server, "listening");
     const address = server.address() as AddressInfo;
     return {
-      origin: `http://127.0.0.1:${String(address.port)}`,
+      origin: `${tls ? "https" : "http"}://127.0.0.1:${String(address.port)}`,
       port: address.port,
       sockets,
+      pages,
+      onUpgrade: (listener: () => void) => server.on("upgrade", listener),
+      /** Every connection breaks. New ones are accepted. */
+      cut() {
+        for (const socket of open) socket.destroy();
+      },
       async close() {
+        pages.close();
         sockets.close();
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));
@@ -142,8 +164,7 @@ export function buildHarness(
   const human = (name: string) => as("human." + name);
   function as(token: string) {
     return createClient("http://api.test/trpc", () => Promise.resolve(token), {
-      fetch: (input, init) =>
-        Promise.resolve(app.request(input, init as RequestInit)),
+      fetch: (input, init) => Promise.resolve(app.request(input, init)),
     });
   }
   async function start(machineId?: string) {

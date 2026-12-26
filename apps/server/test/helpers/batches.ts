@@ -138,7 +138,8 @@ export function batchWorld(options: {
     async worker(db = database.db, stalledMs?: number) {
       const worker = startWorker({
         ...{ db, logger: logs.logger, redisUrl: url, prefix },
-        concurrency: { critical: 2, events: 3, terminal: 5 },
+        connectionString: options.connectionString,
+        concurrency: { commands: 2, critical: 2, events: 3, terminal: 5 },
         ...(stalledMs === undefined ? {} : { stalledMs }),
       });
       workers.add(worker);

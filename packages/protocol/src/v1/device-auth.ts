@@ -10,6 +10,7 @@ export const paths = {
   poll: "/v1/device-auth/poll",
   me: "/v1/device/me",
   logout: "/v1/device/logout",
+  renew: "/v1/device/renew",
   events: "/v1/events",
   endRun: "/v1/runs/end",
   remote: "/v1/device/remote",
@@ -17,6 +18,8 @@ export const paths = {
   interventions: "/v1/interventions",
   report: "/v1/interventions/report",
   stream: "/v1/stream",
+  live: "/v1/live",
+  liveTicket: "/v1/live/ticket",
   messages: "/v1/messages/receive",
 } as const;
 
@@ -125,6 +128,18 @@ export const deviceMeResponseSchema = z.object({
 export type DeviceMeResponse = z.infer<typeof deviceMeResponseSchema>;
 export const logoutResponseSchema = z.object({ status: z.literal("revoked") });
 
+/** The machine makes its next credential and shows only its digest. */
+export const renewRequestSchema = z.strictObject({
+  digest: z.string().regex(/^[\da-f]{64}$/u),
+});
+export type RenewRequest = z.infer<typeof renewRequestSchema>;
+export const renewResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("renewed"), expiresAt: z.iso.datetime() }),
+  /** Most of the current one's time is still left. */
+  z.object({ status: z.literal("early") }),
+]);
+export type RenewResponse = z.infer<typeof renewResponseSchema>;
+
 export const apiErrorSchema = z.object({
   error: z.enum([
     "invalid_request",
@@ -132,6 +147,7 @@ export const apiErrorSchema = z.object({
     "rate_limited",
     "payload_too_large",
     "auth_unavailable",
+    "unavailable",
     "internal",
   ]),
 });
@@ -175,7 +191,12 @@ export const decisionOutputSchema = z.union([
 export type DecisionOutput = z.infer<typeof decisionOutputSchema>;
 export const revokeInputSchema = z.strictObject({ deviceId: z.uuid() });
 export const revokeOutputSchema = z.object({ status: z.literal("revoked") });
-export const deviceListSchema = z.array(deviceViewSchema);
+export const listedDeviceSchema = deviceViewSchema.extend({
+  /** Its daemon has a connection now. Says nothing about its agents. */
+  connected: z.boolean(),
+});
+export type ListedDevice = z.infer<typeof listedDeviceSchema>;
+export const deviceListSchema = z.array(listedDeviceSchema);
 
 export function isLoopbackHost(hostname: string): boolean {
   return (

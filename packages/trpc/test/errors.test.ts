@@ -14,7 +14,7 @@ const failing = (error: unknown): HumanServices => {
   return {
     deviceAuth: { lookup: fail, decide: fail },
     devices: { list: fail, revoke: fail },
-    sessions: { list: fail, get: fail, events: fail },
+    sessions: { list: fail, get: fail, events: fail, activity: fail },
     terminal: {
       ...{ read: fail, settings: fail },
       ...{ setSettings: fail, remove: fail },
@@ -77,6 +77,71 @@ test("anything unclassified is an internal error", async () => {
     await expect(
       caller({ services: failing(error) }).devices.list(),
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+});
+
+test("an outage behind the server is not a fault, and may pass", async () => {
+  const coded = (code: string) => Object.assign(new Error("secret"), { code });
+  for (const cause of [
+    ...["ECONNREFUSED", "57P01", "57P03", "08006", "53300"].map(coded),
+    new Error("Connection terminated unexpectedly"),
+  ])
+    await expect(
+      caller({
+        services: failing(new Error("Failed query", { cause })),
+      }).devices.list(),
+    ).rejects.toMatchObject({
+      ...{ code: "SERVICE_UNAVAILABLE", message: "Temporarily unavailable" },
+    });
+  await expect(
+    caller({ services: failing(coded("23505")) }).devices.list(),
+  ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+});
+
+test("a token that ran out is replaced once, and never sent again", async () => {
+  const run = async (
+    tokens: (fresh?: boolean) => Promise<string | null>,
+    valid: string,
+  ) => {
+    const sent: (string | null)[] = [];
+    const client = createClient("http://api.test/trpc", tokens, {
+      fetch: (_, init) => {
+        const used = new Headers(init?.headers).get("authorization");
+        sent.push(used);
+        return Promise.resolve(
+          used === `Bearer ${valid}`
+            ? Response.json({ result: { data: [] } })
+            : Response.json(
+                {
+                  error: {
+                    ...{ message: "Sign in required", code: -32001 },
+                    data: { code: "UNAUTHORIZED", httpStatus: 401 },
+                  },
+                },
+                { status: 401 },
+              ),
+        );
+      },
+    });
+    const code = await client.devices.list.query().then(
+      () => "ok",
+      (error: unknown) => errorCode(error),
+    );
+    return { code, sent };
+  };
+  const cached = (fresh?: boolean) => Promise.resolve(fresh ? "new" : "old");
+  expect(await run(cached, "new")).toEqual({
+    ...{ code: "ok", sent: ["Bearer old", "Bearer new"] },
+  });
+  // Meant this time: access is over.
+  expect((await run(cached, "none")).sent).toHaveLength(2);
+  expect((await run(cached, "none")).code).toBe("UNAUTHORIZED");
+  const same = () => Promise.resolve("old");
+  expect((await run(same, "none")).sent).toHaveLength(1);
+  const out = (fresh?: boolean) => Promise.resolve(fresh ? null : "old");
+  expect((await run(out, "none")).code).toBe("UNAUTHORIZED");
+  const offline = (fresh?: boolean) =>
+    fresh ? Promise.reject(new Error("offline")) : Promise.resolve("old");
+  expect((await run(offline, "none")).code).toBe("UNAUTHORIZED");
 });
 
 test("a refusal by the limit on requests is told from no answer", async () => {

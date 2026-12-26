@@ -176,3 +176,50 @@
 - Uncached, with real tmux, Redis and PostgreSQL: 77 of 77 tasks, 725 tests passed, 1 skipped by design. Packaging passed offline and online. `format:check` still fails for five plan files of the owner. `check:desktop:native` was not repeated.
 - Defects found and repaired, each with a test: without Redis at the start, a request waited without an end. A refused batch that was sent again took up space in the queue for a day.
 - CI has no Redis or PostgreSQL, so those tests are skipped there. Unverified: macOS, several gateway processes, a power failure. Stopped after E08.
+
+## E09–E13 · One connection for each machine
+
+- Built: one outgoing WebSocket for as long as a paired daemon runs, with or without sessions, for events, terminal output, questions, answers and confirmations. The credential is checked before 101. Queues for submitting and delivering commands, and a relay that repeats what a machine has not confirmed. `matka transport status`. See [the connection of a machine](device-connection.md).
+- Database: no migration. The answer in `pending_inputs` is the command and its outbox entry in one row.
+- The daemon makes no HTTP request any more. Pairing, `matka messages`, people and connected agents still use HTTP. The old routes and the old socket contract stay for older machines. **A new daemon needs a new server.**
+- Production now requires `REDIS_URL` and a worker. A development server without it stores everything itself.
+- **Automated, real TLS with an own authority, PostgreSQL 17 and Redis 7.4:** 11 tests of the connection, 8 of commands and the whole path, 16 of the daemon's side against a scripted server. They cover fifteen kinds of refused requests, a wrong name and a foreign authority, 0 to several sessions on one connection, foreign machines, replaced connections, missing receipts, outages of Redis, a dead worker, a silent server and output that floods the connection.
+- The families state, storage, api and delivery of the core campaign: 1,087 distinct scenarios, no failure.
+- **Load, simulated machines, no TLS:** 1 to 1,000 at once on one computer. 1,000 connected in 1.4 s and all returned 1.6 s after a common break. Idle, they caused no database query. Numbers are in the document.
+- **Live agents:** Claude Code 2.1.358 and codex-cli 0.180.0 with a scripted model. The cloud lab stored 17 and 19 rows as before, now over two connections, one before and one after an outage, and HTTP saw nothing but the pairing.
+- Defects found and repaired, each with a test: the end of consent could overtake the reason why a question closed. After an outage, `matka remote` failed until the next attempt instead of trying at once. An empty `REDIS_URL` ended the server with an unclear error.
+- Behavior that changed: after an outage a question is offered on the dashboard only once the daemon has reconnected, up to 60 seconds later. The agent asks by itself meanwhile.
+
+## Workers and machines at scale, and messages at any time (part of E15)
+
+Asked for by the owner between E13 and E14.
+
+- Built: `matka remote <session> --prompts`, a message box on the page and in the phone app, and `send_prompt` for connected agents with its own scope `matka:prompts:send`. See [remote answers](remote-answers.md#messages-at-any-time). No migration: the place for a message is a row of `pending_inputs`.
+- Nothing is typed into a terminal. Claude Code gets a message through its hook, and Codex through its shared local server.
+- **Workers in containers:** 13 of 13 checks with `apps/worker/Dockerfile`, real Redis and PostgreSQL, among them killed workers, a killed Redis and a killed PostgreSQL.
+- **Live agents:** new experiments of the agent lab, listed in [agent capabilities](agent-capabilities.md#messages-to-a-working-session).
+- **Fleet:** 2 environments, 4 people, 20 machines and 200 sessions of the real agents with a scripted model, while workers, connections, the server, Redis and PostgreSQL were killed one after the other. 3,650 of 3,650 hooks and 40,000 of 40,000 printed lines were stored once. 497 of 497 texts reached exactly their session once. One request failed with a 500 at the moment PostgreSQL was killed, which is now a 503. From an answer to its receipt: median 393 ms, 95% within 20.2 s and 39 s at most, during outages on an overloaded laptop. A small run without outages: median 90 ms.
+- Six defects were found and repaired. See the [journal](testing/failure-journal.md#one-connection-workers-and-messages-at-any-time).
+
+## Real models, expiry and injection
+
+Asked for by the owner between E13 and E14.
+
+- **Real models:** `scripts/gate/lab/real.ts` runs the owner's own Claude Code (Sonnet) and Codex, signed in as they are, on three logical machines of two people, with PostgreSQL, Redis and two worker containers. Pairing goes through the real CLI. The first run had 12 sessions, two of each agent per folder: 79 checks passed and 2 failed. One failure was a mistake in the lab. The other was real: Codex chose the mailbox tool where it should have steered. After the repair, the MCP and expiry parts passed again, 15 of 15.
+- Every agent followed a change of plan in the middle of its work, 12 of 12, and a message while it was idle, 12 of 12. All 377 hooks were stored exactly once. No session did the work of another one in the same folder.
+- Real agents connected over MCP looked at a waiting command and approved it, steered another agent, could not read a foreign session, and lost access with an expired token or a revoked connection. Claude Code repeated to its person what Matka says about the revoked connection. Codex only says that it has no tools.
+- **Expiry:** machines renew their access by themselves. See [when access runs out](device-authentication.md#when-access-runs-out). No migration: a machine may have two credentials for a moment.
+- **SQL injection:** none was found. `injection.integration.test.ts` sends ten attacks through the dashboard's API, pairing, hooks, bearer tokens and MCP, reads every statement that PostgreSQL gets, and finds the attacks only among the values. Another test refuses new code that writes a value into a statement.
+- **Afterwards, on 2026-12-26:** all 77 tasks of lint, types, tests and builds without a cache, the browser lab 40 of 40 with real Clerk accounts, Redis and two worker containers, and the campaigns: 925 core scenarios, and 488 for MCP, counted per run after the two expectations were corrected or in batches that they did not affect. `format:check` still names five of the owner's own files in `plan/`.
+- Not tested: a real renewal by Clerk while a page is open for hours, and machines that are really separate computers.
+
+## E14–E18 · Remote control, MCP and interfaces
+
+- Built: pages and the phone app keep one WebSocket (`/v1/live`) and no longer an SSE stream. A single-use ticket opens it, so no token is ever in an address. It carries only IDs, whether machines are connected, and terminal output of the sessions that are being watched. PostgreSQL announces every change in its transaction with `NOTIFY`. After a break, everything is read again and output continues from its last position. See [how pages stay current](remote-answers.md#how-pages-stay-current).
+- Terminal output on the page and the phone as cleaned text, with a pause and a filter. Machines say whether they are connected. Activity shows questions and answers, or the events of all machines or one. The terminal interface shows what arrives from the account and when the server last gave a sign.
+- MCP has the scope `matka:logs:read` and the tool `get_session_log`. **Both new scopes (`matka:prompts:send`, `matka:logs:read`) must be added in Clerk, and existing connections do not have them.**
+- **Typing into a terminal stays unsupported.** The needed proof, that the prompt is empty and nobody else types, cannot be given with tmux. Messages go through Claude Code's hooks and Codex's local server only. See [agent capabilities](agent-capabilities.md).
+- No migration. Nothing was added to the desktop app, which is still only a welcome page.
+- **Browser lab, real Clerk, Claude Code 2.1.358 and codex-cli 0.180.0 with a scripted model, Redis and two worker containers:** 43 of 43 journeys. The run before had three failures, all mistakes in the lab.
+- **Agent lab:** passed for both agents, over two connections, one before and one after an outage.
+- Afterwards a link to a machine's activity was found to open the wrong view, because the page read the browser's address before it had changed. The server reads it now.

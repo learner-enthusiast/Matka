@@ -21,6 +21,17 @@ export type DeviceRun = { deviceId: string; runId: string };
 const onDevice = ({ deviceId, runId }: DeviceRun) =>
   and(eq(sessions.id, runId), eq(sessions.deviceId, deviceId));
 
+export async function hasRun(
+  db: DatabaseExecutor,
+  run: DeviceRun,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(onDevice(run));
+  return rows.length > 0;
+}
+
 export async function lockRun(
   tx: DatabaseExecutor,
   run: DeviceRun,
@@ -121,6 +132,14 @@ const waiting = sql<number>`(
     AND p.type <> 'reply'
     AND p.expires_at > clock_timestamp()
 )`;
+/** Where the next message goes, if the machine takes one. */
+const promptInputId = sql<string | null>`(
+  SELECT p.id FROM ${pendingInputs} p
+  WHERE p.session_id = ${sessions.id} AND p.status = 'waiting'
+    AND p.request->'context'->>'kind' = 'prompt'
+    AND p.expires_at > clock_timestamp()
+  ORDER BY p.created_at DESC LIMIT 1
+)`;
 const selectSummaries = (db: DatabaseExecutor) =>
   db
     .select({
@@ -132,6 +151,7 @@ const selectSummaries = (db: DatabaseExecutor) =>
       },
       lastEvent,
       waiting,
+      promptInputId,
       position: position(sessions.lastEventAt),
     })
     .from(sessions)
@@ -189,6 +209,70 @@ export async function getOwnedSession(
     and(readableRun(reader), eq(sessions.id, sessionId)),
   );
   return row;
+}
+
+/** Sessions that one page of activity is taken from. */
+const RECENT_SESSIONS = 200;
+/**
+ * What happened in a person's most recently active sessions, by the server's
+ * time. Reads at most one page of each, along the index of its sequence.
+ */
+export async function listActivity(
+  db: DatabaseExecutor,
+  userId: string,
+  { deviceId, ...page }: Page & { deviceId?: string | undefined },
+) {
+  const recent = db
+    .select({
+      ...{ id: sessions.id, agent: sessions.agent },
+      agentSessionId: sessions.agentSessionId,
+      machineId: sql<string>`${devices.id}`.as("machine_id"),
+      ...{ name: devices.name, revokedAt: devices.revokedAt },
+    })
+    .from(sessions)
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(
+      and(
+        eq(devices.userId, userId),
+        deviceId ? eq(devices.id, deviceId) : undefined,
+      ),
+    )
+    .orderBy(desc(sessions.lastEventAt))
+    .limit(RECENT_SESSIONS)
+    .as("recent");
+  const latest = db
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.sessionId, recent.id),
+        before(events.receivedAt, events.id, page),
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(page.limit)
+    .as("latest");
+  const rows = await db
+    .select({
+      ...{ sessionId: recent.id, agent: recent.agent },
+      agentSessionId: recent.agentSessionId,
+      machine: {
+        ...{ id: recent.machineId, name: recent.name },
+        revokedAt: recent.revokedAt,
+      },
+      event: {
+        ...{ id: latest.id, sessionId: latest.sessionId, seq: latest.seq },
+        ...{ type: latest.type, schemaVersion: latest.schemaVersion },
+        ...{ payload: latest.payload, occurredAt: latest.occurredAt },
+        receivedAt: latest.receivedAt,
+      },
+      position: position(latest.receivedAt),
+    })
+    .from(recent)
+    .innerJoinLateral(latest, sql`true`)
+    .orderBy(desc(latest.receivedAt), desc(latest.id))
+    .limit(page.limit);
+  return rows;
 }
 
 /** Newest first. Empty for a session that this person does not own. */

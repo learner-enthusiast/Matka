@@ -64,3 +64,6 @@ export interface OAuthClients {
   /** Also ends every token of the client. Succeeds when it is gone already. */
   remove(applicationId: string): Promise<void>;
 }
+
+/** A person's own agent whose connection to Matka is over. */
+export type EndedConnection = { kind: "ended"; ended: "expired" | "revoked" };

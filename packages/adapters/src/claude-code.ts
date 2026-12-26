@@ -47,10 +47,30 @@ export const claudeCode: Adapter = {
   ],
   limitations: [
     "Hooks run in interactive sessions only after you trust the folder.",
-    "An idle session cannot be sent a message from the dashboard.",
+    "A message from the dashboard reaches Claude after its next tool or at the end of its turn. An idle session gets it once it works again.",
   ],
   waitMs: 570_000,
   describe: createDescriber({ questions: true }),
+  passOn: (event, payload) => {
+    const parsed = z
+      .looseObject({
+        hook_event_name: z.enum(["PostToolUse", "Stop"]),
+        // A subagent's hooks reach only the subagent.
+        agent_id: z.undefined().optional(),
+      })
+      .safeParse(payload);
+    if (!parsed.success || parsed.data.hook_event_name !== event)
+      return undefined;
+    return (message) =>
+      JSON.stringify({
+        // Shown in the terminal, so that nothing happens behind its back.
+        systemMessage: `Matka passed on a message: ${message.slice(0, 500)}`,
+        hookSpecificOutput: {
+          hookEventName: event,
+          additionalContext: `A message for you from the Matka dashboard. The owner of this session allowed such messages:\n\n${message}`,
+        },
+      });
+  },
   controlReply: blockPrompt,
   normalize: createNormalizer("claude_code", {
     SessionStart: (payload) => {

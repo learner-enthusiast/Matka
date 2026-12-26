@@ -16,3 +16,11 @@ export {
   type QueueOptions,
 } from "./producer.ts";
 export { BatchWorkers, type Processed, type WorkerOptions } from "./worker.ts";
+export {
+  commandQueueNames,
+  CommandProducer,
+  CommandWorkers,
+  type CommandQueueOptions,
+  type CommandWorkerOptions,
+  type SubmissionState,
+} from "./commands.ts";

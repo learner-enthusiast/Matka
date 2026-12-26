@@ -42,6 +42,7 @@ export const scopeOfTool: Record<string, string> = {
   list_pending_inputs: "inputs:read",
   get_pending_input: "inputs:read",
   reply_to_input: "inputs:reply",
+  send_prompt: "prompts:send",
   approve_input: "inputs:approve",
   deny_input: "inputs:deny",
   escalate_to_human: "inputs:escalate",

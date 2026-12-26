@@ -33,6 +33,7 @@ beforeEach(async () => {
   });
   const daemon = await startDaemon({
     home,
+    link: false,
     sharing: {
       minIntervalMs: 1,
       api: () => ({
@@ -207,7 +208,23 @@ it("asks the server again when only its answer was lost", async () => {
   );
   expect(decision).toBeNull();
   expect(Date.now() - started).toBeLessThan(2_500);
-});
+  // The machine's own list says that it was asked, but never what.
+  const news = async () =>
+    (await client.request("activity", { after: 0 })).entries.flatMap(
+      ({ what }) => (what.kind === "remote" ? [what] : []),
+    );
+  const permission = { kind: "remote", request: "permission" };
+  await vi.waitFor(
+    async () => {
+      // No hook came to wait for the first one. The second was never there.
+      expect(await news()).toEqual([
+        { ...permission, step: "asked" },
+        { ...permission, step: "closed", reason: "receiver_gone" },
+      ]);
+    },
+    { timeout: 5_000 },
+  );
+}, 12_000);
 
 it("never reports questions of one account with another", () => {
   const journal = new Journal(join(home, "journal.db"));

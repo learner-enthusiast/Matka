@@ -25,7 +25,11 @@ import {
   type SessionView,
 } from "@matka/protocol";
 import { z } from "zod";
+import { Store } from "../auth/store.ts";
 import { createApi } from "../auth/api.ts";
+import { Renewal } from "../auth/renewal.ts";
+import { linkApi } from "../link/api.ts";
+import { DeviceLink, type LinkTimings } from "../link/connection.ts";
 import { RemoteAnswers, type RemoteOptions } from "../remote/answers.ts";
 import { TerminalLogs, type LogOptions } from "../logs/service.ts";
 import { Runs } from "../runtime/runs.ts";
@@ -51,15 +55,21 @@ export type DaemonOptions = {
   mode?: DaemonMode;
   registry?: SessionRegistry;
   idleMs?: number;
-  sharing?: SharingOptions;
+  sharing?: Partial<SharingOptions>;
   remote?: RemoteOptions;
   logs?: LogOptions;
+  /** False when a test stands in for the server, so nothing is connected. */
+  link?: LinkTimings | false;
+  /** How often to look whether the credential ends soon. */
+  renewMs?: number;
 };
 export type Daemon = {
   socket: string;
   /** Settles when the daemon has stopped, whatever the reason. */
   closed: Promise<Ending>;
   close: () => Promise<void>;
+  /** Looks now, not at the next hour, whether the credential ends soon. */
+  renew: () => Promise<void>;
 };
 /** `displaced`: its socket is gone. `replaced`: another daemon takes over. */
 export type Ending = "stopped" | "displaced" | "replaced";
@@ -77,6 +87,7 @@ type Parts = {
   /** Absent when their file cannot be used. Then no run is recognized. */
   runs: Runs | undefined;
   logs: TerminalLogs;
+  link: DeviceLink;
   feed: ActivityFeed;
   /** The event that the registry stored last, if any. */
   takeEvent: () =>
@@ -87,8 +98,8 @@ type Parts = {
 };
 
 function handler(parts: Parts) {
-  const { registry, sharing, remote, runs, logs, feed, mode, projectNames } =
-    parts;
+  const { registry, sharing, remote, runs, logs, link, feed } = parts;
+  const { mode, projectNames } = parts;
   const startedAt = new Date().toISOString();
   const withRun = (session: SessionView): SessionView => {
     const run = runs?.of(session.agent, session.sessionId);
@@ -162,7 +173,9 @@ function handler(parts: Parts) {
     switch (request.type) {
       case "observe":
         observe(request.id, request.observation);
-        return {};
+        return request.accepts
+          ? { prompt: remote.next(registry, request.observation) }
+          : {};
       case "control":
         return decorated(
           follow(
@@ -187,7 +200,10 @@ function handler(parts: Parts) {
         return sharing.unshare(registry, request.selector);
       }
       case "remote":
-        return remote.enable(registry, request.selector, request.destination);
+        return remote.enable(
+          ...([registry, request.selector, request.destination] as const),
+          request.prompts,
+        );
       case "unremote":
         return remote.disable(registry, request.selector);
       case "ask":
@@ -195,18 +211,30 @@ function handler(parts: Parts) {
         return remote.ask(registry, request.observation, request.request);
       case "await":
         return { decision: await remote.wait(request.interventionId, hold()) };
-      case "handed":
-        remote.handed(request.interventionId);
+      case "handed": {
+        const working = remote.handed(request.interventionId);
+        // Its hook reported the end of the turn, which now goes on instead.
+        if (working)
+          observe(randomUUID(), {
+            ...working,
+            occurredAt: new Date().toISOString(),
+            event: { type: "prompt.submitted" },
+          });
         return {};
+      }
       case "withdraw":
         remote.withdraw();
         logs.withdrawAll();
         return sharing.withdraw();
+      case "paired":
+        await link.refresh();
+        return {};
       case "status":
         return {
           ...{ startedAt, mode, ...registry.counts() },
           ...{ sync: sharing.status(), remote: remote.status() },
           logs: logs.status(),
+          link: link.status(),
         };
       case "logged":
         logs.wake();
@@ -457,6 +485,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let remote: RemoteAnswers | undefined;
   let runs: Runs | undefined;
   let logs: TerminalLogs | undefined;
+  let link: DeviceLink | undefined;
+  let renewal: Renewal | undefined;
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
@@ -470,12 +500,42 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     chmodSync(place.socket, 0o600);
     // Only the daemon that owns the socket may touch the outbox. This runs
     // before the first connection is accepted.
-    const share = new Sharing(options.home, options.sharing);
+    const store = new Store(options.home);
+    const credentials =
+      options.sharing?.credentials ?? (() => store.readCredentials());
+    link = new DeviceLink({
+      credentials,
+      ...(options.link ? { timings: options.link } : {}),
+    });
+    const open = link;
+    renewal = new Renewal({
+      store,
+      api: createApi,
+      renewed: () => void open.renewed(),
+      checkMs: options.renewMs,
+    });
+    const connection = options.link === false ? {} : { link };
+    const api = linkApi(link);
+    const share = new Sharing(options.home, {
+      ...{ credentials, api, ...connection, ...options.sharing },
+    });
     sharing = share;
+    link.listen({
+      change: () => {
+        share.linkChanged();
+      },
+    });
+    const feed = new ActivityFeed();
     const answers = new RemoteAnswers(options.home, share, {
-      credentials: share.credentials,
-      api: (server) => createApi(server),
-      ...options.remote,
+      watch: ({ agent, sessionId }, step) => {
+        try {
+          feed.remote(registry.get({ agent, id: sessionId }), step);
+        } catch (error) {
+          // The session is gone, and so is its place in the list.
+          if (!(error instanceof TrackingError)) throw error;
+        }
+      },
+      ...{ credentials, api, ...connection, ...options.remote },
     });
     remote = answers;
     try {
@@ -483,7 +543,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     } catch (error) {
       if (!(error instanceof StorageError)) throw error;
     }
-    const terminal = new TerminalLogs(options.home, runs, options.logs);
+    const terminal = new TerminalLogs(options.home, runs, {
+      ...(options.link === false ? {} : { link: link.batches }),
+      ...options.logs,
+    });
     logs = terminal;
     let latest: ReturnType<Parts["takeEvent"]>;
     const registry =
@@ -511,8 +574,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     answers.connect(registry);
     parts = handler({
       ...{ registry, sharing: share, remote: answers, runs },
-      logs: terminal,
-      feed: new ActivityFeed(),
+      ...{ logs: terminal, link },
+      feed,
       takeEvent: () => {
         const event = latest;
         latest = undefined;
@@ -524,6 +587,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     });
   });
   server.on("error", () => undefined);
+  // Whatever sessions there are. It stays until this daemon stops.
+  if (options.link !== false) {
+    link?.start();
+    renewal?.start();
+    void renewal?.check();
+  }
 
   const own = inode(place.socket);
   let finish: (reason: Ending) => void = () => undefined;
@@ -561,12 +630,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const flushMs = reason === "displaced" ? 0 : FLUSH_MS;
     await Promise.all([remote?.stop(flushMs), sharing?.stop(flushMs)]);
     logs?.stop();
+    renewal?.stop();
+    link?.stop();
     runs?.close();
     return reason;
   });
   return {
     socket: place.socket,
     closed: finished,
+    renew: () => renewal?.check() ?? Promise.resolve(),
     async close() {
       stop("stopped");
       await finished;

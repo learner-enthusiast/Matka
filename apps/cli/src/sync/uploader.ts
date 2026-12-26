@@ -1,27 +1,25 @@
-import { createHash } from "node:crypto";
 import { INGEST_VERSION, type SyncStatus } from "@matka/protocol";
 import { ApiError, type Api } from "../auth/api.ts";
 import type { Credentials } from "../auth/store.ts";
 import { StorageError } from "../local/files.ts";
+import { accountKey } from "./account.ts";
 import type { Job, Outbox } from "./outbox.ts";
 
 /** At most this often, so events that come together travel together. */
 const MIN_INTERVAL_MS = 300;
 const BACKOFF_MS = 1_000;
-const MAX_BACKOFF_MS = 5 * 60_000;
+const MAX_BACKOFF_MS = 60_000;
 /** How often to look whether a paused machine was paired again. */
 const PAUSED_MS = 60_000;
-
-/** Changes with every pairing. Reveals nothing about the token. */
-export const accountKey = ({ server, deviceId, token }: Credentials) =>
-  createHash("sha256")
-    .update(JSON.stringify(["matka-outbox", server, deviceId, token]))
-    .digest("hex");
+/** Runs whose events may be under way at once. Each has one request only. */
+const PARALLEL = 4;
 
 export type UploaderDeps = {
   outbox: Outbox;
   credentials: () => Promise<Credentials | undefined>;
   api: (server: string) => Pick<Api, "ingest" | "endRun">;
+  /** The connection that `api` uses. Without it, every try is worth making. */
+  link?: { readonly open: boolean; readonly refused: boolean };
   now?: () => number;
   random?: () => number;
   minIntervalMs?: number;
@@ -29,8 +27,9 @@ export type UploaderDeps = {
 type Problem = NonNullable<SyncStatus["problem"]>;
 
 /**
- * Sends the outbox to the server, one request at a time for all sessions. It
- * sleeps while there is nothing to send and holds no connection open.
+ * Sends the outbox to the server. A run has one request under way at most, so
+ * its events cannot overtake each other, and no run waits long for another. It
+ * sleeps while there is nothing to send or no connection.
  */
 export class Uploader {
   private readonly deps: UploaderDeps;
@@ -40,7 +39,10 @@ export class Uploader {
   private woken = false;
   private stopped = false;
   private onRest: (() => void) | undefined;
-  private inFlight: { runId: string; abort: AbortController } | undefined;
+  private readonly inFlight = new Map<
+    string,
+    { abort: AbortController; done: Promise<void> }
+  >();
   private failures = 0;
   private retryAt = 0;
   private lastSentAt = 0;
@@ -63,12 +65,19 @@ export class Uploader {
 
   /** Stops a request for a run whose owner withdrew consent. */
   cancel(runIds: readonly string[]) {
-    if (this.inFlight && runIds.includes(this.inFlight.runId))
-      this.inFlight.abort.abort();
+    for (const id of runIds) this.inFlight.get(id)?.abort.abort();
     this.wake();
   }
   cancelAll() {
-    this.inFlight?.abort.abort();
+    this.cancel([...this.inFlight.keys()]);
+  }
+  /** The connection opened or closed. A new one deserves a try at once. */
+  linkChanged() {
+    if (this.deps.link?.open) {
+      this.failures = 0;
+      this.retryAt = 0;
+      this.refused = undefined;
+    }
     this.wake();
   }
 
@@ -87,6 +96,7 @@ export class Uploader {
     this.stopped = true;
     this.cancelAll();
     await this.loop;
+    await Promise.all([...this.inFlight.values()].map(({ done }) => done));
   }
 
   status(): Pick<SyncStatus, "state" | "problem" | "server" | "retryAt"> {
@@ -117,7 +127,7 @@ export class Uploader {
         this.problem = "storage";
         wait = PAUSED_MS;
       }
-      if (wait > this.interval) this.onRest?.();
+      if (wait > this.interval && !this.inFlight.size) this.onRest?.();
       if (wait > 0) await this.sleep(wait);
     }
   }
@@ -135,7 +145,7 @@ export class Uploader {
     clearTimeout(timer);
   }
 
-  /** Does at most one request. Returns how long to rest. */
+  /** Starts at most one request. Returns how long to rest. */
   private async step(): Promise<number> {
     const { outbox } = this.deps;
     outbox.expire();
@@ -159,27 +169,42 @@ export class Uploader {
       return Infinity;
     }
     this.server = account.server;
-    if (this.refused === key || Date.parse(account.expiresAt) <= this.now()) {
+    const ended = Date.parse(account.expiresAt) <= this.now();
+    // With a connection, the server decided that already.
+    if (this.refused === key || (ended && !this.deps.link)) {
       this.problem = "unauthorized";
       return PAUSED_MS;
     }
+    const { link } = this.deps;
+    if (link && !link.open) {
+      // Whoever opens the connection wakes this up.
+      this.problem = link.refused ? "unauthorized" : "unreachable";
+      return Infinity;
+    }
+    if (this.inFlight.size >= PARALLEL) return Infinity;
     const now = this.now();
     const ready = Math.max(this.retryAt, this.lastSentAt + this.interval);
     if (ready > now) return ready - now;
-    const job = outbox.next();
+    const job = outbox.next([...this.inFlight.keys()]);
     if (!job) {
+      if (this.problem === "unreachable" && link) this.problem = null;
       const due = outbox.nextDue();
       return due === undefined ? Infinity : Math.max(1, due - now);
     }
     outbox.attempt(job.run.id);
     this.lastSentAt = now;
-    await this.send(job, account);
+    const abort = new AbortController();
+    const runId = job.run.id;
+    const done = this.send(job, account, abort).finally(() => {
+      this.inFlight.delete(runId);
+      this.wake();
+    });
+    this.inFlight.set(runId, { abort, done });
     return 0;
   }
 
-  private async send(job: Job, account: Credentials) {
-    const abort = new AbortController();
-    this.inFlight = { runId: job.run.id, abort };
+  /** Never throws, since nobody waits for it. */
+  private async send(job: Job, account: Credentials, abort: AbortController) {
     try {
       await this.request(job, account, abort.signal);
       this.failures = 0;
@@ -188,10 +213,14 @@ export class Uploader {
     } catch (error) {
       // Cancelled on purpose. The outbox already says what comes next.
       if (abort.signal.aborted) return;
-      if (!(error instanceof ApiError)) throw error;
-      this.fail(job, error, accountKey(account));
-    } finally {
-      this.inFlight = undefined;
+      try {
+        if (!(error instanceof ApiError)) throw error;
+        this.fail(job, error, accountKey(account));
+      } catch {
+        // Only the outbox itself can fail here.
+        this.problem = "storage";
+        this.retryAt = this.now() + PAUSED_MS;
+      }
     }
   }
 

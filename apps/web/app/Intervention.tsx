@@ -204,7 +204,8 @@ function Request({
         {answered(decision.answers[index] ?? "")}
       </div>
     ));
-  if (decision?.kind === "reply") return answered(decision.text);
+  if (decision?.kind === "reply" || decision?.kind === "prompt")
+    return answered(decision.text);
   return null;
 }
 
@@ -430,7 +431,7 @@ function Message({ item, busy, send }: ControlProps) {
   );
 }
 
-function TextArea({
+export function TextArea({
   id,
   value,
   max,

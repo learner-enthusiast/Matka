@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { AppError } from "@matka/core";
 import {
+  announce,
   models,
   type AuditDetails,
   type DatabaseExecutor,
@@ -12,14 +13,17 @@ import {
 } from "@matka/db";
 import {
   cancelReasonSchema,
+  COMMAND_OUTBOX_CHANNEL,
   fits,
-  INTERVENTION_VERSION,
   interventionDecisionSchema,
   interventionRequestSchema,
   MAX_OPEN_INTERVENTIONS,
+  MAX_OPEN_PROMPTS,
   remoteSupport,
   type AuditEntry,
   type CancelReason,
+  type Command,
+  type CommandNotice,
   type DecideInput,
   type DecideOutput,
   type InterventionState,
@@ -29,13 +33,13 @@ import {
   type RegisterResponse,
   type ReportRequest,
   type ReportResponse,
-  type ServerFrame,
+  type LinkClosed,
 } from "@matka/protocol";
 import { z } from "zod";
 import type { ConnectionPrincipal, DevicePrincipal } from "./principal.ts";
 import { toMachine } from "./session.service.ts";
 import { decodePosition, encodePosition, paginate } from "./utils/cursor.ts";
-import type { Signals } from "./utils/signals.ts";
+import { publish, questionChange, type Signals } from "./utils/signals.ts";
 
 const metadataSchema = z.looseObject({
   reason: cancelReasonSchema.optional().catch(undefined),
@@ -44,6 +48,9 @@ const reasonOf = (metadata: unknown): CancelReason | null =>
   metadataSchema.safeParse(metadata).data?.reason ?? null;
 
 /** The stored forms. `context` and `metadata` hold the validated original. */
+/** The column has no name of its own for messages that nobody asked for. */
+const storedKind = ({ kind }: RegisterRequest["request"]) =>
+  kind === "prompt" ? "reply" : kind;
 const toStoredRequest = (request: RegisterRequest["request"]) => ({
   operation:
     request.kind === "permission" ? `use_${request.category}` : request.kind,
@@ -113,11 +120,13 @@ function toAuditEntry(row: AuditDetails): AuditEntry {
 
 /** The permission a connection needs for this very answer. */
 export const scopeOf = (decision: DecideInput["decision"]): McpScope =>
-  decision.kind !== "permission"
-    ? "matka:inputs:reply"
-    : decision.action === "approve"
-      ? "matka:inputs:approve"
-      : "matka:inputs:deny";
+  decision.kind === "prompt"
+    ? "matka:prompts:send"
+    : decision.kind !== "permission"
+      ? "matka:inputs:reply"
+      : decision.action === "approve"
+        ? "matka:inputs:approve"
+        : "matka:inputs:deny";
 
 /**
  * Something in the text was hidden, so an agent would approve what it did not
@@ -131,6 +140,11 @@ const needsPerson = (
   request.hidden === true &&
   decision.kind === "permission" &&
   decision.action === "approve";
+
+/** For the connection of a machine, which puts it into its own words. */
+export type Delivery =
+  | { type: "command"; command: Command }
+  | Pick<LinkClosed, "type" | "id" | "status">;
 
 type Target = { userId: string; deviceId: string; runId: string; id: string };
 
@@ -147,15 +161,6 @@ export class InterventionService {
     this.signals = signals;
   }
 
-  private notify({ userId, deviceId, runId, id }: Target) {
-    this.signals.users.emit(userId, {
-      type: "intervention",
-      sessionId: runId,
-      id,
-    });
-    this.signals.devices.emit(deviceId, { type: "intervention", id });
-  }
-
   /** Locks the device and checks again that its credential still works. */
   private async lockAccess(tx: DatabaseExecutor, principal: DevicePrincipal) {
     await models.lockDeviceForIngestion(tx, principal);
@@ -169,18 +174,18 @@ export class InterventionService {
   /** Turning it off also cancels every question that still waits. */
   async setRemote(principal: DevicePrincipal, enabled: boolean): Promise<void> {
     const { deviceId, userId } = principal;
-    const cancelled = await this.db.transaction(async (tx) => {
+    await publish(this.db, this.signals, async (tx, tell) => {
       await this.lockAccess(tx, principal);
       await models.setRemoteAnswers(tx, deviceId, enabled);
-      return enabled
+      const cancelled = enabled
         ? []
-        : cancelWaiting(tx, { deviceId }, "remote_off", "device");
+        : await cancelWaiting(tx, { deviceId }, "remote_off", "device");
+      for (const { id, sessionId: runId } of cancelled)
+        tell(...questionChange({ userId, deviceId, runId, id }));
     });
-    for (const { id, sessionId: runId } of cancelled)
-      this.notify({ userId, deviceId, runId, id });
   }
 
-  async register(
+  register(
     principal: DevicePrincipal,
     input: RegisterRequest,
   ): Promise<RegisterResponse> {
@@ -189,7 +194,7 @@ export class InterventionService {
     const refuse = (
       reason: Extract<RegisterResponse, { status: "refused" }>["reason"],
     ) => ({ status: "refused", reason }) as const;
-    const result = await this.db.transaction(async (tx) => {
+    return publish(this.db, this.signals, async (tx, tell) => {
       await this.lockAccess(tx, principal);
       if (!(await models.acceptsRemoteAnswers(tx, deviceId)))
         return refuse("disabled");
@@ -198,18 +203,25 @@ export class InterventionService {
       if (run.trackingEndedAt || run.status === "ended")
         return refuse("run_closed");
       if (!remoteSupport[run.agent][request.kind]) return refuse("conflict");
+      const changes = questionChange({ userId, deviceId, runId, id });
       const known = await models.lockIntervention(tx, { id, runId });
-      if (known)
-        return isDeepStrictEqual(requestOf(known), request)
-          ? {
-              status: "registered" as const,
-              expiresAt: known.expiresAt.toISOString(),
-            }
-          : refuse("conflict");
-      const open = await models.countOpenInterventions(tx, deviceId);
-      if (open >= MAX_OPEN_INTERVENTIONS) return refuse("limit");
+      if (known) {
+        if (!isDeepStrictEqual(requestOf(known), request))
+          return refuse("conflict");
+        tell(...changes);
+        return {
+          status: "registered" as const,
+          expiresAt: known.expiresAt.toISOString(),
+        };
+      }
+      const [kind, limit] =
+        request.kind === "prompt"
+          ? (["prompt", MAX_OPEN_PROMPTS] as const)
+          : (["asked", MAX_OPEN_INTERVENTIONS] as const);
+      if ((await models.countOpenInterventions(tx, deviceId, kind)) >= limit)
+        return refuse("limit");
       const row = await models.insertIntervention(tx, {
-        ...{ id, sessionId: runId, type: request.kind, ttlSeconds },
+        ...{ id, sessionId: runId, type: storedKind(request), ttlSeconds },
         request: toStoredRequest(request),
       });
       // Another run or another machine has this ID.
@@ -217,14 +229,12 @@ export class InterventionService {
       await models.insertAudit(tx, [
         { pendingInputId: id, actorType: "device", action: "requested" },
       ]);
+      tell(...changes);
       return {
         status: "registered" as const,
         expiresAt: row.expiresAt.toISOString(),
       };
     });
-    if (result.status === "registered")
-      this.notify({ userId, deviceId, runId, id });
-    return result;
   }
 
   /** Repeating a report changes nothing. */
@@ -234,10 +244,14 @@ export class InterventionService {
   ): Promise<ReportResponse> {
     const { deviceId, userId } = principal;
     const { id, outcome } = report;
-    const runId = await this.db.transaction(async (tx) => {
+    const runId = await publish(this.db, this.signals, async (tx, tell) => {
       await this.lockAccess(tx, principal);
       const found = await models.findOwnedIntervention(tx, { id, deviceId });
       if (!found) return undefined;
+      // The machine itself needs no notice of what it reported.
+      tell(
+        ...questionChange({ userId, deviceId, runId: found.runId, id }, false),
+      );
       await models.lockRun(tx, found);
       const row = await models.lockIntervention(tx, {
         id,
@@ -275,42 +289,38 @@ export class InterventionService {
       }
       return found.runId;
     });
-    if (!runId) return { status: "unknown" };
-    // The machine itself needs no notice of what it reported.
-    this.signals.users.emit(userId, {
-      type: "intervention",
-      sessionId: runId,
-      id,
-    });
-    return { status: "recorded" };
+    return { status: runId ? "recorded" : "unknown" };
   }
 
   /**
    * What to tell the machine about one question now, if anything. Counts as a
    * delivery attempt when it is an answer. Checks access again each time.
    */
-  async deliver(
+  deliver(
     principal: DevicePrincipal,
     id: string,
-  ): Promise<ServerFrame | undefined> {
+  ): Promise<Delivery | undefined> {
     const { deviceId, userId } = principal;
-    const v = INTERVENTION_VERSION;
-    const { frame, runId } = await this.db.transaction(
-      async (tx): Promise<{ frame?: ServerFrame; runId?: string }> => {
+    return publish(
+      ...([this.db, this.signals] as const),
+      async (tx, tell): Promise<Delivery | undefined> => {
         await this.lockAccess(tx, principal);
-        const closed = (status: "expired" | "cancelled" | "unknown") => ({
-          frame: { v, type: "closed", id, status } as const,
-        });
+        const closed = (status: LinkClosed["status"]) =>
+          ({ type: "closed", id, status }) as const;
         const row = await models.lockDelivery(tx, { deviceId, id });
         if (!row) return closed("unknown");
-        const { input, tracking, overdue } = row;
-        if (input.status === "waiting") return overdue ? closed("expired") : {};
+        const { input, tracking, overdue, lapsed } = row;
+        if (input.status === "waiting")
+          return overdue ? closed("expired") : undefined;
         if (input.status !== "answered") return closed(input.status);
         const decision = decisionOf(input);
         const accepts = await models.acceptsRemoteAnswers(tx, deviceId);
         if (!decision || !tracking || !accepts) return closed("cancelled");
         // Its fate is known, so it must not be given to the agent again.
-        if (input.handedOffAt || (await models.hasFate(tx, id))) return {};
+        if (input.handedOffAt || (await models.hasFate(tx, id)))
+          return undefined;
+        // It stays undelivered. The machine confirms that it gave it to nobody.
+        if (lapsed) return closed("expired");
         const deliveryId = randomUUID();
         await models.recordAttempt(tx, id);
         await models.insertAudit(tx, [
@@ -320,22 +330,30 @@ export class InterventionService {
             metadata: { deliveryId },
           },
         ]);
+        const { sessionId: runId } = input;
+        tell(...questionChange({ userId, deviceId, runId, id }, false));
         return {
-          runId: input.sessionId,
-          frame: {
-            ...{ v, type: "decision", id, deliveryId, decision },
-            runId: input.sessionId,
+          type: "command",
+          command: {
+            ...{ commandId: id, deliveryId, deviceId, runId },
+            issuedAt: (input.answeredAt ?? input.createdAt).toISOString(),
+            expiresAt: input.expiresAt.toISOString(),
+            payload: { type: "answer", decision },
           },
         };
       },
     );
-    if (runId)
-      this.signals.users.emit(userId, {
-        type: "intervention",
-        sessionId: runId,
-        id,
-      });
-    return frame;
+  }
+
+  /** What waits for a machine that just connected. */
+  async undelivered(principal: DevicePrincipal): Promise<string[]> {
+    const { deviceId } = principal;
+    const rows = await models.listUndelivered(
+      this.db,
+      { deviceId },
+      MAX_OPEN_INTERVENTIONS + MAX_OPEN_PROMPTS,
+    );
+    return rows.map(({ id }) => id);
   }
 
   // For people
@@ -404,11 +422,17 @@ export class InterventionService {
     input: DecideInput,
   ): Promise<DecideOutput> {
     const { id, sessionId, decision } = input;
-    const { status, target } = await this.db.transaction((tx) =>
-      this.store(tx, by, { id, sessionId, decision }),
+    const status = await publish(
+      ...([this.db, this.signals] as const),
+      async (tx, tell) => {
+        const { status, target } = await this.store(tx, by, {
+          ...{ id, sessionId, decision },
+        });
+        if (status !== "repeated" && status !== "already_answered")
+          tell(...questionChange(target));
+        return status;
+      },
     );
-    if (status !== "repeated" && status !== "already_answered")
-      this.notify(target);
     return { status, intervention: await this.get(by, id) };
   }
 
@@ -420,7 +444,7 @@ export class InterventionService {
     by: ConnectionPrincipal,
     { id, sessionId }: { id: string; sessionId: string },
   ): Promise<{ status: "recorded" | "repeated"; view: InterventionView }> {
-    const { target, isNew } = await this.db.transaction(async (tx) => {
+    const isNew = await publish(this.db, this.signals, async (tx, tell) => {
       if (!(await models.lockActiveConnection(tx, by)))
         throw new AppError("UNAUTHENTICATED");
       const found = await models.findOwnedIntervention(tx, { id, reader: by });
@@ -440,15 +464,11 @@ export class InterventionService {
         ...{ action: "escalate", outcome: "recorded" },
         ...{ sessionId, pendingInputId: id, requestId: by.requestId },
       });
-      return { target: { ...found, userId: by.userId, id }, isNew };
-    });
-    if (isNew)
       // Nothing changed for the machine.
-      this.signals.users.emit(target.userId, {
-        type: "intervention",
-        sessionId,
-        id,
-      });
+      if (isNew)
+        tell(...questionChange({ ...found, userId: by.userId, id }, false));
+      return isNew;
+    });
     return {
       status: isNew ? "recorded" : "repeated",
       view: await this.get(by, id),
@@ -516,6 +536,12 @@ export class InterventionService {
       ]);
       return { status: "expired", target };
     }
+    // Sent with the commit, or not at all. See CommandRelay.
+    await announce(
+      tx,
+      COMMAND_OUTBOX_CHANNEL,
+      JSON.stringify({ deviceId, commandId: id } satisfies CommandNotice),
+    );
     await models.insertAudit(tx, [
       {
         ...{ pendingInputId: id, actorUserId: userId },
@@ -530,10 +556,10 @@ export class InterventionService {
   }
 
   /** Runs regularly. Expiry already counts before this records it. */
-  async expireDue(limit = 200): Promise<number> {
-    const targets = await this.db.transaction(async (tx) => {
+  expireDue(limit = 200): Promise<number> {
+    return publish(this.db, this.signals, async (tx, tell) => {
       const rows = await models.expireOverdue(tx, limit);
-      if (!rows.length) return [];
+      if (!rows.length) return 0;
       await models.insertAudit(
         tx,
         rows.map(({ id }) => ({
@@ -550,13 +576,12 @@ export class InterventionService {
           )
         ).map((owner) => [owner.runId, owner]),
       );
-      return rows.flatMap(({ id, sessionId }) => {
+      for (const { id, sessionId } of rows) {
         const owner = owners.get(sessionId);
-        return owner ? [{ ...owner, id }] : [];
-      });
+        if (owner) tell(...questionChange({ ...owner, id }));
+      }
+      return rows.length;
     });
-    for (const target of targets) this.notify(target);
-    return targets.length;
   }
 }
 

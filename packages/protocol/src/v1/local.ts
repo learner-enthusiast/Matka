@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  cancelReasonSchema,
   interventionDecisionSchema,
+  interventionKindSchema,
   interventionRequestSchema,
 } from "./intervention.ts";
 
@@ -134,6 +136,8 @@ export const sessionViewSchema = z.strictObject({
     .optional(),
   /** Set when its questions can also be answered from the dashboard. */
   remote: z.literal(true).optional(),
+  /** Set when it can also be sent messages that it did not ask for. */
+  prompts: z.literal(true).optional(),
   /** Set when Matka started the agent and its own hook proved which run. */
   managed: z
     .strictObject({
@@ -212,6 +216,13 @@ export const activitySchema = z.strictObject({
       hook: hookNameSchema.optional(),
       seq: z.int().positive(),
     }),
+    /** Questions, answers and messages through the server. Never their text. */
+    z.strictObject({
+      kind: z.literal("remote"),
+      request: interventionKindSchema,
+      step: z.enum(["asked", "received", "passed", "uncertain", "closed"]),
+      reason: cancelReasonSchema.optional(),
+    }),
   ]),
 });
 export type Activity = z.infer<typeof activitySchema>;
@@ -232,6 +243,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     ...envelope,
     type: z.literal("observe"),
     observation: observationSchema,
+    /** This hook can pass a message on to the agent. */
+    accepts: z.literal(true).optional(),
   }),
   /** An exact command that a hook received inside the session itself. */
   z.strictObject({
@@ -268,6 +281,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("remote"),
     selector: sessionSelectorSchema,
     destination: destinationSchema,
+    /** Also takes messages that the session did not ask for. */
+    prompts: z.literal(true).optional(),
   }),
   z.strictObject({
     ...envelope,
@@ -295,6 +310,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
   }),
   /** Stops all sharing and deletes everything not yet sent. */
   z.strictObject({ ...envelope, type: z.literal("withdraw") }),
+  /** This machine was just paired, so the daemon can connect. */
+  z.strictObject({ ...envelope, type: z.literal("paired") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
   /** Terminal output was stored that somebody agreed to send. */
   z.strictObject({ ...envelope, type: z.literal("logged") }),
@@ -363,11 +380,43 @@ export const syncStatusSchema = z.strictObject({
   retryAt: time.nullable(),
 });
 export type SyncStatus = z.infer<typeof syncStatusSchema>;
+/** The daemon's one connection to the server. */
+export const linkStatusSchema = z.strictObject({
+  /**
+   * `unpaired`: there is no account. `refused`: the server does not accept
+   * this machine any more. `outdated`: the server is too old for this version.
+   */
+  state: z.enum([
+    ...["unpaired", "connecting", "syncing", "connected", "waiting"],
+    ...["refused", "outdated", "stopped"],
+  ] as const),
+  server: z.string().max(512).nullable(),
+  connectedAt: time.nullable(),
+  /** When the server was last heard of. */
+  heardAt: time.nullable(),
+  /** When the last command arrived. */
+  commandAt: time.nullable(),
+  retryAt: time.nullable(),
+  /** When this machine's access ends, unless it is renewed before. */
+  accessUntil: time.nullable(),
+  /** Connections that broke since the daemon started. */
+  reconnects: z.int().nonnegative(),
+  /** Why there is no connection, or why the last one ended. */
+  reason: z
+    .enum([
+      ...["unreachable", "tls", "timeout", "rate_limited", "unavailable"],
+      ...["closed", "silent", "replaced", "invalid", "unauthorized"],
+      ...["credentials", "expired"],
+    ] as const)
+    .nullable(),
+  /** Messages that wait to be written. */
+  sending: z.int().nonnegative(),
+});
+export type LinkStatus = z.infer<typeof linkStatusSchema>;
 export const remoteStatusSchema = z.strictObject({
   sessions: z.int().nonnegative(),
   /** Questions that wait for an answer from the dashboard. */
   waiting: z.int().nonnegative(),
-  /** `closed` is normal while nothing waits. */
   connection: z.enum(["closed", "connecting", "open", "refused"]),
 });
 export const logStatusSchema = z.strictObject({
@@ -389,7 +438,10 @@ export type LogStatus = z.infer<typeof logStatusSchema>;
 export type RemoteStatus = z.infer<typeof remoteStatusSchema>;
 
 export const localResults = {
-  observe: z.strictObject({}),
+  observe: z.strictObject({
+    /** For the agent, from someone its owner allowed to send it. */
+    prompt: z.strictObject({ id: z.uuid(), text: z.string() }).optional(),
+  }),
   control: change,
   sessions: z.strictObject({
     sessions: z.array(sessionViewSchema).max(MAX_LISTED_SESSIONS),
@@ -411,6 +463,7 @@ export const localResults = {
   upload: z.strictObject({ changed: z.boolean() }),
   unupload: z.strictObject({ changed: z.boolean() }),
   withdraw: z.strictObject({ runs: z.int().nonnegative() }),
+  paired: z.strictObject({}),
   status: z.strictObject({
     startedAt: time,
     mode: daemonModeSchema,
@@ -419,6 +472,7 @@ export const localResults = {
     sync: syncStatusSchema,
     remote: remoteStatusSchema,
     logs: logStatusSchema,
+    link: linkStatusSchema,
   }),
   activity: z.strictObject({
     entries: z.array(activitySchema).max(MAX_ACTIVITY),

@@ -32,6 +32,11 @@ async function server(
     status?: string;
     loaded?: string[];
     onStart?: "error" | "drop";
+    flags?: string[];
+    turn?: string;
+    read?: string;
+    ended?: boolean;
+    more?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -50,12 +55,36 @@ async function server(
         answer({ data: options.loaded ?? [THREAD], nextCursor: null });
       else if (call.method === "thread/read")
         answer({
-          thread: { id: THREAD, status: { type: options.status ?? "idle" } },
+          thread: {
+            id: THREAD,
+            status: {
+              type: options.status ?? "idle",
+              activeFlags: options.flags ?? [],
+            },
+          },
         });
-      else if (call.method !== "turn/start") answer({});
+      else if (call.method === "thread/turns/list")
+        answer({
+          data: [
+            {
+              ...{ id: "running", status: options.turn ?? "inProgress" },
+              completedAt: options.ended ? 1 : null,
+            },
+          ],
+        });
+      else if (call.method === "thread/items/list")
+        answer({
+          data: [
+            { item: { type: "agentMessage" } },
+            { item: { type: "userMessage", clientId: options.read ?? null } },
+          ],
+          nextCursor: options.more ? "more" : null,
+        });
+      else if (!["turn/start", "turn/steer"].includes(call.method)) answer({});
       else if (options.onStart === "drop") socket.terminate();
       else if (options.onStart === "error")
         socket.send(JSON.stringify({ id: call.id, error: { code: 1 } }));
+      else if (call.method === "turn/steer") answer({ turnId: "running" });
       else answer({ turn: { id: "turn" } });
     });
   });
@@ -118,4 +147,82 @@ it("tells a refusal from an answer that never came", async () => {
 it("is not idle without a server", async () => {
   linked();
   expect(await threads().isIdle(THREAD)).toBe(false);
+});
+
+const effects = (calls: Call[]) =>
+  calls.filter(({ method }) => method.startsWith("turn/"));
+it("adds a message to the turn that is running, even while it asks", async () => {
+  const calls = await server(linked(), {
+    ...{ status: "active", flags: ["waitingOnApproval"] },
+  });
+  expect(
+    await threads().prompt(THREAD, { id: "m", text: "steer" }, () => true),
+  ).toEqual({ turnId: "running" });
+  expect(effects(calls)).toMatchObject([
+    {
+      method: "turn/steer",
+      params: {
+        ...{ threadId: THREAD, expectedTurnId: "running" },
+        clientUserMessageId: "m",
+        input: [{ type: "text", text: "steer" }],
+      },
+    },
+  ]);
+});
+it("starts a turn with a message while idle, unless told to stop", async () => {
+  const calls = await server(linked());
+  expect(
+    await threads().prompt(THREAD, { id: "m", text: "x" }, () => false),
+  ).toBe("unavailable");
+  expect(effects(calls)).toEqual([]);
+  expect(
+    await threads().prompt(THREAD, { id: "m", text: "x" }, () => true),
+  ).toEqual({ turnId: "turn" });
+  expect(effects(calls).map(({ method }) => method)).toEqual(["turn/start"]);
+});
+it.each([
+  ["Codex waits for typed input", { flags: ["waitingOnUserInput"] }],
+  ["the turn just ended", { turn: "completed" }],
+  ["another process has the session", { loaded: [] }],
+  ["the session is broken", { status: "systemError" }],
+])("gives no message while %s", async (_name, options) => {
+  const calls = await server(linked(), { status: "active", ...options });
+  let begun = false;
+  const begin = () => (begun = true);
+  expect(await threads().prompt(THREAD, { id: "m", text: "x" }, begin)).toBe(
+    "unavailable",
+  );
+  expect(begun).toBe(false);
+  expect(effects(calls)).toEqual([]);
+});
+it("knows a refused message from one that may have arrived", async () => {
+  const path = linked();
+  await server(path, { status: "active", onStart: "error" });
+  expect(
+    await threads().prompt(THREAD, { id: "m", text: "x" }, () => true),
+  ).toBe("unavailable");
+  for (const close of closing.splice(0)) close();
+  rmSync(path, { force: true });
+  await server(path, { status: "active", onStart: "drop" });
+  expect(
+    await threads().prompt(THREAD, { id: "m", text: "x" }, () => true),
+  ).toBe("uncertain");
+});
+
+it.each([
+  ["read", { read: "m" }],
+  ["read", { read: "m", turn: "interrupted", ended: true }],
+  ["waiting", {}],
+  // Codex lists a turn like this for a moment while it starts.
+  ["waiting", { turn: "interrupted" }],
+  ["interrupted", { turn: "interrupted", ended: true }],
+  ["dropped", { turn: "completed", ended: true, read: "another" }],
+  ["unknown", { turn: "completed", ended: true, more: true }],
+])("finds out that a message is %s", async (fate, options) => {
+  await server(linked(), options);
+  const message = { id: "m", turnId: "running" };
+  expect(await threads().fate(THREAD, message)).toBe(fate);
+  expect(await threads().fate(THREAD, { ...message, turnId: "gone" })).toBe(
+    fate === "read" ? "read" : "unknown",
+  );
 });

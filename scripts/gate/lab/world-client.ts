@@ -35,7 +35,12 @@ export class World {
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
 
-  constructor(name: string, root: string) {
+  constructor(
+    name: string,
+    root: string,
+    /** With the person's own sign-in and real models. */
+    real?: { port: number; signIn: Record<string, string> },
+  ) {
     this.name = name;
     this.bridge = join(root, name);
     mkdirSync(join(this.bridge, "out"), { recursive: true });
@@ -45,6 +50,12 @@ export class World {
         agents: { claude: findAgent("claude"), codex: findAgent("codex") },
         ...{ out: join(this.bridge, "out"), bridge: this.bridge },
         ...{ hostname: name, args: [] },
+        ...(real
+          ? {
+              signIn: real.signIn,
+              env: { LAB_REAL: "1", LAB_PORT: String(real.port) },
+            }
+          : {}),
         script: resolve(import.meta.dirname, "../../agent-probe/lab/world.ts"),
       }),
       { stdio: ["ignore", "inherit", "inherit"] },

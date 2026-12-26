@@ -12,8 +12,14 @@ export type Api = Pick<
 export const isSignedOut = (error: unknown) =>
   errorCode(error) === "UNAUTHORIZED";
 
+const isOutage = (error: unknown) =>
+  errorCode(error) === "SERVICE_UNAVAILABLE" &&
+  error instanceof Error &&
+  error.message === "Temporarily unavailable";
+
 /** No answer came. Reading again is harmless and may work. */
-export const isUnreached = (error: unknown) => errorCode(error) === undefined;
+export const isUnreached = (error: unknown) =>
+  errorCode(error) === undefined || isOutage(error);
 
 /** The server refused to read more for now. */
 export const isLimited = (error: unknown) =>
@@ -36,7 +42,9 @@ export function problem(error: unknown, advice: Advice = page): string {
     case "TOO_MANY_REQUESTS":
       return "Too many attempts. Wait a minute, then try again.";
     case "SERVICE_UNAVAILABLE":
-      return "The Matka server has no authentication configured.";
+      return isOutage(error)
+        ? "The Matka server is not available for a moment. Try again soon."
+        : "The Matka server has no authentication configured.";
     case "NOT_FOUND":
       return `That no longer exists, or belongs to another account. ${advice.missing}`;
     case undefined:
@@ -50,6 +58,7 @@ export function problem(error: unknown, advice: Advice = page): string {
 export function refusal(error: unknown): string {
   const code = errorCode(error);
   return error instanceof Error &&
+    !isOutage(error) &&
     (code === "CONFLICT" || code === "SERVICE_UNAVAILABLE")
     ? `${error.message}.`
     : problem(error);

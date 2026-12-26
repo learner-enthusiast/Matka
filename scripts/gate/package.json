@@ -16,9 +16,11 @@
   "devDependencies": {
     "@clerk/backend": "^3.41.0",
     "@matka/adapters": "workspace:*",
+    "@matka/client": "workspace:*",
     "@matka/core": "workspace:*",
     "@matka/db": "workspace:*",
     "@matka/protocol": "workspace:*",
+    "@matka/services": "workspace:*",
     "@matka/trpc": "workspace:*",
     "@types/node": "^24",
     "@types/ws": "^8.18.2",

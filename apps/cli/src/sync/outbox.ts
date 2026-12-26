@@ -272,13 +272,13 @@ export class Outbox {
     return this.count("SELECT count(*) n FROM runs") === 0;
   }
 
-  /** The next request, taking turns between runs. */
-  next(): Job | undefined {
+  /** The next request, taking turns between runs. `except` are under way. */
+  next(except: readonly string[] = []): Job | undefined {
     const found = this.db
       .prepare(
-        "SELECT * FROM runs WHERE state <> 'blocked' AND not_before <= ? AND (state = 'closing' OR EXISTS (SELECT 1 FROM events WHERE run = runs.id)) ORDER BY turn, n LIMIT 1",
+        "SELECT * FROM runs WHERE state <> 'blocked' AND not_before <= ? AND (state = 'closing' OR EXISTS (SELECT 1 FROM events WHERE run = runs.id)) AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY turn, n LIMIT 1",
       )
-      .get(this.now());
+      .get(this.now(), JSON.stringify(except));
     if (!found) return undefined;
     const row = runRow.parse(found);
     const run = sharedRunSchema.parse({

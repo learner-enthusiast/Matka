@@ -54,6 +54,18 @@ export function createMcpEndpoint(options: {
       );
     },
 
+    /**
+     * The token is fine, so signing in again changes nothing, and a client
+     * must not try. MCP clients show the message of such an error.
+     */
+    ended(why: "expired" | "revoked"): Response {
+      const message = `This agent's connection to Matka ${why === "expired" ? "has expired" : "was revoked"}. Signing in again does not help. Its owner can add a new connection on Matka's page Connected agents.`;
+      return Response.json(
+        { jsonrpc: "2.0", id: null, error: { code: -32_001, message } },
+        { status: 403 },
+      );
+    },
+
     handle(
       request: Request,
       connection: ConnectionPrincipal,

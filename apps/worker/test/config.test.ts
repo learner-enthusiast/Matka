@@ -9,7 +9,7 @@ describe("worker configuration", () => {
   it("has bounded defaults that can be changed", () => {
     expect(configSchema.parse(env)).toMatchObject({
       connections: 10,
-      concurrency: { critical: 2, events: 3, terminal: 5 },
+      concurrency: { commands: 4, critical: 2, events: 3, terminal: 5 },
     });
     expect(
       configSchema.parse({ ...env, WORKER_TERMINAL_CONCURRENCY: "9" }),

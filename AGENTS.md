@@ -18,7 +18,7 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Local monitoring
 
 - Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
-- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer that a person gave under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
+- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer or a message that was given under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
 - Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a field for prompts, commands, output, paths or transcripts to events. Only a question of a session with remote answers may carry what it asks about.
 - Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked.
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
@@ -41,6 +41,15 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Never put content in a log, a job's failure or a notification.
 - Test with a real Redis and PostgreSQL, set in `MATKA_TEST_REDIS_URL` and `MATKA_TEST_DATABASE_URL`. Without them those tests are skipped.
 
+## Connection to the server
+
+- Read [the connection of a machine](docs/device-connection.md) before you change `apps/cli/src/link`, `apps/server/src/realtime`, the relay or the commands.
+- The daemon sends and receives only over its one connection, which stays open while it runs. Never add HTTP calls, polling, a second socket, a listener or a reason to close it when idle.
+- Decide who a machine is before the server says 101. Never put a token into an address, a subprotocol, a log or a status.
+- Keep what matters in PostgreSQL or in the machine's SQLite before you send or confirm it. Check ownership, consent and expiry again at each step. Never read the database for a ping.
+- Never repeat a command whose effect is unclear, and never let a late report change a final state.
+- After changes, run the live lab for both agents and `node --expose-gc apps/server/test/live/link-load.ts`.
+
 ## Sharing with the server
 
 - Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.
@@ -52,9 +61,11 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 
 ## Remote answers
 
-- Read [remote answers](docs/remote-answers.md) before you change `apps/cli/src/remote`, interventions, the device socket or the page stream.
+- Read [remote answers](docs/remote-answers.md) before you change `apps/cli/src/remote`, interventions, the device socket or the live connection of pages.
 - Each needs its own choice for one shared session, never made by an agent, setup or login. If anything is missing, late or broken, let the agent ask by itself.
 - Use only channels that the live lab proved for that agent. Never type into a terminal, start a session, weaken an approval policy or repeat an unclear delivery.
+- Announce every change with `publish()` in its transaction. Signals carry only IDs, and every read checks the rights again.
+- Show terminal output as text only, never as HTML, and never use it to guess what an agent does.
 - Offer approval only when the person sees everything. Store an answer before anyone hears of it. The first one wins.
 - Never report more than is known. An answer that was passed on is not an action that was done.
 - Never put a token in an address, or a question or an answer in a log or a page signal.
@@ -67,7 +78,7 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Keep everything of a person below `AccountProvider`, whose key is their account ID. Only Clerk's tokens may be stored, and only in the encrypted store.
 - Open nothing in the background. Pass `strictFetch` to everything that sends a token.
 - Hermes lacks parts of `Intl`, which Jest does not notice. Try new language features on a device.
-- After changes to sign-in, the stream or answers, run the phone lab. Build the app before you start the emulator, since both together can use up the memory.
+- After changes to sign-in, the live connection or answers, run the phone lab. Build the app before you start the emulator, since both together can use up the memory.
 
 ## Connected agents (MCP)
 

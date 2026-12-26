@@ -53,10 +53,12 @@ export const codex: Adapter = {
     "Failed tools and failed turns are not reported, nor are hosted tools such as web search.",
     "Any program running as you can submit the exact $matka command.",
     "With remote answers on, Codex shows its own permission prompt only after two minutes without an answer.",
-    "An idle session can be sent a message from the dashboard only while Codex runs it in its shared local server, which is the default.",
+    "A session can be sent a message from the dashboard only while Codex runs it in its shared local server, which is the default.",
   ],
   waitMs: 120_000,
   describe: createDescriber({ questions: false }),
+  // Codex takes them through its shared local server.
+  passOn: () => undefined,
   controlReply: blockPrompt,
   normalize: createNormalizer("codex", {
     SessionStart: (payload) => ({

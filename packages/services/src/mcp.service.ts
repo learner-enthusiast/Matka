@@ -5,12 +5,14 @@ import type {
   McpDevice,
   McpScope,
   SendMessageInput,
+  TerminalInput,
 } from "@matka/protocol";
 import type { DeviceService } from "./device.service.ts";
 import { scopeOf, type InterventionService } from "./intervention.service.ts";
 import type { MessageService } from "./message.service.ts";
 import type { ConnectionPrincipal } from "./principal.ts";
 import type { SessionService } from "./session.service.ts";
+import type { TerminalService } from "./terminal.service.ts";
 import { RateLimiter } from "./utils/rate-limiter.ts";
 
 type Services = {
@@ -18,6 +20,7 @@ type Services = {
   sessions: SessionService;
   interventions: InterventionService;
   messages: MessageService;
+  terminal: Pick<TerminalService, "log">;
 };
 type Page = { cursor?: string | undefined; limit: number };
 
@@ -85,9 +88,12 @@ export class McpService {
     this.allow(by, "matka:devices:read");
     const devices = await this.services.devices.list(by);
     return {
-      items: devices.map(({ id, name, os, lastSeenAt, revokedAt }) => ({
-        ...{ id, name, os, lastSeenAt, revoked: revokedAt !== null },
-      })),
+      items: devices.map(
+        ({ id, name, os, lastSeenAt, revokedAt, connected }) => ({
+          ...{ id, name, os, lastSeenAt, connected },
+          revoked: revokedAt !== null,
+        }),
+      ),
     };
   }
   async device(by: ConnectionPrincipal, deviceId: string) {
@@ -118,6 +124,11 @@ export class McpService {
     return this.services.sessions.events(by, input);
   }
 
+  async log(by: ConnectionPrincipal, input: TerminalInput) {
+    this.allow(by, "matka:logs:read");
+    return this.services.terminal.log(by, input);
+  }
+
   async inputs(
     by: ConnectionPrincipal,
     input: Page & { sessionId?: string | undefined },
@@ -133,7 +144,11 @@ export class McpService {
   async answer(by: ConnectionPrincipal, input: DecideInput) {
     const scope = scopeOf(input.decision);
     const action =
-      input.decision.kind === "permission" ? input.decision.action : "reply";
+      input.decision.kind === "permission"
+        ? input.decision.action
+        : input.decision.kind === "prompt"
+          ? "prompt"
+          : "reply";
     return this.change(by, scope, action, async () => {
       const result = await this.services.interventions.decide(by, input);
       await models.insertMcpAudit(this.db, {

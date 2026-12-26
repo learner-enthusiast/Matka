@@ -12,6 +12,7 @@ import { authRoutes } from "./auth.routes.ts";
 import { deviceRoutes } from "./device.routes.ts";
 import { ingestionRoutes } from "./ingestion.routes.ts";
 import { interventionRoutes } from "./intervention.routes.ts";
+import { liveRoutes } from "./live.routes.ts";
 import { mcpRoutes } from "./mcp.routes.ts";
 import { messageRoutes } from "./message.routes.ts";
 import { streamRoutes } from "./stream.routes.ts";
@@ -40,7 +41,8 @@ function machineRoutes(
     .use(paths.interventions, rateLimit(600, clientIp))
     .use(paths.report, rateLimit(1_200, clientIp))
     .use(paths.messages, rateLimit(120, clientIp))
-    .use(paths.stream, rateLimit(120, clientIp));
+    .use(paths.stream, rateLimit(120, clientIp))
+    .use(paths.liveTicket, rateLimit(240, clientIp));
   if (!auth)
     return app.all("/v1/*", () => {
       throw new AppError("AUTH_UNAVAILABLE");
@@ -51,7 +53,8 @@ function machineRoutes(
     .route("/", ingestionRoutes(auth, logger))
     .route("/", interventionRoutes(auth, logger))
     .route("/", messageRoutes(auth, logger))
-    .route("/", streamRoutes(auth));
+    .route("/", streamRoutes(auth))
+    .route("/", liveRoutes(auth));
 }
 
 export function routes(

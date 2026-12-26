@@ -1,4 +1,4 @@
-import { AppError, type ErrorCode } from "@matka/core";
+import { toAppError, type AppError, type ErrorCode } from "@matka/core";
 import { TRPCError } from "@trpc/server";
 import { t } from "../trpc.ts";
 
@@ -12,6 +12,7 @@ const codes: Record<ErrorCode, TRPCError["code"]> = {
   PAYLOAD_TOO_LARGE: "PAYLOAD_TOO_LARGE",
   RATE_LIMITED: "TOO_MANY_REQUESTS",
   AUTH_UNAVAILABLE: "SERVICE_UNAVAILABLE",
+  UNAVAILABLE: "SERVICE_UNAVAILABLE",
   INTERNAL_ERROR: "INTERNAL_SERVER_ERROR",
 };
 
@@ -26,7 +27,9 @@ export const toTrpcError = (error: AppError) =>
 export const mapErrors = t.middleware(async ({ next }) => {
   const result = await next();
   // tRPC wraps whatever a procedure throws and keeps the original as `cause`.
-  if (!result.ok && result.error.cause instanceof AppError)
-    throw toTrpcError(result.error.cause);
+  if (!result.ok && result.error.cause) {
+    const error = toAppError(result.error.cause);
+    if (error.code !== "INTERNAL_ERROR") throw toTrpcError(error);
+  }
   return result;
 });

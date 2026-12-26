@@ -1,4 +1,9 @@
-import { AppError, type ErrorCode } from "@matka/core";
+import {
+  AppError,
+  isUnexpected,
+  toAppError,
+  type ErrorCode,
+} from "@matka/core";
 import { describeError, type Logger } from "@matka/logger";
 import type { ApiErrorCode } from "@matka/protocol";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
@@ -17,6 +22,7 @@ const responses: Record<ErrorCode, [ContentfulStatusCode, ApiErrorCode?]> = {
   PAYLOAD_TOO_LARGE: [413, "payload_too_large"],
   RATE_LIMITED: [429, "rate_limited"],
   AUTH_UNAVAILABLE: [503, "auth_unavailable"],
+  UNAVAILABLE: [503, "unavailable"],
   INTERNAL_ERROR: [500],
 };
 const frameworkCodes: Partial<Record<number, ErrorCode>> = {
@@ -32,7 +38,7 @@ function classify(error: Error): AppError {
   // The exception's own message is not known to be safe, so it is dropped.
   const code =
     error instanceof HTTPException ? frameworkCodes[error.status] : undefined;
-  return new AppError(code ?? "INTERNAL_ERROR", { cause: error });
+  return code ? new AppError(code, { cause: error }) : toAppError(error);
 }
 
 /** Records an unexpected failure once. The access log has expected ones. */
@@ -53,7 +59,7 @@ export function logUnexpected(
 export function errorHandler(logger: Logger): ErrorHandler<AppEnv> {
   return (thrown, c) => {
     const error = classify(thrown);
-    if (error.code === "INTERNAL_ERROR") logUnexpected(logger, c, thrown);
+    if (isUnexpected(error)) logUnexpected(logger, c, thrown);
     const [status, apiCode] = responses[error.code];
     return c.json({ error: apiCode ?? error.message }, status);
   };

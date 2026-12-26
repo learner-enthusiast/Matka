@@ -11,7 +11,7 @@ export {
   type BatchOutcome,
 } from "./batch.service.ts";
 export { IngestionService } from "./ingestion.service.ts";
-export { TerminalService } from "./terminal.service.ts";
+export { OUTPUT_START, TerminalService } from "./terminal.service.ts";
 export type {
   ConnectionPrincipal,
   DevicePrincipal,
@@ -23,7 +23,8 @@ export type {
   VerifiedOAuthToken,
 } from "./principal.ts";
 export { RateLimiter } from "./utils/rate-limiter.ts";
-export { InterventionService } from "./intervention.service.ts";
+export { InterventionService, type Delivery } from "./intervention.service.ts";
+export { CommandService } from "./command.service.ts";
 export {
   McpConnectionService,
   type McpOptions,
@@ -31,4 +32,5 @@ export {
 export { McpService } from "./mcp.service.ts";
 export { MessageService } from "./message.service.ts";
 export { SessionService } from "./session.service.ts";
-export { Signals, type DeviceNotice } from "./utils/signals.ts";
+export { Signals } from "./utils/signals.ts";
+export { LiveTickets } from "./utils/live-tickets.ts";

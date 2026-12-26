@@ -84,8 +84,8 @@ describe.runIf(await postgresReady())("messages on the machine", () => {
       expect(first.output).not.toMatch(/^From Someone/mu);
       const second = await matka(mine.home, "messages", session);
       expect(second.output).toContain("No messages wait");
-      // Mail opens no socket.
-      expect((await mine.status()).remote.connection).toBe("closed");
+      // Mail is read over HTTP and needs no connection of its own.
+      expect((await mine.status()).link.reconnects).toBe(0);
     } finally {
       await mine.stop();
     }

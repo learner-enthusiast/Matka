@@ -4,6 +4,7 @@ import { cpus, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
+import { listen } from "@matka/client";
 import { paths } from "@matka/protocol";
 import { percentiles } from "./percentiles.ts";
 import { startPostgres } from "./postgres.ts";
@@ -76,20 +77,19 @@ try {
   const abort = new AbortController();
   /** The owner's open page: hears of every question of this machine. */
   const heard = new Map<string, number>();
-  const watch = async (owner: string) => {
-    const response = await fetch(server.origin + paths.stream, {
-      headers: { authorization: `Bearer human.${owner}` },
-      signal: abort.signal,
-    });
-    const decoder = new TextDecoder();
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>)
-      for (const [, id] of decoder
-        .decode(chunk, { stream: true })
-        .matchAll(/"id":"([a-f0-9-]{36})"/gu))
-        if (id && !heard.has(id)) heard.set(id, performance.now());
-  };
-  const watching = Array.from({ length: 10 }, (_, n) =>
-    watch(`load${String(n)}`).catch(() => undefined),
+  const watching = Array.from(
+    { length: 10 },
+    (_, n) =>
+      listen({
+        url: server.origin + paths.live,
+        getToken: () => Promise.resolve(`human.load${String(n)}`),
+        onSignal: (signal) => {
+          if (signal.type === "intervention" && !heard.has(signal.id))
+            heard.set(signal.id, performance.now());
+        },
+        onState: () => undefined,
+        signal: abort.signal,
+      }).done,
   );
   const sockets = await Promise.all(
     machines.map(({ token }) => connectSocket(server.origin, token)),

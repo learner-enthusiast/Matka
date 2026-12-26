@@ -1,6 +1,12 @@
 import { MAX_ACTIVITY, type Activity, type SessionView } from "@matka/protocol";
 import type { SessionEvent, HookName } from "@matka/protocol";
 
+/** What became of a question or message that goes through the server. */
+export type RemoteStep = Omit<
+  Extract<Activity["what"], { kind: "remote" }>,
+  "kind"
+>;
+
 /** The latest things that happened, in memory and bounded. */
 export class ActivityFeed {
   private readonly entries: Activity[] = [];
@@ -48,6 +54,10 @@ export class ActivityFeed {
       ...{ kind: "event", type: event.type, seq: Number(seq) },
       ...(hook ? { hook } : {}),
     });
+  }
+
+  remote(view: SessionView, step: RemoteStep) {
+    this.add(view, { kind: "remote", ...step });
   }
 
   after(n: number): Activity[] {

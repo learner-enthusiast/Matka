@@ -17,6 +17,13 @@ import { sessionLabel } from "./labels.ts";
 const MAX_INPUT_BYTES = 4 * 1024 * 1024;
 const INPUT_MS = 1_000;
 const REQUEST_MS = 700;
+/**
+ * The agent drops what a hook printed if the hook does not end within five
+ * seconds. A hook that started slowly takes no message, and one that cannot
+ * be sure to end in time does not claim that it passed one on.
+ */
+const MAX_AGE_TO_ACCEPT_MS = 2_000;
+const MAX_AGE_TO_CONFIRM_MS = 3_500;
 /** The daemon ends the wait itself. This only covers a daemon that hangs. */
 const WAIT_GRACE_MS = 1_500;
 
@@ -84,21 +91,23 @@ type HookOptions = {
   /** Told how long the hook will wait, when it waits for a person. */
   onWait?: (ms: number) => void;
   home?: string;
+  /** How long ago the agent started this hook. */
+  ageMs?: () => number;
   /** What Matka's launcher left in the agent's environment. */
   managedRun?: string | undefined;
 };
 
 /**
  * Handles one hook call. Returns what to print, which is nothing unless a
- * person used a Matka command, or answered this very request from the
- * dashboard. It never decides anything itself.
+ * person used a Matka command, answered this very request from the dashboard,
+ * or sent the session a message. It never decides anything itself.
  */
 export async function handleHook(
   agent: string | undefined,
   event: string | undefined,
   stream: AsyncIterable<unknown>,
   client: DaemonClient,
-  { onWait, home = homedir(), managedRun }: HookOptions = {},
+  { onWait, home = homedir(), ageMs = () => 0, managedRun }: HookOptions = {},
 ): Promise<HookOutput | undefined> {
   const kind = agentKindSchema.safeParse(agent);
   if (!kind.success || !event) return undefined;
@@ -121,8 +130,26 @@ export async function handleHook(
     );
     const interaction = adapter.describe(event, payload, { home });
     if (!interaction) {
-      await client.request("observe", { observation }, options);
-      return undefined;
+      const passOn =
+        ageMs() < MAX_AGE_TO_ACCEPT_MS
+          ? adapter.passOn(event, payload)
+          : undefined;
+      const { prompt } = await client.request(
+        "observe",
+        { observation, ...(passOn ? { accepts: true } : {}) },
+        options,
+      );
+      if (!prompt || !passOn) return undefined;
+      const { id: interventionId, text } = prompt;
+      onWait?.(REQUEST_MS);
+      return {
+        text: passOn(text),
+        // Otherwise the daemon counts it as uncertain, and never repeats it.
+        written: () =>
+          ageMs() < MAX_AGE_TO_CONFIRM_MS
+            ? client.request("handed", { interventionId }, options)
+            : Promise.resolve(),
+      };
     }
     const { request, reply } = interaction;
     const { interventionId, waitMs } = await client.request(
@@ -176,6 +203,7 @@ export async function runHook(args: readonly string[]): Promise<never> {
     const client = createDaemonClient(flag === "--home" ? home : undefined);
     const output = await handleHook(agent, event, process.stdin, client, {
       onWait,
+      ageMs: () => process.uptime() * 1_000,
       // Codex marks what its own shell starts. Such an agent is another one.
       managedRun: process.env["CODEX_THREAD_ID"]
         ? undefined

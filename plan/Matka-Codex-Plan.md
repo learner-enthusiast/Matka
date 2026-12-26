@@ -58,7 +58,7 @@ Stop there. Do not commit, push, deploy or start the next task.
 
 ## Transport and state decisions
 
-The [extension](#j--extension) replaces 1, 2 and the SSE part of 5. They describe the product until E13 and E18 are done, and stay here as history. 3, 4, 6 and 7 still hold.
+The [extension](#j--extension) replaces 1, 2 and the SSE part of 5. 1 and 2 are history since E13. 5 describes the product until E18. 3, 4, 6 and 7 still hold.
 
 1. The daemon sends events and logs over outbound HTTPS. Batch ordinary events. Send permission requests immediately with a stable request ID. The server derives the owner and device from authenticated credentials.
 2. Only a live, remotely answerable request starts an outbound WSS connection in standard mode. All sessions on a device share it. Cancel the proposed 60-second cooldown if a new request arrives. Ordinary turn completion alone does not keep the socket open.
@@ -463,7 +463,7 @@ Never planned: webhooks, inbound ports, tunnels, polling or SSE by the daemon, H
 
 - **Schema.** No migration is needed. Terminal output uses `transcript_entries`, commands and their outbox use `pending_inputs`, and confirmations and cursors use the sequence of each run. If that proves wrong, stop that part and ask the owner first.
 - **Deleting on the machine.** Only a confirmed commit, withdrawn consent, logout or another account may delete what was not sent. Refused batches go to quarantine.
-- **Order.** One batch of a run is in flight at a time. A gap is sent again and does not end the run.
+- **Order.** One batch of a run is in flight at a time. A gap can only mean that the server lost what it had confirmed, so that run stops and says so.
 - **Retries.** Same IDs and content each time. 5 s for acceptance, 30 s for storage, then a random delay that grows from 1 s to 60 s, or longer if the server asks. After five failures the state is degraded, and retries go on.
 - **Queues.** Separate for critical events, hook events, terminal output, command ingestion and command delivery. Delivery jobs carry IDs only.
 - **Answers.** Questions, reports and answers are committed directly, because a hook is waiting. New prompts go through command ingestion and count as stored only after the commit.
@@ -485,11 +485,11 @@ Each has its full text and checks in the phase document. `[x]` means done, with 
 | [x] E06 Capture, local store and retries                 | 22, 25, E05   | None on the server           |
 | [x] E07 Redis, BullMQ and the log worker. *No socket yet, that is E11–E13*                 | 21, E06       | `events`, `transcript_entries` |
 | [x] E08 Reading logs. *API and terminal, no web or phone screen*                                     | 23, 26, E07   | `transcript_entries`         |
-| [ ] E09 Commands, relay and queues                       | 28, 30, 45A   | `pending_inputs`             |
-| [ ] E10 Authentication before the upgrade                | 20, 30        | `device_credentials`         |
-| [ ] E11 One connection for the daemon's lifetime         | 29, E01, E10  | None                         |
-| [ ] E12 Reconnecting and catching up, E12A frames        | 30, E07, E09  | None                         |
-| [ ] E13 Transport tests and load                         | 33, 39, E12   | None                         |
+| [x] E09 Commands, relay and queues                       | 28, 30, 45A   | `pending_inputs`             |
+| [x] E10 Authentication before the upgrade                | 20, 30        | `device_credentials`         |
+| [x] E11 One connection for the daemon's lifetime         | 29, E01, E10  | None                         |
+| [x] E12 Reconnecting and catching up, E12A frames        | 30, E07, E09  | None                         |
+| [x] E13 Transport tests and load                         | 33, 39, E12   | None                         |
 | [ ] E14 What each agent accepts, and its state           | 09, 41        | None                         |
 | [ ] E15 New prompts and approvals                        | 31, 41, E14   | `pending_inputs`, `events`   |
 | [ ] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
@@ -503,7 +503,7 @@ Each has its full text and checks in the phase document. `[x]` means done, with 
 
 ### Order and gates
 
-- E01–E04 change no transport. E05–E08 keep the HTTP upload working and test the worker without a real socket. E13 switches over, and only then may the old routes be retired.
+- E01–E04 change no transport. E05–E08 keep the HTTP upload working and test the worker without a real socket. E13 switched over. The old routes stay for older machines.
 - Stop after E04, E08, E13, E18 and E23 and report.
 - 24–26 are covered by E05–E08 for terminal output. Reading native transcripts stays open in 25 until E05 decides on each agent.
 - 46 and 48 stay as they are. Several gateway processes still need 48.

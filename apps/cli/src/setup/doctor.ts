@@ -5,6 +5,7 @@ import { z } from "zod";
 import { remoteLine } from "../commands/remote.ts";
 import { logLine } from "../commands/logs.ts";
 import { syncLine } from "../commands/sharing.ts";
+import { linkLine } from "../commands/transport.ts";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { endpoint } from "../local/transport.ts";
 import { detect, type SetupEnvironment, type Support } from "./agents.ts";
@@ -31,15 +32,23 @@ const versionNote = (support: Support, verified: string) => {
 
 export async function daemonLine(client: DaemonClient, signal?: AbortSignal) {
   try {
-    const { mode, sessions, tracked, sync, remote, logs } =
+    const { mode, sessions, tracked, sync, remote, logs, link } =
       await client.request(
         ...(["status", {}, { ...(signal ? { signal } : {}) }] as const),
       );
     const daemon = `Daemon: running${mode === "detached" ? " in the background" : ""}, ${String(sessions)} open ${sessions === 1 ? "session" : "sessions"} seen, ${String(tracked)} tracked.`;
-    const text = [daemon, syncLine(sync), remoteLine(remote), logLine(logs)]
+    const text = [
+      ...[daemon, linkLine(link), syncLine(sync)],
+      ...[remoteLine(remote), logLine(logs)],
+    ]
       .filter(Boolean)
       .join("\n");
-    return sync.state === "paused" || sync.blocked ? bad(text) : good(text);
+    return sync.state === "paused" ||
+      sync.blocked ||
+      link.state === "refused" ||
+      link.state === "outdated"
+      ? bad(text)
+      : good(text);
   } catch (error) {
     if (!(error instanceof DaemonError)) throw error;
     return error.code === "not_running"

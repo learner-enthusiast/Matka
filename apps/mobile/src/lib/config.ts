@@ -5,7 +5,7 @@ export type Config = {
   /** Where the Matka server is. */
   origin: string;
   trpcUrl: string;
-  streamUrl: string;
+  liveUrl: string;
 };
 
 /**
@@ -25,7 +25,7 @@ export function readConfig(
   return {
     ...{ clerkKey, origin },
     trpcUrl: new URL("/trpc", origin).href,
-    streamUrl: new URL(paths.stream, origin).href,
+    liveUrl: new URL(paths.live, origin).href,
   };
 }
 

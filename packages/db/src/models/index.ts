@@ -2,9 +2,13 @@ export type { DatabaseExecutor } from "./executor.ts";
 export * from "./device-auth-request.model.ts";
 export {
   findActiveCredential,
+  findCredential,
+  isCredentialEnding,
+  revokeOtherCredentials,
   isCredentialActive,
   insertCredential,
   isCredentialUnrevoked,
+  listActiveCredentials,
   revokeDeviceCredentials,
 } from "./device-credential.model.ts";
 export * from "./device.model.ts";

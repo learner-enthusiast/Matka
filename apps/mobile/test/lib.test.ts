@@ -10,7 +10,7 @@ describe("configuration", () => {
   test("accepts HTTPS and the phone's own loopback address", () => {
     expect(readConfig(key, "https://matka.example")).toMatchObject({
       trpcUrl: "https://matka.example/trpc",
-      streamUrl: "https://matka.example/v1/stream",
+      liveUrl: "https://matka.example/v1/live",
     });
     expect(readConfig(key, undefined)).toMatchObject({
       origin: "http://127.0.0.1:4000",

@@ -1,13 +1,29 @@
-import {
-  createTRPCClient,
-  httpLink,
-  TRPCClientError,
-  type HTTPLinkOptions,
-} from "@trpc/client";
-import type { AnyRootTypes } from "@trpc/server/unstable-core-do-not-import";
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "./server.js";
 export type { AppRouter };
 export type MatkaClient = ReturnType<typeof createClient>;
+
+/** `fresh` asks for a token that no cache has seen. */
+export type GetToken = (fresh?: boolean) => Promise<string | null>;
+
+/**
+ * A token can run out on the way or while a computer sleeps. The server did
+ * nothing with a refused request, so it is repeated once with a new token.
+ */
+const renewing =
+  (getToken: GetToken, request: typeof fetch): typeof fetch =>
+  async (input, init) => {
+    const response = await request(input, init);
+    const headers = new Headers(init?.headers);
+    const refused = headers.get("Authorization");
+    if (response.status !== 401 || !refused) return response;
+    const token = await getToken(true).catch(() => null);
+    if (!token || refused === `Bearer ${token}` || init?.signal?.aborted)
+      return response;
+    await response.body?.cancel();
+    headers.set("Authorization", `Bearer ${token}`);
+    return request(input, { ...init, headers });
+  };
 
 /**
  * `getToken` runs for every request, so short-lived session tokens stay fresh.
@@ -15,14 +31,18 @@ export type MatkaClient = ReturnType<typeof createClient>;
  */
 export function createClient(
   url: string,
-  getToken?: () => Promise<string | null>,
-  options: Pick<HTTPLinkOptions<AnyRootTypes>, "fetch"> = {},
+  getToken?: GetToken,
+  options: { fetch?: typeof fetch } = {},
 ) {
+  const request: typeof fetch = (...args) => (options.fetch ?? fetch)(...args);
+  const send = getToken ? renewing(getToken, request) : request;
   return createTRPCClient<AppRouter>({
     links: [
       httpLink({
         url,
-        ...options,
+        // tRPC describes what it passes a little more loosely than `fetch`.
+        fetch: (input, init) =>
+          send(input, { ...init, signal: init?.signal ?? null }),
         async headers() {
           const token = await getToken?.();
           return token ? { Authorization: `Bearer ${token}` } : {};

@@ -179,7 +179,12 @@ async function ask(
 const idle = ({ world, name }: Session, turns: number) =>
   until("turn", async () => (await world.state(name)).turns >= turns);
 
-async function pair(world: World, owner: Person, first: boolean) {
+async function pair(
+  world: World,
+  owner: Person,
+  first: boolean,
+  daemon = true,
+) {
   const code = await world.call<string>("login");
   const { page } = owner;
   if (first) await signIn(owner, "/device/activate");
@@ -192,7 +197,7 @@ async function pair(world: World, owner: Person, first: boolean) {
   await page.getByText("Return to your terminal").waitFor();
   const { code: exit } = await world.call<{ code: number }>("loggedIn");
   equal(exit, 0);
-  await world.call("startDaemon");
+  if (daemon) await world.call("startDaemon");
 }
 
 /** One call to the API with this person's real Clerk token. */
@@ -580,7 +585,7 @@ try {
       await visit(page, local.runId);
       await page.getByText("Nothing is waiting for you.").waitFor();
       await page.getByText("What can be answered here?").click();
-      await page.getByText("offers no supported way to send").waitFor();
+      await page.getByText("offers no supported way to wake").waitFor();
       return { storedQuestions: 0 };
     },
   );
@@ -594,7 +599,8 @@ try {
       await found.waitFor();
       // A second page that no longer hears about changes.
       const stale = await person(alice).context.newPage();
-      await stale.route("**/v1/stream", (route) => route.abort());
+      // It connects, and then hears nothing.
+      await stale.routeWebSocket("**/v1/live", () => undefined);
       await stale.goto(`${WEB}/sessions/${a.runId}`);
       await card(stale, "touch race").waitFor();
       await until("own prompt", async () => (await one.state("a")).asked);
@@ -616,7 +622,8 @@ try {
     async () => {
       await visit(page, a.runId);
       const second = await person(alice).context.newPage();
-      await second.route("**/v1/stream", (route) => route.abort());
+      // It connects, and then hears nothing.
+      await second.routeWebSocket("**/v1/live", () => undefined);
       const question = await ask(a, "twice");
       await second.goto(`${WEB}/sessions/${a.runId}`);
       await card(second, "touch twice").waitFor();
@@ -930,21 +937,15 @@ try {
     );
 
   await journey(
-    "the connection stays for messages and closes a minute after",
+    "the connection stays when nothing waits and nobody may answer",
     async () => {
-      // An idle Codex session can be sent a message, which needs it.
-      equal((await one.sockets()).now, 1);
+      const before = await one.sockets();
+      equal(before.now, 1);
       for (const { id } of [x, y]) await one.matka("unremote", id);
-      const started = Date.now();
-      await until(
-        "cooldown",
-        async () => (await one.sockets()).now === 0,
-        90_000,
-      );
-      const { most, upgrades } = await one.sockets();
-      const seconds = Math.round((Date.now() - started) / 1_000);
-      ok(seconds >= 50 && seconds <= 75, String(seconds));
-      return { most, upgrades, seconds };
+      // Earlier versions closed it after a minute without questions.
+      await sleep(70_000);
+      deepStrictEqual(await one.sockets(), before);
+      return before;
     },
   );
   await journey(
@@ -971,6 +972,64 @@ try {
           return all.length > 1 && all;
         }),
       };
+    },
+  );
+  await journey(
+    "a message that no agent asked for reaches exactly one session",
+    async () => {
+      await visit(page, b.runId);
+      await page.getByText("This session takes no messages").waitFor();
+      equal(
+        await page.getByRole("button", { name: "Send message" }).count(),
+        0,
+      );
+      const found: Record<string, string[]> = {};
+      for (const target of [a, x]) {
+        await one.matka("remote", target.id, "--prompts", "--yes");
+        await visit(page, target.runId);
+        await page.getByText(`${target.id.slice(-8)} on lab-one.`).waitFor();
+        const text = `LAB:plain ${sentinel(" steer")}`;
+        const steer = page.getByRole("region", { name: "Send a message" });
+        await steer.getByRole("textbox").fill(text);
+        await press(steer, "Send message");
+        // Claude Code reads it when its turn is about to end.
+        if (target === a) {
+          await steer.getByText(/^The machine has it/u).waitFor();
+          await one.prompt(a.name, "LAB:plain");
+        }
+        await steer.getByText(PASSED).waitFor();
+        found[target.agent] = await until("model", async () => {
+          const all = await one.reached(text);
+          return all.length > 0 && all;
+        });
+        deepStrictEqual(found[target.agent], [target.name]);
+        ok(!(await one.matka("logs")).includes(text));
+      }
+      return { reached: found };
+    },
+  );
+  await journey(
+    "the pages say at once when a machine is cut off, and what it did",
+    async () => {
+      await show(page, "/devices");
+      const row = page.getByRole("listitem").filter({ hasText: "lab-one" });
+      await row.getByText(/^Connected/u).waitFor();
+      await one.call("network", { up: false });
+      await row.getByText(/^Not connected/u).waitFor({ timeout: 60_000 });
+      await one.call("network", { up: true });
+      await row.getByText(/^Connected/u).waitFor({ timeout: 60_000 });
+      await row.getByRole("link", { name: "Activity of lab-one" }).click();
+      await page.getByRole("heading", { name: "Activity", level: 1 }).waitFor();
+      equal(
+        await page.getByLabel("Show", { exact: true }).inputValue(),
+        "events",
+      );
+      await page.getByText("Finished its turn").first().waitFor();
+      const events = page.getByRole("list").getByRole("listitem");
+      equal(await events.filter({ hasText: "lab-two" }).count(), 0);
+      equal(await page.getByText("lab-three").count(), 0);
+      await page.screenshot({ path: join(shots, "machine-activity.png") });
+      return { events: await events.count() };
     },
   );
   await journey(
@@ -1016,6 +1075,58 @@ try {
     },
   );
 
+  await journey(
+    "what a run prints is followed live, as text, by its owner only",
+    async () => {
+      // Its daemon runs in the background, as `matka run --detach` needs.
+      const four = new World("lab-four", root);
+      worlds.push(four);
+      bridges.push(await stack.bridge(four.bridge));
+      await four.ready();
+      await pair(four, person(alice), false, false);
+      const { run: short, session: id } = await four.call<{
+        run: string;
+        session: string;
+      }>("printer", { name: "shown", lines: 200 });
+      await until("printer", async () =>
+        (await four.matka("sessions")).includes(id.slice(-8)),
+      );
+      await four.matka("track", id);
+      await four.matka("share", id, "--yes");
+      const { id: runId } = await runOf(id);
+      await visit(page, runId);
+      await press(page, "Allow terminal output");
+      await page.getByText("Nothing was sent yet").waitFor();
+      await four.matka("logs", short, "upload", "--yes");
+      await four.call("print", { name: "shown" });
+      const output = page.getByRole("region", { name: /^Output of/u });
+      await output.getByText("PRINTED shown 199 .").waitFor();
+      const lines = await output.evaluate((region) =>
+        [...region.children].map((line) => line.textContent),
+      );
+      deepStrictEqual(
+        lines.filter((line) => line.startsWith("PRINTED")),
+        Array.from({ length: 200 }, (_, n) => `PRINTED shown ${String(n)} .`),
+      );
+      await page.screenshot({ path: join(shots, "terminal.png") });
+      await page.getByLabel("Show only lines with").fill("shown 42 ");
+      await page.getByText("1 matching lines").waitFor();
+      // Neither a sibling nor another account has any of it.
+      await visit(page, b.runId);
+      equal(await page.getByText("PRINTED").count(), 0);
+      await show(other, `/sessions/${runId}`);
+      await other
+        .getByText(/^That no longer exists/u)
+        .first()
+        .waitFor();
+      equal(await other.getByText("PRINTED").count(), 0);
+      await visit(page, runId);
+      await press(page, "Delete…");
+      await press(page, "Delete output");
+      await output.getByText("PRINTED").first().waitFor({ state: "detached" });
+      return { lines: 200 };
+    },
+  );
   await journey("the history shows every step", async () => {
     await show(page, "/activity");
     await page.getByText("Passed to the agent").first().waitFor();
@@ -1038,6 +1149,7 @@ try {
           "/sessions",
           `/sessions/${a.runId}`,
           "/activity",
+          "/activity?show=events",
           "/devices",
         ]) {
           await page.setViewportSize({ width, height });
@@ -1067,13 +1179,13 @@ try {
             await page.screenshot({
               path: join(
                 shots,
-                `narrow-${path.split("/")[1] ?? ""}${path.split("/").length > 2 ? "-one" : ""}.png`,
+                `narrow-${path.split("/")[1]?.replace("?show=", "-") ?? ""}${path.split("/").length > 2 ? "-one" : ""}.png`,
               ),
             });
         }
       deepStrictEqual(found, {});
       await page.setViewportSize({ width: 1000, height: 800 });
-      return { pages: 8, violations: 0, axe: axe.version };
+      return { pages: 10, violations: 0, axe: axe.version };
     },
   );
   await journey(
@@ -1093,7 +1205,8 @@ try {
     },
   );
   await journey("nothing private is in the logs or in web addresses", () => {
-    const logs = [...stack.logs, ...stack.webLogs].join("");
+    const fromWorkers = stack.workerLogs();
+    const logs = [...stack.logs, ...stack.webLogs, fromWorkers].join("");
     ok(logs.length > 1_000);
     for (const secret of [
       ...sentinels,
@@ -1103,7 +1216,10 @@ try {
       ok(!logs.includes(secret), "Logged: " + secret.slice(0, 12));
     const errors = [...person(alice).errors, ...person(bob).errors];
     deepStrictEqual(errors, []);
-    return { logBytes: logs.length };
+    const batchesStoredByWorkers =
+      fromWorkers.split("batch processed").length - 1;
+    if (fromWorkers) ok(batchesStoredByWorkers > 0);
+    return { logBytes: logs.length, batchesStoredByWorkers };
   });
   for (const server of bridges) server.close();
 } catch (error) {

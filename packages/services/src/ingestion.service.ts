@@ -9,6 +9,7 @@ import {
 import {
   INGEST_VERSION,
   type AgentStatus,
+  type Change,
   type EndRunRequest,
   type EndRunResponse,
   type IngestRequest,
@@ -18,7 +19,7 @@ import {
 import { lockAccess } from "./utils/device-access.ts";
 import { cancelWaiting } from "./intervention.service.ts";
 import type { DevicePrincipal } from "./principal.ts";
-import type { Signals } from "./utils/signals.ts";
+import { publish, sessionChange, Signals } from "./utils/signals.ts";
 
 /** The database knows fewer states. The event keeps the original one. */
 const projected: Record<AgentStatus, SessionRow["status"]> = {
@@ -78,19 +79,24 @@ const isSame = (stored: EventRow | undefined, sent: NewRow) => {
   );
 };
 
+const runChanges = (
+  { userId, deviceId }: DevicePrincipal,
+  runId: string,
+  closed: Closed,
+): Change[] => [
+  sessionChange(userId, runId),
+  ...closed.map(({ id }): Change => ({
+    ...{ to: "device", deviceId, notice: { type: "intervention", id } },
+  })),
+];
+
 /** Stores what paired machines share. See docs/event-ingestion.md. */
 export class IngestionService {
   private readonly db: MatkaDatabase;
-  private readonly signals: Signals | undefined;
-  constructor(db: MatkaDatabase, signals?: Signals) {
+  private readonly signals: Signals;
+  constructor(db: MatkaDatabase, signals = new Signals()) {
     this.db = db;
     this.signals = signals;
-  }
-  private notify(principal: DevicePrincipal, runId: string, closed: Closed) {
-    const { userId, deviceId } = principal;
-    this.signals?.users.emit(userId, { type: "session", sessionId: runId });
-    for (const { id } of closed)
-      this.signals?.devices.emit(deviceId, { type: "intervention", id });
   }
 
   /** `committed` is returned only after PostgreSQL has committed. */
@@ -99,7 +105,7 @@ export class IngestionService {
     request: IngestRequest,
   ): Promise<IngestResponse> {
     try {
-      const { answer, closed } = await this.db.transaction(async (tx) => {
+      return await publish(this.db, this.signals, async (tx, tell) => {
         await lockAccess(tx, principal);
         const answer = await this.store(tx, principal.deviceId, request);
         // Nobody can answer a session that has ended.
@@ -113,11 +119,10 @@ export class IngestionService {
             )
           : [];
         if (ended) await models.cancelMessages(tx, { runId: request.run.id });
-        return { answer, closed };
+        if (answer.status === "committed" && answer.accepted > 0)
+          tell(...runChanges(principal, request.run.id, closed));
+        return answer;
       });
-      if (answer.status === "committed" && answer.accepted > 0)
-        this.notify(principal, request.run.id, closed);
-      return answer;
     } catch (error) {
       if (error instanceof Refused) return error.answer;
       throw error;
@@ -125,23 +130,22 @@ export class IngestionService {
   }
 
   /** Adds no event, so a machine may discard what it did not send. */
-  async endRun(
+  endRun(
     principal: DevicePrincipal,
     { runId, endedAt, reason }: EndRunRequest,
   ): Promise<EndRunResponse> {
-    const { status, closed } = await this.db.transaction(async (tx) => {
+    return publish(this.db, this.signals, async (tx, tell) => {
       await lockAccess(tx, principal);
       const run = { deviceId: principal.deviceId, runId };
       const end = { endedAt: new Date(endedAt), reason };
       const found = await models.endRunTracking(tx, run, end);
-      if (!found) return { status: "unknown" as const, closed: [] };
+      if (!found) return { status: "unknown" };
       const why = reason === "session_ended" ? reason : "sharing_ended";
       const closed = await cancelWaiting(tx, { runId }, why, "device");
       await models.cancelMessages(tx, { runId });
-      return { status: "ended" as const, closed };
+      tell(...runChanges(principal, runId, closed));
+      return { status: "ended" };
     });
-    if (status === "ended") this.notify(principal, runId, closed);
-    return { status };
   }
 
   private async store(

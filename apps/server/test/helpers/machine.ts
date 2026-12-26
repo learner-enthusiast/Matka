@@ -7,6 +7,7 @@ import type { AgentKind, InterventionDecision } from "@matka/protocol";
 import type { CodexThreads } from "../../../cli/src/remote/codex-thread.ts";
 import type { RemoteOptions } from "../../../cli/src/remote/answers.ts";
 import type { LogOptions } from "../../../cli/src/logs/service.ts";
+import type { LinkTimings } from "../../../cli/src/link/connection.ts";
 import type { buildHarness } from "./harness.ts";
 
 // The compiled CLI, exactly as it is installed.
@@ -43,12 +44,17 @@ const fixtures = { claude_code: captured("claude"), codex: captured("codex") };
 export type FakeThreads = CodexThreads & {
   sent: { threadId: string; text: string }[];
   idle: Set<string>;
+  /** In the middle of a turn, which a message can join. */
+  working: Set<string>;
+  /** What became of a message that Codex took. */
+  fates: Awaited<ReturnType<CodexThreads["fate"]>>[];
   result: Awaited<ReturnType<CodexThreads["send"]>>;
 };
 /** Stands in for Codex's shared server. The live lab tests the real one. */
 export function fakeThreads(): FakeThreads {
   const threads: FakeThreads = {
-    ...{ sent: [], idle: new Set(), result: "started" },
+    ...{ sent: [], idle: new Set(), working: new Set(), result: "started" },
+    fates: [],
     isIdle: (id) => Promise.resolve(threads.idle.has(id)),
     send(threadId, text) {
       if (!threads.idle.has(threadId)) return Promise.resolve("unavailable");
@@ -56,16 +62,27 @@ export function fakeThreads(): FakeThreads {
         threads.sent.push({ threadId, text });
       return Promise.resolve(threads.result);
     },
+    fate: () => Promise.resolve(threads.fates.shift() ?? "read"),
+    prompt(threadId, { text }, begin) {
+      const there = threads.idle.has(threadId) || threads.working.has(threadId);
+      if (!there || !begin()) return Promise.resolve("unavailable");
+      if (threads.result !== "unavailable")
+        threads.sent.push({ threadId, text });
+      return Promise.resolve(
+        threads.result === "started" ? { turnId: "turn" } : threads.result,
+      );
+    },
   };
   return threads;
 }
 
 type Options = {
   remote?: RemoteOptions;
+  link?: LinkTimings;
   token?: string;
   /** Another machine's home, to restart its daemon. */
   home?: string;
-  /** How it sends terminal output. Production has no way yet. */
+  /** Another way for terminal output than the daemon's connection. */
   logs?: (destination: { server: string; deviceId: string }) => LogOptions;
 };
 
@@ -88,7 +105,7 @@ export async function machine(
   await store.saveCredentials({
     ...{ version: 1, server: origin, webOrigin: "http://127.0.0.1:3000" },
     ...{ token: paired.token, deviceId },
-    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    expiresAt: paired.body["tokenExpiresAt"] as string,
   });
   const codex = fakeThreads();
   const destination = { server: origin, deviceId };
@@ -96,7 +113,9 @@ export async function machine(
     startDaemon({
       home,
       sharing: { minIntervalMs: 1 },
-      remote: { codex, cooldownMs: 200, ...options.remote },
+      remote: { codex, ...options.remote },
+      // Faster than in real life, so outages in tests are short.
+      link: { baseMs: 100, maxMs: 1_000, ...options.link },
       ...(options.logs ? { logs: options.logs(destination) } : {}),
     });
   let daemon = await start();
@@ -110,6 +129,7 @@ export async function machine(
     session: string,
     changes: Payload = {},
     managedRun?: string,
+    ageMs = () => 0,
   ) {
     const body = {
       ...fixtures[agent][event],
@@ -120,7 +140,7 @@ export async function machine(
       ...([agent, event] as const),
       Readable.from([Buffer.from(JSON.stringify(body))]),
       client,
-      { home: "/home/person", managedRun },
+      { home: "/home/person", managedRun, ageMs },
       // As in runHook: the agent gets no answer, and never an error.
     ).catch((error: unknown) => {
       const code = error instanceof DaemonError ? error.code : String(error);
@@ -144,7 +164,7 @@ export async function machine(
     /** Tracked, shared and open to remote answers, as far as asked. */
     async session(
       agent: AgentKind = "claude_code",
-      level: "seen" | "track" | "share" | "remote" = "remote",
+      level: "seen" | "track" | "share" | "remote" | "prompts" = "remote",
     ) {
       const id = randomUUID();
       await hook(agent, "SessionStart", id, { source: "startup" });
@@ -154,7 +174,10 @@ export async function machine(
       if (level === "track") return id;
       await client.request("share", { selector, destination });
       if (level === "share") return id;
-      await client.request("remote", { selector, destination });
+      await client.request("remote", {
+        ...{ selector, destination },
+        ...(level === "prompts" ? { prompts: true } : {}),
+      });
       return id;
     },
     /** Runs the hook like an agent does, including the last confirmation. */
@@ -173,6 +196,8 @@ export async function machine(
         ?.runId;
     },
     status: () => client.request("status", {}),
+    /** What the daemon does every hour. */
+    renew: () => daemon.renew(),
     async restart() {
       await daemon.close();
       daemon = await start();

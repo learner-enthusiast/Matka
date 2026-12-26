@@ -6,16 +6,32 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { DeviceView } from "@matka/protocol";
+import type { ListedDevice } from "@matka/protocol";
 import { safeReturnTo } from "../lib/return-to";
 import type { Api } from "@matka/client";
+import { fakeLive } from "@matka/client/testing";
 import { Activation } from "./device/activate/ActivateDevice";
 import { DeviceList, Devices } from "./devices/Devices";
+import { LiveProvider } from "./Live";
 
 // Component behavior only. The API and identity are stubs, so none of this
 // shows that a real Clerk sign-in works.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+function renderLive(children: ReactNode) {
+  const live = fakeLive();
+  vi.stubGlobal("fetch", live.fetch);
+  vi.stubGlobal("WebSocket", live.Socket);
+  return render(
+    <LiveProvider url="http://x.test" getToken={() => Promise.resolve("t")}>
+      {children}
+    </LiveProvider>,
+  );
+}
 
 const session = vi.hoisted(() => ({ userId: undefined as string | undefined }));
 vi.mock("@clerk/nextjs", () => ({
@@ -51,7 +67,7 @@ const request = {
   machineIdSuffix: "abc123",
   expiresAt: "2030-01-01T00:00:00.000Z",
 };
-const device: DeviceView = {
+const device: ListedDevice = {
   id: request.requestId,
   machineId: request.requestId,
   name: "workstation",
@@ -60,6 +76,7 @@ const device: DeviceView = {
   lastSeenAt: "2026-01-02T03:04:00.000Z",
   createdAt: "2026-01-01T00:00:00.000Z",
   revokedAt: null,
+  connected: true,
 };
 
 function stub() {
@@ -174,7 +191,7 @@ test("invalid, expired and offline lookups give a next step", async () => {
   await says(/Cannot reach/);
 });
 
-test("devices show activity without claiming an online state", async () => {
+test("devices show their connection and activity", async () => {
   const { api, calls } = stub();
   calls.list
     .mockResolvedValueOnce([device])
@@ -182,16 +199,17 @@ test("devices show activity without claiming an online state", async () => {
       { ...device, revokedAt: "2026-01-03T00:00:00.000Z" },
     ]);
   calls.revoke.mockResolvedValue({ status: "revoked" });
-  render(<DeviceList api={api} />);
+  renderLive(<DeviceList api={api} />);
   expect(await screen.findByText(/Last seen/)).toBeDefined();
-  expect(screen.queryByText(/online|offline|connected/i)).toBeNull();
+  // It is the machine's connection. Nothing is said about its agents.
+  expect(screen.getByText(/Connected · Last seen/)).toBeDefined();
 
   press("Revoke workstation");
   expect(calls.revoke).not.toHaveBeenCalled();
   press("Keep device");
   press("Revoke workstation");
   press("Revoke access");
-  expect(await screen.findByText(/· Revoked/)).toBeDefined();
+  expect(await screen.findByText(/^Revoked/)).toBeDefined();
   expect(calls.revoke).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button")).toBeNull();
 });
@@ -201,11 +219,10 @@ test("devices cover empty and failed states", async () => {
   calls.list
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce([]);
-  render(<DeviceList api={api} />);
-  expect((await screen.findByRole("alert")).textContent).toMatch(
-    /Cannot reach/,
-  );
+  renderLive(<DeviceList api={api} />);
+  await screen.findByText(/Cannot reach/);
+  expect(screen.getByRole("alert").textContent).toMatch(/Cannot reach/);
   press("Try again");
   expect(await screen.findByText(/No machines are paired/)).toBeDefined();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("alert").textContent.trim()).toBe("");
 });

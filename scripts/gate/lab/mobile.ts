@@ -156,7 +156,12 @@ const label = ({ agent, id }: Session) =>
   `${agent === "claude" ? "Claude Code" : "Codex"} ${id.slice(-8)}`;
 
 /** Pairing stays in the browser, as it is for a person. */
-async function pair(world: World, owner: Person, first: boolean) {
+async function pair(
+  world: World,
+  owner: Person,
+  first: boolean,
+  daemon = true,
+) {
   const code = await world.call<string>("login");
   const { page } = owner;
   if (first) await signIn(owner, "/device/activate");
@@ -169,7 +174,7 @@ async function pair(world: World, owner: Person, first: boolean) {
   await press("Approve");
   await page.getByText("Return to your terminal").waitFor();
   equal((await world.call<{ code: number }>("loggedIn")).code, 0);
-  await world.call("startDaemon");
+  if (daemon) await world.call("startDaemon");
 }
 
 const PASSED = /^Passed to (Claude Code|Codex)/u;
@@ -617,6 +622,85 @@ try {
     },
   );
   await journey(
+    "a message that no agent asked for is sent from the phone",
+    async () => {
+      await openLink("sessions", b.runId);
+      await phone.reach(/^This session takes no messages/u);
+      await one.matka("remote", b.id, "--prompts", "--yes");
+      await phone.reach("Send message");
+      const text = sentinel();
+      await phone.reach(/did not ask for this/u);
+      await phone.fill(text);
+      phone.hideKeyboard();
+      await phone.tap("Send message", true);
+      await phone.reach(/^The machine has it/u);
+      await one.prompt(b.name, "LAB:plain");
+      await phone.waitFor(PASSED);
+      shot("steer");
+      const reached = await until("model", async () => {
+        const all = await one.reached(text);
+        return all.length > 0 && all;
+      });
+      deepStrictEqual(reached, [b.name]);
+      return { reached };
+    },
+  );
+  await journey("what a run prints is followed on the phone", async () => {
+    const four = new World("lab-four", root);
+    worlds.push(four);
+    bridges.push(await stack.bridge(four.bridge));
+    await four.ready();
+    await pair(four, alice, false, false);
+    const { run: short, session: id } = await four.call<{
+      run: string;
+      session: string;
+    }>("printer", { name: "shown", lines: 120 });
+    await until("printer", async () =>
+      (await four.matka("sessions")).includes(id.slice(-8)),
+    );
+    await four.matka("track", id);
+    await four.matka("share", id, "--yes");
+    const { id: runId } = await until("run", async () =>
+      (await runs(id)).at(-1),
+    );
+    await openLink("sessions", runId);
+    await phone.tap("Terminal output", true);
+    await phone.waitFor(/^Your account does not accept terminal output/u);
+    await alice.page.goto(`${WEB}/sessions/${runId}`);
+    await alice.page
+      .getByRole("button", { name: "Allow terminal output" })
+      .click();
+    await alice.page.getByText("Nothing was sent yet").waitFor();
+    await four.matka("logs", short, "upload", "--yes");
+    await four.call("print", { name: "shown" });
+    // It stays at the end while more arrives.
+    await phone.waitFor("PRINTED shown 119 .", 40_000);
+    shot("terminal");
+    await phone.waitFor("The program ended.", 40_000);
+    await openLink("sessions", b.runId);
+    await phone.tap("Terminal output", true);
+    await phone.waitFor(/^Nothing was sent yet/u);
+    equal(await phone.sees(/PRINTED/u), false);
+    return { lines: 120 };
+  });
+  await journey(
+    "the phone says when a machine is cut off, and what it did",
+    async () => {
+      phone.open("matka:///devices");
+      await phone.waitFor("Activity of lab-one");
+      await one.call("network", { up: false });
+      await phone.waitFor(/^Not connected\./u, 60_000);
+      await one.call("network", { up: true });
+      await phone.gone(/^Not connected\./u);
+      await phone.tap("Activity of lab-one", true);
+      await phone.waitFor(/^Events of its shared sessions/u);
+      await phone.waitFor("Finished its turn");
+      equal(await phone.sees(/lab-two|lab-three/u), false);
+      shot("machine-activity");
+      return { live: true };
+    },
+  );
+  await journey(
     "large text on a small screen keeps everything reachable",
     async () => {
       const question = await ask(b, "small");
@@ -698,7 +782,7 @@ try {
       const seen = (await phone.screen()).map(({ text }) => text);
       const said = seen
         .slice(seen.indexOf("lab-two"))
-        .find((text) => text.startsWith("Last seen"));
+        .find((text) => text.startsWith("Connected. Last seen"));
       ok(/just now|seconds? ago|\b1 minute ago/u.test(said ?? ""), said);
       await phone.tap("Revoke lab-two", true);
       await phone.waitFor(/must be paired again/u);

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { eq, schema } from "@matka/db/testing";
 import { paths, type InterventionRequest } from "@matka/protocol";
+import { BatchService } from "@matka/services/auth";
 import { build } from "esbuild";
 import fc from "fast-check";
 import type { Locator, Page } from "playwright-core";
@@ -15,6 +16,7 @@ import {
   buildHarness,
   disposableDatabase,
 } from "../../../../apps/server/test/helpers/harness.ts";
+import { terminalStream } from "../../../../apps/server/test/helpers/batches.ts";
 import { launchBrowser } from "../../lab/people.ts";
 import { check, same, type Family } from "../family.ts";
 
@@ -26,27 +28,15 @@ import { LiveProvider } from "./app/Live";
 import { SessionsView } from "./app/sessions/Sessions";
 import { SessionView } from "./app/sessions/[id]/Session";
 import { AgentsView } from "./app/agents/Agents";
-import { eventData } from "@matka/client";
 let root;
 window.gate = {
   show(origin, token, { session, agents }) {
     root?.unmount();
     root = createRoot(document.getElementById("content"));
     const api = createClient(origin + "/trpc", async () => token);
-    root.render(<LiveProvider url={origin + "${paths.stream}"} getToken={async () => token}>
+    root.render(<LiveProvider url={origin + "${paths.live}"} getToken={async () => token}>
       {agents ? <AgentsView api={api} /> : session ? <SessionView api={api} id={session} /> : <SessionsView api={api} />}
     </LiveProvider>);
-  },
-  async parse(bytes, cuts) {
-    const all = new Uint8Array(bytes);
-    const marks = [0, ...cuts, all.length];
-    const body = new ReadableStream({ start(controller) {
-      for (let i = 1; i < marks.length; i++) controller.enqueue(all.slice(marks[i - 1], marks[i]));
-      controller.close();
-    } });
-    const found = [];
-    for await (const data of eventData(body)) found.push(data);
-    return found;
   },
 };`;
 /** The page's own code and styles, without Next.js and Clerk around them. */
@@ -146,16 +136,39 @@ const status = fc.record({
   ),
   hoursAgo: fc.integer({ min: 0, max: 30 }),
 });
-const bytes = fc.record({
-  kind: fc.constant("stream-bytes"),
-  data: fc.array(
-    fc
-      .string({ unit: "grapheme", minLength: 1, maxLength: 20 })
-      .filter((value) => !/[\r\n]/u.test(value) && value.trimStart() === value),
-    { minLength: 1, maxLength: 5 },
+/** Text of one width, so where a line ends is known without a terminal. */
+const printed = fc
+  .string({ minLength: 1, maxLength: 60 })
+  .map((value) => value.trimEnd())
+  .filter((value) => value !== "");
+const output = fc.record({
+  kind: fc.constant("output"),
+  lines: fc.array(
+    fc.record({
+      text: fc.oneof(
+        printed,
+        fc.constantFrom(
+          "<img src=x onerror=alert(1)>",
+          "</div><script>window.hit=1</script>",
+          "https://example.com/ javascript:alert(1)",
+          "&lt;b&gt;",
+        ),
+      ),
+      style: fc.constantFrom(
+        "",
+        "1",
+        "2;3",
+        "31",
+        "7",
+        "38;5;200",
+        "48;2;1;2;3",
+      ),
+    }),
+    { minLength: 1, maxLength: 12 },
   ),
-  ending: fc.constantFrom("\n", "\r\n"),
-  cuts: fc.array(fc.nat({ max: 200 }), { maxLength: 6 }),
+  /** After how many lines a new batch starts. */
+  cut: fc.integer({ min: 1, max: 12 }),
+  pause: fc.boolean(),
 });
 const layout = fc.record({
   kind: fc.constant("layout"),
@@ -293,13 +306,14 @@ export const webFamily: Family = {
     "Dashboard in Chromium: live updates, answers, words and accessibility",
   minimum: 1_000,
   environment:
-    "The dashboard's own components and styles in Chromium, against the server app over real HTTP and a real event stream with PostgreSQL. Next.js and Clerk are left out here and covered by the live lab.",
+    "The dashboard's own components and styles in Chromium, against the server app over real HTTP and a real WebSocket with PostgreSQL. Next.js and Clerk are left out here and covered by the live lab.",
   database: true,
   async open() {
     const { database, cleanup } = await disposableDatabase();
     const site = await browserPage();
     const { home, page, accessible, fits } = site;
     const harness = buildHarness(database, {}, home);
+    const batches = new BatchService(database.db, harness.auth.signals);
     const server = await harness.listen();
     await site.start(server.origin);
     let n = 0;
@@ -472,8 +486,7 @@ export const webFamily: Family = {
       }) {
         const { id, runId } = await ask("permission", detail);
         await card.first().waitFor();
-        // This page does not hear of what happens next.
-        await page.route("**" + paths.stream, (route) => route.abort());
+        // This page cannot read what happens next.
         await page.route("**/trpc/interventions.list**", (route) =>
           route.abort(),
         );
@@ -518,7 +531,6 @@ export const webFamily: Family = {
           how === "other-page" ? first : null,
           "The stored answer",
         );
-        await page.unroute("**" + paths.stream);
         await page.unroute("**/trpc/interventions.list**");
         await settle(runId);
       },
@@ -592,33 +604,66 @@ export const webFamily: Family = {
                 : new RegExp(last, "u");
         await row.getByText(expected).first().waitFor();
       },
-      async "stream-bytes"({
-        data,
-        ending,
-        cuts,
+      async output({
+        lines,
+        cut,
+        pause,
       }: {
-        data: string[];
-        ending: string;
-        cuts: number[];
+        lines: { text: string; style: string }[];
+        cut: number;
+        pause: boolean;
       }) {
-        const all = [
-          ...Buffer.from(
-            data
-              .map((item) => `data: ${item}${ending}${ending}`)
-              .join(`: note${ending}`),
-          ),
-        ];
-        const marks = cuts.map((cut) => cut % all.length).sort((a, b) => a - b);
-        const found = await page.evaluate(
-          ([list, at]) =>
-            (
-              window as unknown as {
-                gate: { parse: (...args: unknown[]) => Promise<string[]> };
-              }
-            ).gate.parse(list, at),
-          [all, marks] as const,
+        await harness.human(owner).sessions.setLogSettings.mutate({
+          ...{ terminalOutput: true, retentionDays: 30 },
+        });
+        const by = await harness.auth.devices.authenticate(mine.token);
+        const runId = await mine.run();
+        const stream = terminalStream(runId);
+        const print = async (part: typeof lines) => {
+          if (!part.length) return;
+          const written = part.map(
+            ({ text: value, style }) => `\u001b[${style}m${value}\u001b[0m\r\n`,
+          );
+          same(
+            await batches.store(by, stream.batch({ text: written.join("") })),
+            { status: "persisted" },
+            "Stored",
+          );
+        };
+        const box = page.getByRole("region", { name: /^Output of/u });
+        const shows = async (wanted: readonly { text: string }[]) => {
+          const expected = wanted.map(({ text: value }) => value);
+          await page.waitForFunction(
+            ([want]) => {
+              const region = document.querySelector(
+                '[aria-label^="Output of"]',
+              );
+              return region?.childElementCount === want;
+            },
+            [expected.length] as const,
+          );
+          same(
+            await box.evaluate((region) =>
+              [...region.children].map((line) => line.textContent),
+            ),
+            expected,
+            "Lines",
+          );
+        };
+        await print(lines.slice(0, cut));
+        await show(runId);
+        await box.waitFor();
+        await shows(lines.slice(0, cut));
+        if (pause) await page.getByRole("button", { name: "Pause" }).click();
+        await print(lines.slice(cut));
+        if (pause) await page.getByRole("button", { name: "Follow" }).click();
+        await shows(lines);
+        same(
+          await box.locator(":not(div):not(span)").count(),
+          0,
+          "Elements that a program made",
         );
-        same(found, data, "Events");
+        await show();
       },
       async layout({
         width,
@@ -660,7 +705,7 @@ export const webFamily: Family = {
         { weight: 5, arbitrary: answer },
         { weight: 2, arbitrary: second },
         { weight: 3, arbitrary: status },
-        { weight: 2, arbitrary: bytes },
+        { weight: 2, arbitrary: output },
         { weight: 3, arbitrary: layout },
       ),
       async run(scenario) {

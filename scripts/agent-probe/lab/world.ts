@@ -1,12 +1,18 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { WebSocket as UnixWebSocket } from "ws";
-import { Bench, labRoot, until, type Json } from "./bench.ts";
+import { Bench, labRoot, REAL, until, type Json } from "./bench.ts";
 import { ClaudeHost } from "./claude-host.ts";
 import {
   Client,
@@ -28,7 +34,8 @@ import { startModel, type ModelRequest, type Step } from "./model.ts";
  */
 const cli = resolve(import.meta.dirname, "../../../apps/cli/dist/main.js");
 const bridge = join(labRoot, "bridge");
-const PORT = 4100;
+const PORT = Number(process.env["LAB_PORT"] ?? 4100);
+const TURN_MS = REAL ? 240_000 : 30_000;
 
 /** Marks each session, so that text can be traced to exactly one of them. */
 const IDENTITY = /IDENT-(\w+)/gu;
@@ -98,6 +105,14 @@ const last = <T>(items: readonly T[], matches: (item: T) => boolean) =>
   items.filter(matches).at(-1);
 const matka = new Matka(bench, "claude");
 matka.run("setup", "--agent", "codex");
+if (REAL)
+  for (const [name, path] of [
+    ["claude", ".claude/.credentials.json"],
+    ["codex", ".codex/auth.json"],
+  ] as const) {
+    mkdirSync(join(matka.home, path, ".."), { recursive: true });
+    symlinkSync(join(labRoot, `sign-in/${name}.json`), join(matka.home, path));
+  }
 
 /** The only way out. It can be cut, and it counts device sockets. */
 class Network {
@@ -142,6 +157,8 @@ type Session = {
   id: () => string;
   prompt: (text: string) => Promise<void>;
   turns: () => number;
+  /** What the agent said at the end of its last turn. */
+  said: () => string;
   /** Whether the agent asks its own person right now. */
   asked: () => boolean;
   reply: (allow: boolean) => void;
@@ -165,7 +182,10 @@ async function openClaude(project: string, resume?: string): Promise<Session> {
   const claude = new ClaudeHost(bench, model.url, {
     env: { HOME: matka.home },
     project,
-    args: resume ? ["--resume", resume] : [],
+    args: [
+      ...(resume ? ["--resume", resume] : []),
+      ...(REAL ? ["--model", process.env["LAB_CLAUDE_MODEL"] ?? "sonnet"] : []),
+    ],
   });
   const answered = new Set<unknown>();
   const cancelled = () =>
@@ -193,6 +213,7 @@ async function openClaude(project: string, resume?: string): Promise<Session> {
       return Promise.resolve();
     },
     turns: () => claude.results().length,
+    said: () => JSON.stringify(claude.results().at(-1)?.["result"] ?? ""),
     asked: () => open() !== undefined,
     reply: (allow) => {
       const ask = open();
@@ -286,6 +307,15 @@ async function openCodex(project: string, resume?: string): Promise<Session> {
       await client.begin(id, text);
     },
     turns: () => client.completed(id).length,
+    said: () =>
+      JSON.stringify(
+        last(
+          client.notifications("item/completed"),
+          (message) =>
+            field(message, "params", "threadId") === id &&
+            field(message, "params", "item", "type") === "agentMessage",
+        ) ?? "",
+      ),
     asked: () => open() !== undefined,
     reply: (allow) => {
       const ask = open();
@@ -382,8 +412,12 @@ const methods: Record<string, (input: Json) => Promise<unknown>> = {
       : openClaude(projectOf(project), id));
     sessions.set(String(name), session);
     const before = session.turns();
-    await session.prompt(`IDENT-${String(name)} LAB:plain`);
-    await until("first turn", () => session.turns() > before, 30_000);
+    await session.prompt(
+      REAL
+        ? "Reply with the single word ready. Use no tools."
+        : `IDENT-${String(name)} LAB:plain`,
+    );
+    await until("first turn", () => session.turns() > before, TURN_MS);
     return session.id();
   },
   prompt: async ({ name, text }) => {
@@ -394,7 +428,7 @@ const methods: Record<string, (input: Json) => Promise<unknown>> = {
     const session = get(name);
     const before = session.turns();
     await session.prompt(String(text));
-    await until("turn", () => session.turns() > before, 30_000);
+    await until("turn", () => session.turns() > before, TURN_MS);
   },
   state: ({ name }) => {
     const session = get(name);
@@ -423,6 +457,80 @@ const methods: Record<string, (input: Json) => Promise<unknown>> = {
   compact: ({ name }) => get(name).compact(),
   end: ({ name }) => get(name).end(),
   close: ({ name }) => get(name).close(),
+  /** The stored end of this machine's access, as if it was paired long ago. */
+  aged: ({ days }) => {
+    const path = join(matka.home, ".matka/credentials.json");
+    const stored = JSON.parse(readFileSync(path, "utf8")) as Json;
+    const expiresAt = new Date(Date.now() + Number(days) * 86_400_000);
+    writeFileSync(path, JSON.stringify({ ...stored, expiresAt }));
+    return Promise.resolve();
+  },
+  said: ({ name }) => Promise.resolve(get(name).said()),
+  /** What a file in the project contains, if it exists. */
+  content: ({ file }) => {
+    const path = join(bench.project, String(file));
+    return Promise.resolve(
+      existsSync(path) ? readFileSync(path, "utf8").trim() : null,
+    );
+  },
+  /** One question to a new agent that is connected to Matka over MCP. */
+  async helper({ agent, url, token, text }) {
+    const home = join(bench.root, "helper-" + randomUUID().slice(0, 8));
+    mkdirSync(home);
+    const own = { HOME: home, CODEX_HOME: home, LAB_TOKEN: String(token) };
+    if (agent === "claude") {
+      mkdirSync(join(home, ".claude"));
+      symlinkSync(
+        join(labRoot, "sign-in/claude.json"),
+        join(home, ".claude/.credentials.json"),
+      );
+      writeFileSync(
+        join(home, "mcp.json"),
+        JSON.stringify({
+          mcpServers: {
+            matka: {
+              ...{ type: "http", url },
+              headers: { Authorization: "Bearer ${LAB_TOKEN}" },
+            },
+          },
+        }),
+      );
+    } else {
+      symlinkSync(join(labRoot, "sign-in/codex.json"), join(home, "auth.json"));
+      writeFileSync(
+        join(home, "config.toml"),
+        `model_reasoning_effort = "low"\n[mcp_servers.matka]\n` +
+          `url = ${JSON.stringify(url)}\nbearer_token_env_var = "LAB_TOKEN"\n` +
+          `default_tools_approval_mode = "approve"\n`,
+      );
+    }
+    const child = spawn(
+      String(agent),
+      agent === "claude"
+        ? [
+            ...["-p", String(text), "--mcp-config", join(home, "mcp.json")],
+            ...["--strict-mcp-config", "--allowedTools", "mcp__matka"],
+            ...["--model", process.env["LAB_CLAUDE_MODEL"] ?? "sonnet"],
+          ]
+        : [
+            ...["exec", "--skip-git-repo-check", "--ephemeral"],
+            // The namespace is the sandbox. Codex's own cannot nest.
+            ...["--sandbox", "danger-full-access", String(text)],
+          ],
+      {
+        ...{ cwd: home, env: { ...process.env, ...own } },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += String(chunk)));
+    let errors = "";
+    child.stderr.on("data", (chunk) => (errors += String(chunk)));
+    const timer = setTimeout(() => child.kill("SIGKILL"), TURN_MS);
+    const [code] = (await once(child, "close")) as [number | null];
+    clearTimeout(timer);
+    return { code, text: output.trim(), errors: errors.slice(-1_500) };
+  },
   made: ({ file, project }) =>
     Promise.resolve(existsSync(join(projectOf(project), String(file)))),
   /** Which sessions' conversations contain a text, read at the model. */
@@ -432,6 +540,16 @@ const methods: Record<string, (input: Json) => Promise<unknown>> = {
       .flatMap(({ raw }) => [...raw.matchAll(IDENTITY)].map(([, one]) => one));
     return Promise.resolve([...new Set(found)].sort());
   },
+  /** How often a text stands in one conversation, at most. */
+  copies({ text }) {
+    const wanted = JSON.stringify(text).slice(1, -1);
+    return Promise.resolve(
+      Math.max(
+        0,
+        ...model.requests.map(({ raw }) => raw.split(wanted).length - 1),
+      ),
+    );
+  },
   /** Hooks as the lab's own recorder saw them, independently of Matka. */
   hooks: ({ session }) =>
     Promise.resolve(
@@ -440,6 +558,57 @@ const methods: Record<string, (input: Json) => Promise<unknown>> = {
         .filter(({ payload }) => payload?.["session_id"] === session)
         .map(({ label }) => label),
     ),
+  /**
+   * A managed run whose program only prints numbered lines, so that every one
+   * of them can be looked for. It reports its session like Claude Code does.
+   */
+  async printer({ name, lines }) {
+    const directory = join(bench.root, "printer-" + String(name));
+    mkdirSync(directory);
+    const session = randomUUID();
+    const start = JSON.stringify({
+      ...{ session_id: session, hook_event_name: "SessionStart" },
+      ...{ source: "startup", cwd: bench.project },
+    });
+    const program = `#!/bin/sh
+printf '%s' '${start}' | '${process.execPath}' '${cli}' hook claude_code SessionStart
+while [ ! -e '${directory}/go' ]; do sleep 0.1; done
+i=0
+while [ $i -lt ${String(lines)} ]; do
+  echo "PRINTED ${String(name)} $i ."
+  i=$((i + 1))
+  [ $((i % 20)) -eq 0 ] && sleep 0.2
+done
+sleep 1
+`;
+    writeFileSync(join(directory, "claude"), program, { mode: 0o755 });
+    // Not with spawnSync: this process is also the machine's network.
+    const child = spawn(
+      process.execPath,
+      [cli, "run", "claude", "--detach", "--keep-output"],
+      {
+        cwd: bench.project,
+        env: {
+          ...matka.env,
+          PATH: `${directory}:${matka.env["PATH"] ?? ""}`,
+        },
+      },
+    );
+    let output = "";
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (chunk) => (output += String(chunk)));
+    const [status] = (await once(child, "exit")) as [number | null];
+    const run = await until(
+      "run",
+      () => /run ([\da-f]{8})\./u.exec(output)?.[1],
+    ).catch(() => undefined);
+    if (status !== 0 || !run) throw new Error("Not started: " + output);
+    return { run, session };
+  },
+  print: ({ name }) => {
+    writeFileSync(join(bench.root, "printer-" + String(name), "go"), "");
+    return Promise.resolve();
+  },
   /** A hook that no agent started, like any local process could try. */
   hook: ({ agent, payload }) =>
     run(

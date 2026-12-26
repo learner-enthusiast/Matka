@@ -31,6 +31,8 @@ export type Behavior = {
   onlyPrompt?: string;
 };
 
+/** With the person's own sign-in and real models, which take their time. */
+export const REAL = process.env["LAB_REAL"] === "1";
 export const labRoot = process.env["LAB_ROOT"] ?? "";
 if (!labRoot) throw new Error("Start the lab with lab/launch.ts");
 
@@ -40,7 +42,7 @@ export const sleep = (ms: number) =>
 export async function until<T>(
   what: string,
   read: () => T | undefined | false,
-  timeoutMs = 15_000,
+  timeoutMs = REAL ? 180_000 : 15_000,
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {

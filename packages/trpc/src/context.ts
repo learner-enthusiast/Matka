@@ -12,7 +12,7 @@ import type {
 export interface HumanServices {
   deviceAuth: Pick<DeviceAuthService, "lookup" | "decide">;
   devices: Pick<DeviceService, "list" | "revoke">;
-  sessions: Pick<SessionService, "list" | "get" | "events">;
+  sessions: Pick<SessionService, "list" | "get" | "events" | "activity">;
   terminal: Pick<
     TerminalService,
     "read" | "settings" | "setSettings" | "remove"

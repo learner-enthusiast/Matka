@@ -7,8 +7,10 @@ import {
 } from "@matka/protocol";
 
 /**
- * `open`: an answer is possible. `delivering`: the answer is on its way to the
- * agent, so nothing else may be. Everything else is final and forgotten.
+ * `open`: an answer is possible. `held`: a message is here and waits for a
+ * moment at which the agent can take it. `delivering`: the answer is on its
+ * way to the agent, so nothing else may be. Everything else is final and
+ * forgotten.
  */
 type Entry = {
   id: string;
@@ -16,11 +18,13 @@ type Entry = {
   runId: string;
   request: InterventionRequest;
   toolKey: string | undefined;
-  state: "open" | "delivering";
+  state: "open" | "held" | "delivering";
 };
 export type Verdict =
   /** The only case in which an answer may go to the agent. */
   | "deliver"
+  /** Only after `begin`, since nobody waits for it right now. */
+  | "hold"
   | "duplicate"
   /** Not known, closed already, or for another run. */
   | "unknown"
@@ -38,8 +42,11 @@ export class InterventionBook {
   private readonly entries = new Map<string, Entry>();
   private readonly settled = new Set<string>();
 
-  get size() {
-    return this.entries.size;
+  /** Questions, or places for messages that nobody asked for. */
+  count(kind: "asked" | "prompt") {
+    return [...this.entries.values()].filter(
+      ({ request }) => (request.kind === "prompt") === (kind === "prompt"),
+    ).length;
   }
   /** Questions that still need an answer. */
   open(): string[] {
@@ -66,10 +73,30 @@ export class InterventionBook {
     const entry = this.entries.get(id);
     if (!entry) return this.settled.has(id) ? "duplicate" : "unknown";
     if (entry.runId !== runId) return "unknown";
-    if (entry.state === "delivering") return "duplicate";
+    if (entry.state !== "open") return "duplicate";
     if (!fits(entry.request, decision)) return "unfit";
+    if (decision.kind === "prompt") {
+      entry.state = "held";
+      return "hold";
+    }
     entry.state = "delivering";
     return "deliver";
+  }
+
+  /** The agent is about to be given a held message. */
+  begin(id: string): boolean {
+    const entry = this.entries.get(id);
+    if (entry?.state !== "held") return false;
+    entry.state = "delivering";
+    return true;
+  }
+  /** The agent certainly did not get it, so it may be tried again. */
+  postpone(id: string): boolean {
+    const entry = this.entries.get(id);
+    if (entry?.state !== "delivering" || entry.request.kind !== "prompt")
+      return false;
+    entry.state = "held";
+    return true;
   }
 
   /** The delivery finished, whatever came of it. False if it already had. */
@@ -81,7 +108,8 @@ export class InterventionBook {
 
   /** No answer is needed or possible any more. An answer on its way stays. */
   close(id: string): boolean {
-    if (this.entries.get(id)?.state !== "open") return false;
+    const state = this.entries.get(id)?.state;
+    if (state !== "open" && state !== "held") return false;
     this.forget(id);
     return true;
   }
@@ -92,7 +120,11 @@ export class InterventionBook {
     event: LifecycleEvent,
     toolKey: string | undefined,
   ): { id: string; reason: CancelReason }[] {
-    const open = this.of(runId).filter(({ state }) => state === "open");
+    const entries = this.of(runId);
+    // Nothing that the session does settles a message to it, except its end.
+    const open = entries.filter(
+      ({ state, request }) => state === "open" && request.kind !== "prompt",
+    );
     const all = (reason: CancelReason, only = open) =>
       only.map(({ id }) => ({ id, reason }));
     const asked = open.filter(({ request }) => request.kind !== "reply");
@@ -111,7 +143,10 @@ export class InterventionBook {
       case "turn.interrupted":
         return all("session_moved_on", asked);
       case "session.ended":
-        return all("session_ended");
+        return all(
+          "session_ended",
+          entries.filter(({ state }) => state !== "delivering"),
+        );
       case "tool.finished": {
         // Several calls can be equal. One result settles one of them.
         const match = asked.find((entry) => entry.toolKey === toolKey);

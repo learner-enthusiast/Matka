@@ -13,7 +13,8 @@ import { ApiError, createApi } from "../src/auth/api.ts";
 import type { Credentials } from "../src/auth/store.ts";
 import { StorageError } from "../src/local/files.ts";
 import { Outbox } from "../src/sync/outbox.ts";
-import { accountKey, Uploader } from "../src/sync/uploader.ts";
+import { accountKey } from "../src/sync/account.ts";
+import { Uploader } from "../src/sync/uploader.ts";
 import { temporaryHome } from "./helpers.ts";
 
 type Reply = {
@@ -206,7 +207,7 @@ test("the retry delay grows, stays bounded and is random", async () => {
     expect(delays.length).toBeGreaterThan(11);
   });
   expect(delays.slice(0, 5)).toEqual([1_000, 2_000, 4_000, 8_000, 16_000]);
-  expect(Math.max(...delays)).toBe(300_000);
+  expect(Math.max(...delays)).toBe(60_000);
 });
 
 test("a rejected credential pauses delivery and keeps the events", async () => {

@@ -17,6 +17,15 @@ export class RateLimiter {
     this.now = now;
   }
 
+  /** The same answer as `attempt`, without recording anything. */
+  check(key: string): number {
+    const now = this.now();
+    const window = this.windows.get(key);
+    return window && window.ends > now && window.count >= this.limit
+      ? Math.ceil((window.ends - now) / 1000)
+      : 0;
+  }
+
   /** Records an attempt. Returns 0 when allowed, or seconds until retry. */
   attempt(key: string): number {
     const now = this.now();

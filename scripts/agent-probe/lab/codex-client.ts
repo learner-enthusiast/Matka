@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { until, type Bench, type Json } from "./bench.ts";
+import { REAL, until, type Bench, type Json } from "./bench.ts";
 import type { Matka } from "./matka.ts";
 
 export const events = [
@@ -61,9 +61,11 @@ export function configure(
     );
   writeFileSync(
     join(home, ".codex/config.toml"),
-    `model = "gpt-5.5"\nmodel_provider = "lab"\n${options.config ?? ""}\n` +
-      `[model_providers.lab]\nname = "lab"\nbase_url = "${modelUrl}/v1"\n` +
-      `wire_api = "responses"\n`,
+    REAL
+      ? `model_reasoning_effort = "low"\n${process.env["LAB_CODEX_MODEL"] ? `model = "${process.env["LAB_CODEX_MODEL"]}"\n` : ""}`
+      : `model = "gpt-5.5"\nmodel_provider = "lab"\n${options.config ?? ""}\n` +
+          `[model_providers.lab]\nname = "lab"\nbase_url = "${modelUrl}/v1"\n` +
+          `wire_api = "responses"\n`,
   );
   return { home, env: { HOME: home, CODEX_HOME: join(home, ".codex") } };
 }
@@ -111,10 +113,10 @@ export class Client {
       throw new Error(`${method}: ${String(field(reply, "error", "message"))}`);
     return reply["result"];
   }
-  async initialize() {
+  async initialize(experimentalApi = true) {
     await this.call("initialize", {
       clientInfo: { name: "matka_lab", title: "Lab", version: "0" },
-      capabilities: { experimentalApi: true },
+      capabilities: { experimentalApi },
     });
     this.transport.send({ method: "initialized" });
   }

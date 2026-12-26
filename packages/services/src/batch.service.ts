@@ -22,6 +22,7 @@ import { z } from "zod";
 import { IngestionService } from "./ingestion.service.ts";
 import type { DevicePrincipal } from "./principal.ts";
 import { lockAccess } from "./utils/device-access.ts";
+import { publish, Signals } from "./utils/signals.ts";
 
 export type BatchOutcome =
   | { status: "persisted" }
@@ -99,9 +100,11 @@ export const readEntry = (content: { blocks: { data?: unknown }[] }) =>
 export class BatchService {
   private readonly db: MatkaDatabase;
   private readonly events: IngestionService;
-  constructor(db: MatkaDatabase) {
+  private readonly signals: Signals;
+  constructor(db: MatkaDatabase, signals = new Signals()) {
     this.db = db;
-    this.events = new IngestionService(db);
+    this.signals = signals;
+    this.events = new IngestionService(db, signals);
   }
 
   /** A quick look, so that hopeless batches never use the queue. */
@@ -116,7 +119,12 @@ export class BatchService {
       this.db,
       principal.userId,
     );
-    return terminalOutput ? undefined : rejected("not_allowed");
+    if (!terminalOutput) return rejected("not_allowed");
+    // The machine asks again sooner than a queued job would be tried again.
+    const { deviceId } = principal;
+    return (await models.hasRun(this.db, { deviceId, runId: batch.runId }))
+      ? undefined
+      : { status: "later", reason: "unknown_run" };
   }
 
   /** `persisted` is returned only after PostgreSQL has committed. */
@@ -130,9 +138,16 @@ export class BatchService {
     if (!batch) return rejected("invalid");
     try {
       if (batch.kind === "terminal")
-        return await this.db.transaction(async (tx) => {
+        return await publish(this.db, this.signals, async (tx, tell) => {
           await lockAccess(tx, principal);
-          return this.storeTerminal(tx, principal, content, batch.body);
+          const { runId: sessionId } = batch;
+          const outcome = await this.storeTerminal(
+            ...([tx, principal, content, batch.body] as const),
+          );
+          // A repeated batch may tell it once more, which does no harm.
+          if (outcome.status === "persisted")
+            tell({ to: "terminal", sessionId, what: "stored" });
+          return outcome;
         });
       const result = await this.events.ingest(principal, batch.body);
       if (result.status === "committed") return { status: "persisted" };

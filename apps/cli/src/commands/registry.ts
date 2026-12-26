@@ -120,6 +120,10 @@ function parseLogin(args: readonly string[]) {
   return options;
 }
 
+const pairingChanged = async (context: Context) => {
+  await (await import("./transport.ts")).pairingChanged(context);
+};
+
 const DAEMON_USAGE = "daemon [--project-names | status | stop [--yes]]";
 const MESSAGES_USAGE = "messages <session>";
 const SETUP_USAGE = "setup [--agent claude|codex] [--dry-run]";
@@ -163,7 +167,9 @@ const commands: readonly Command[] = [
     async execute(args, context) {
       const options = parseLogin(args);
       if (!options) return { code: 1, message: "Usage: " + LOGIN_USAGE };
-      return (await authService(context)).login({
+      const result = await (
+        await authService(context)
+      ).login({
         ...options,
         machineName: context.machine,
         os: context.os,
@@ -171,6 +177,9 @@ const commands: readonly Command[] = [
         signal: context.signal,
         onPairing: context.onPairing,
       });
+      // A running daemon connects at once.
+      if (result.code === 0) await pairingChanged(context);
+      return result;
     },
   },
   {
@@ -206,6 +215,7 @@ const commands: readonly Command[] = [
       const { withdrawAll } = await import("./sharing.ts");
       const problem = await withdrawAll(context);
       const result = await (await authService(context)).logout();
+      await pairingChanged(context);
       return problem
         ? { ...result, code: 1, message: `${result.message}\n${problem}` }
         : result;
@@ -233,6 +243,16 @@ const commands: readonly Command[] = [
         { keepProjectNames: names, mode: detached ? "detached" : "foreground" },
         context,
       );
+    },
+  },
+  {
+    name: "transport",
+    description: "Show the daemon's connection to the server",
+    usage: "transport status",
+    async execute(args, context) {
+      if (args.length !== 1 || args[0] !== "status")
+        return { code: 1, message: "Usage: transport status" };
+      return (await import("./transport.ts")).transportStatus(context);
     },
   },
   {
@@ -293,7 +313,7 @@ const commands: readonly Command[] = [
   ).map(([name, description]) => ({
     name,
     description,
-    usage: `${name} <session>${name === "share" || name === "remote" ? " [--yes]" : ""}`,
+    usage: `${name} <session>${name === "remote" ? " [--prompts]" : ""}${name === "share" || name === "remote" ? " [--yes]" : ""}`,
     execute: async (args: readonly string[], context: Context) =>
       (await import("./sessions.ts")).sessionCommand(name, args, context),
   })),

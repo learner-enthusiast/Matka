@@ -80,6 +80,7 @@ const fields: Record<string, Record<string, Field>> = {
   deny_input: target,
   escalate_to_human: target,
   reply_to_input: { ...target, text },
+  send_prompt: { ...target, text },
   list_messages: {
     ...{ sessionId: uuid, limit: { optional: limit } },
     cursor: { optional: cursor },

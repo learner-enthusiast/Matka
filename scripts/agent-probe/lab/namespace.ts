@@ -18,6 +18,11 @@ type Options = {
   /** Shared with a server outside. Only the labs with a server set it. */
   bridge: string | undefined;
   env?: Record<string, string>;
+  /**
+   * Files with the person's sign-in, by agent. They can be read inside, never
+   * changed, and the namespace then has a network, to reach the real models.
+   */
+  signIn?: Record<string, string>;
   /** What the machine calls itself. */
   hostname?: string;
   script: string;
@@ -49,6 +54,13 @@ export function namespace(options: Options): string[] {
   // An unpacked OpenSSH server, likewise.
   const ssh = process.env["LAB_SSH"];
   if (ssh) mounts.push("--ro-bind", resolve(ssh), `${home}/ssh`);
+  const { signIn } = options;
+  if (signIn) {
+    const names = "/run/systemd/resolve/stub-resolv.conf";
+    mounts.push("--ro-bind", names, "/etc/resolv.conf");
+    for (const [name, file] of Object.entries(signIn))
+      mounts.push("--ro-bind", file, `${home}/sign-in/${name}.json`);
+  }
   const path = [...Object.keys(agents), ...(tmux ? ["tmux"] : [])].map(
     (name) => `${home}/agents/${name}/bin`,
   );
@@ -68,7 +80,7 @@ export function namespace(options: Options): string[] {
     ...["--bind", options.out, `${home}/out`, "--dir", `${home}/work`],
     ...(bridge ? ["--bind", bridge, `${home}/bridge`] : []),
     ...["--unshare-uts", "--hostname", options.hostname ?? "lab"],
-    ...["--unshare-net", "--unshare-pid", "--unshare-ipc"],
+    ...[...(signIn ? [] : ["--unshare-net"]), "--unshare-pid", "--unshare-ipc"],
     ...["--die-with-parent", "--new-session", "--clearenv"],
     ...Object.entries(env).flatMap(([key, value]) => ["--setenv", key, value]),
     ...["--chdir", home, `${node}/bin/node`, options.script, ...options.args],

@@ -15,6 +15,7 @@ import {
   clock,
   eventWords,
   exactly,
+  machineWords,
   moment,
   readPages,
   requestTitle,
@@ -27,6 +28,8 @@ import { OpenQuestions } from "../../Questions";
 import { Button, Problem, useNow } from "../../ui";
 import { WithApi } from "../../WithApi";
 import { Messages } from "./Messages";
+import { Steer } from "./Steer";
+import { Terminal } from "./Terminal";
 
 const muted = "text-body leading-5 text-muted-foreground";
 
@@ -41,7 +44,9 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
         api.sessions.get.query({ sessionId: id }, options),
       [api, id],
     ),
-    (signal) => "sessionId" in signal && signal.sessionId === id,
+    (signal) =>
+      signal.type === "devices" ||
+      ("sessionId" in signal && signal.sessionId === id),
   );
   return (
     <div className="w-full max-w-2xl">
@@ -71,6 +76,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
           {data.tracking === "active" ? (
             <>
               <OpenQuestions api={api} sessionId={id} quiet={Boolean(error)} />
+              <Steer api={api} session={data} onSent={refresh} />
               <Support session={data} />
             </>
           ) : null}
@@ -80,6 +86,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
             open={data.tracking === "active" && data.status !== "ended"}
             quiet={Boolean(error)}
           />
+          <Terminal api={api} session={data} />
           <Timeline api={api} id={id} quiet={Boolean(error)} />
           <Answers api={api} id={id} quiet={Boolean(error)} />
         </>
@@ -97,7 +104,7 @@ function Facts({ session }: { session: SessionSummary }) {
       "Machine",
       <>
         <span translate="no">{machine.name}</span>
-        {machine.revoked && " (access revoked)"}
+        {`, ${machineWords(session)}`}
       </>,
     ],
     [
@@ -148,7 +155,12 @@ function Support({ session: { agent } }: { session: SessionSummary }) {
         <li>
           {reply
             ? "It can be sent a message while it is idle and runs in Codex's shared local server."
-            : `${agentNames[agent]} offers no supported way to send an idle session a message from outside.`}
+            : `${agentNames[agent]} offers no supported way to wake an idle session from outside.`}
+        </li>
+        <li>
+          To send it messages at any time, run{" "}
+          <code translate="no">matka remote</code> with{" "}
+          <code translate="no">--prompts</code>.
         </li>
       </ul>
     </details>

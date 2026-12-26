@@ -67,6 +67,14 @@ export type Adapter = {
     payload: unknown,
     options?: DescribeOptions,
   ) => Interaction | undefined;
+  /**
+   * How this hook passes a message on to the agent, which goes on working.
+   * Undefined where the agent takes none through hooks.
+   */
+  passOn: (
+    event: string,
+    payload: unknown,
+  ) => ((message: string) => string) | undefined;
   /** Tells the user the result of a command and keeps it from the model. */
   controlReply: (message: string) => string;
 };

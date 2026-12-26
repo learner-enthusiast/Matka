@@ -79,6 +79,11 @@ export async function connectDatabase(
   pool.on("error", () => {
     logger.log("database pool error");
   });
+  // The pool only watches idle connections. One that breaks while it is used
+  // would end the process. Its query fails anyway, and that is handled there.
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
 
   let closed = false;
   const close = async (): Promise<void> => {

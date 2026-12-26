@@ -128,7 +128,7 @@ export class BatchProducer {
   }
 
   /** Numbers only, for monitoring. */
-  async counts() {
+  async counts(): Promise<Record<string, Record<string, number>>> {
     return Object.fromEntries(
       await Promise.all(
         queueKinds.map(async (kind) => {

@@ -15,6 +15,7 @@ const production = {
   ...auth,
   NODE_ENV: "production",
   MATKA_WEB_ORIGIN: "https://matka.example",
+  REDIS_URL: "redis://:password@redis.example:6379",
 };
 
 test("authentication is off only when wholly unset outside production", () => {
@@ -54,6 +55,12 @@ test("a complete setup derives the issuer, origins and defaults", () => {
   expect(config?.device.pepper).toHaveLength(32);
   expect(config?.nativeClients).toBe(false);
   expect(parseConfig(production).success).toBe(true);
+});
+
+test("only development may do without the queue", () => {
+  expect(parseConfig(auth).data?.REDIS_URL).toBeUndefined();
+  for (const REDIS_URL of [undefined, "", "redis://redis.example:6379"])
+    expect(parseConfig({ ...production, REDIS_URL }).success).toBe(false);
 });
 
 test("the phone app is allowed only when that is written out", () => {

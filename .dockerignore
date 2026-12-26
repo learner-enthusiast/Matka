@@ -1,0 +1,19 @@
+# Nothing private and nothing that is built may enter an image.
+**/.env*
+!**/.env.example
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.expo
+**/target
+.git
+.claude
+.codex
+.cursor
+graphify-out
+docs
+plan
+scripts
+apps/mobile/android
+apps/mobile/ios

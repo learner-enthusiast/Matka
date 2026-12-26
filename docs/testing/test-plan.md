@@ -29,7 +29,7 @@ A failed batch counts nothing and stops the campaign. It leaves the seed, the fa
 | `storage`  | 2,000 | SQLite files, a daemon on its Unix socket, reopening without shutdown                                   | The server                                  |
 | `api`      | 2,500 | HTTP, tRPC and transactions on PostgreSQL 17                                                            | Identity (a test verifier, not Clerk)       |
 | `delivery` | 2,000 | Daemon, SQLite (in memory-backed files), Unix socket, HTTP, WebSocket, PostgreSQL, outages and restarts | The hook's agent, identity, the network cut |
-| `web`      | 1,000 | Chromium, the dashboard's components, SSE, tRPC, PostgreSQL                                             | Identity, the daemon, page shell            |
+| `web`      | 1,000 | Chromium, the dashboard's components, WebSocket, tRPC, PostgreSQL                                       | Identity, the daemon, page shell            |
 
 The campaign therefore says nothing about real agents or Clerk. That is the task of the [live lab](live-evidence.md), whose journeys are counted separately.
 
@@ -59,6 +59,13 @@ pnpm --filter @matka/gate load:mcp
 ```
 
 With `clerk`, the agents sign in through Clerk's OAuth with test people that are deleted afterwards. It needs the [custom scopes](../mcp/README.md#turn-it-on). With `stand-in`, the lab hands out the tokens, so it proves nothing about sign-in.
+
+With real models, `lab/real.ts` uses the sign-in and the plan of whoever starts it. It mounts the sign-in read-only and needs PostgreSQL, Docker and the worker image. `REAL_PHASES=mcp,expiry` repeats only a part:
+
+```sh
+docker build -f apps/worker/Dockerfile -t matka-worker .
+cd scripts/gate && MATKA_TEST_DATABASE_URL=… node lab/real.ts
+```
 
 ## Edge cases
 
