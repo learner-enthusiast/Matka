@@ -121,6 +121,11 @@ export function Intervention({
           on <span translate="no">{item.machine.name}</span>
         </p>
       )}
+      {item.escalated && (
+        <p className="mt-2 text-body leading-5">
+          A connected agent asked you to decide this.
+        </p>
+      )}
       <Request item={item} />
       {open && <Controls key={item.id} item={item} busy={busy} send={send} />}
       <p

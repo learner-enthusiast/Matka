@@ -112,6 +112,7 @@ export class IngestionService {
               "device",
             )
           : [];
+        if (ended) await models.cancelMessages(tx, { runId: request.run.id });
         return { answer, closed };
       });
       if (answer.status === "committed" && answer.accepted > 0)
@@ -136,6 +137,7 @@ export class IngestionService {
       if (!found) return { status: "unknown" as const, closed: [] };
       const why = reason === "session_ended" ? reason : "sharing_ended";
       const closed = await cancelWaiting(tx, { runId }, why, "device");
+      await models.cancelMessages(tx, { runId });
       return { status: "ended" as const, closed };
     });
     if (status === "ended") this.notify(principal, runId, closed);

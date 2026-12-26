@@ -87,3 +87,23 @@ test("production requires an explicit HTTPS origin, even for loopback", () => {
       parseConfig({ ...production, MATKA_WEB_ORIGIN: origin }).success,
     ).toBe(false);
 });
+
+test("the MCP address is exact, and unencrypted only on this machine", () => {
+  const url = (MATKA_MCP_URL: string, env: object = auth) =>
+    parseConfig({ ...env, MATKA_MCP_URL });
+  expect(parseConfig(auth).data?.auth?.mcpUrl).toBeUndefined();
+  expect(url("").data?.auth?.mcpUrl).toBeUndefined();
+  for (const good of [
+    "http://localhost:4000/mcp",
+    "https://mcp.matka.example/mcp",
+  ])
+    expect(url(good).data?.auth?.mcpUrl).toBe(good);
+  for (const bad of [
+    ...["http://matka.example/mcp", "https://matka.example/mcp/"],
+    ...["https://matka.example/", "https://MATKA.example/mcp"],
+    ...["https://matka.example/mcp?x=1", "https://u:p@matka.example/mcp"],
+    ...["https://matka.example:443/mcp", "matka.example/mcp"],
+  ])
+    expect([bad, url(bad).success]).toEqual([bad, false]);
+  expect(url("http://localhost:4000/mcp", production).success).toBe(false);
+});

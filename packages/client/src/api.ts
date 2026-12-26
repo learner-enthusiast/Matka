@@ -2,7 +2,12 @@ import { errorCode, type MatkaClient } from "@matka/trpc/client";
 
 export type Api = Pick<
   MatkaClient,
-  "deviceAuth" | "devices" | "sessions" | "interventions"
+  | "deviceAuth"
+  | "devices"
+  | "sessions"
+  | "interventions"
+  | "connections"
+  | "messages"
 >;
 export const isSignedOut = (error: unknown) =>
   errorCode(error) === "UNAUTHORIZED";
@@ -39,4 +44,13 @@ export function problem(error: unknown, advice: Advice = page): string {
     default:
       return "Something went wrong. Try again.";
   }
+}
+
+/** For changes that the server refuses with a reason a person can act on. */
+export function refusal(error: unknown): string {
+  const code = errorCode(error);
+  return error instanceof Error &&
+    (code === "CONFLICT" || code === "SERVICE_UNAVAILABLE")
+    ? `${error.message}.`
+    : problem(error);
 }

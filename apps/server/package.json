@@ -11,6 +11,7 @@
     "dev": "node --env-file=../../.env src/main.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/morgan": "^1.9.10",
     "@types/node": "^24",
     "@types/ws": "^8.18.2",
@@ -23,6 +24,7 @@
     "@matka/core": "workspace:*",
     "@matka/db": "workspace:*",
     "@matka/logger": "workspace:*",
+    "@matka/mcp": "workspace:*",
     "@matka/protocol": "workspace:*",
     "@matka/services": "workspace:*",
     "@matka/trpc": "workspace:*",

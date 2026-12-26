@@ -208,8 +208,10 @@ const offerWords: Partial<typeof auditWords> = {
   cancelled: "No longer possible",
   expired: "No longer possible",
 };
-export const auditText = ({ kind, action }: AuditEntry) =>
-  (kind === "reply" ? offerWords[action] : undefined) ?? auditWords[action];
+export const auditText = ({ kind, action, actor }: AuditEntry) =>
+  (actor === "supervisor" ? "A connected agent answered" : undefined) ??
+  (kind === "reply" ? offerWords[action] : undefined) ??
+  auditWords[action];
 export const kindWords: Record<AuditEntry["kind"], string> = {
   permission: "Permission",
   question: "Question",

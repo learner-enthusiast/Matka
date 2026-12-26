@@ -3,14 +3,17 @@ import {
   models,
   type EventRow,
   type MatkaDatabase,
+  type Reader,
   type SessionSummaryRow,
 } from "@matka/db";
 import {
   runEventBodySchema,
   sessionListInputSchema,
+  remoteSupport,
   STALE_MS,
   timelineEventSchema,
   type SessionListInput,
+  type SessionProgress,
   type SessionSummary,
   type TimelineEvent,
 } from "@matka/protocol";
@@ -81,19 +84,19 @@ const toTimeline = (row: EventRow): TimelineEvent =>
     receivedAt: row.receivedAt.toISOString(),
   });
 
-/** Reads what a person's own machines shared. */
+/** Reads what a person's own machines shared, or the part a connection has. */
 export class SessionService {
   private readonly db: MatkaDatabase;
   constructor(db: MatkaDatabase) {
     this.db = db;
   }
 
-  async list(userId: string, input: SessionListInput) {
+  async list(reader: Reader, input: SessionListInput) {
     const { cursor, limit, tracking, ...filter } =
       sessionListInputSchema.parse(input);
     const rows = await models.listOwnedSessions(
       this.db,
-      userId,
+      reader,
       { ...filter, trackingOnly: tracking === "active" },
       { after: decodePosition(cursor), limit: limit + 1 },
     );
@@ -103,24 +106,60 @@ export class SessionService {
   }
 
   /** The same failure for unknown sessions and other people's. */
-  async get(userId: string, sessionId: string): Promise<SessionSummary> {
-    const row = await models.getOwnedSession(this.db, userId, sessionId);
+  async get(reader: Reader, sessionId: string): Promise<SessionSummary> {
+    const row = await models.getOwnedSession(this.db, reader, sessionId);
     if (!row) throw new AppError("NOT_FOUND");
     return toSummary(row);
   }
 
   async events(
-    userId: string,
+    reader: Reader,
     input: { sessionId: string; cursor?: string | undefined; limit: number },
   ) {
     const { sessionId, cursor, limit } = input;
     const before = decodeSequence(cursor);
-    if (!(await models.getOwnedSession(this.db, userId, sessionId)))
+    if (!(await models.getOwnedSession(this.db, reader, sessionId)))
       throw new AppError("NOT_FOUND");
-    const rows = await models.listOwnedEvents(this.db, userId, sessionId, {
+    const rows = await models.listOwnedEvents(this.db, reader, sessionId, {
       before,
       limit: limit + 1,
     });
     return paginate(rows, limit, toTimeline, ({ seq }) => encodeSequence(seq));
+  }
+
+  /** Facts that the machine reported, counted. Nothing is interpreted. */
+  async progress(reader: Reader, sessionId: string): Promise<SessionProgress> {
+    const session = await this.get(reader, sessionId);
+    const rows = await models.countOwnedEvents(this.db, reader, sessionId);
+    const events: Record<string, number> = {};
+    const tools = new Map<string, SessionProgress["tools"][number]>();
+    // Codex reports a failed tool like any other.
+    const reportsFailures = session.agent === "claude_code";
+    for (const { type, category, count, failed } of rows) {
+      events[type] = (events[type] ?? 0) + count;
+      if (!category || !type.startsWith("tool.")) continue;
+      const tool = tools.get(category) ?? {
+        ...{ category, started: 0, finished: 0 },
+        failed: reportsFailures ? 0 : null,
+      };
+      if (type === "tool.started") tool.started += count;
+      if (type === "tool.finished") {
+        tool.finished += count;
+        if (tool.failed !== null) tool.failed += failed;
+      }
+      tools.set(category, tool);
+    }
+    const { permission, question, reply } = remoteSupport[session.agent];
+    return {
+      ...{ session, events },
+      tools: [...tools.values()].sort((a, b) =>
+        a.category.localeCompare(b.category),
+      ),
+      acceptsMessages:
+        session.tracking === "active" &&
+        (await models.acceptsMessages(this.db, sessionId)),
+      capabilities: { permission, question, idleMessage: reply },
+      transcript: "not_available",
+    };
   }
 }

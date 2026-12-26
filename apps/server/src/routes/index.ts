@@ -12,6 +12,8 @@ import { authRoutes } from "./auth.routes.ts";
 import { deviceRoutes } from "./device.routes.ts";
 import { ingestionRoutes } from "./ingestion.routes.ts";
 import { interventionRoutes } from "./intervention.routes.ts";
+import { mcpRoutes } from "./mcp.routes.ts";
+import { messageRoutes } from "./message.routes.ts";
 import { streamRoutes } from "./stream.routes.ts";
 import { trpcRoutes } from "./trpc.routes.ts";
 
@@ -37,6 +39,7 @@ function machineRoutes(
     .use(paths.remote, rateLimit(120, clientIp))
     .use(paths.interventions, rateLimit(600, clientIp))
     .use(paths.report, rateLimit(1_200, clientIp))
+    .use(paths.messages, rateLimit(120, clientIp))
     .use(paths.stream, rateLimit(120, clientIp));
   if (!auth)
     return app.all("/v1/*", () => {
@@ -47,6 +50,7 @@ function machineRoutes(
     .route("/", deviceRoutes(auth))
     .route("/", ingestionRoutes(auth, logger))
     .route("/", interventionRoutes(auth, logger))
+    .route("/", messageRoutes(auth, logger))
     .route("/", streamRoutes(auth));
 }
 
@@ -58,5 +62,6 @@ export function routes(
   return new Hono<AppEnv>()
     .get("/health", healthController.show)
     .route("/", machineRoutes(auth, clientIp, logger))
+    .route("/", mcpRoutes(auth, clientIp, logger))
     .route("/", trpcRoutes(auth, clientIp, logger));
 }

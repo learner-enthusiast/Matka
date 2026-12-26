@@ -5,11 +5,16 @@ import {
   deviceCredentials,
   devices,
   events,
+  mcpAssignments,
+  mcpAudit,
+  mcpConnections,
   notificationDeliveries,
   notificationPreferences,
   notifications,
   pendingInputs,
   pushTokens,
+  sessionMessageConsents,
+  sessionMessages,
   sessions,
   toolExecutions,
   transcriptEntries,
@@ -33,11 +38,16 @@ const TABLES = [
   notificationPreferences,
   notificationDeliveries,
   userPreferences,
+  mcpConnections,
+  mcpAssignments,
+  sessionMessageConsents,
+  sessionMessages,
+  mcpAudit,
 ] as const;
 
 describe("@matka/db schema package", () => {
-  it("exports fifteen table definitions without opening a connection", async () => {
-    expect(TABLES).toHaveLength(15);
+  it("exports twenty table definitions without opening a connection", async () => {
+    expect(TABLES).toHaveLength(20);
     for (const table of TABLES) {
       expect(table).toBeDefined();
     }

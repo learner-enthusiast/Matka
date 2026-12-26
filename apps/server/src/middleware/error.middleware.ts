@@ -13,6 +13,7 @@ const responses: Record<ErrorCode, [ContentfulStatusCode, ApiErrorCode?]> = {
   FORBIDDEN: [403],
   DEVICE_NOT_FOUND: [404],
   NOT_FOUND: [404],
+  CONFLICT: [409],
   PAYLOAD_TOO_LARGE: [413, "payload_too_large"],
   RATE_LIMITED: [429, "rate_limited"],
   AUTH_UNAVAILABLE: [503, "auth_unavailable"],
@@ -37,7 +38,7 @@ function classify(error: Error): AppError {
 /** Records an unexpected failure once. The access log has expected ones. */
 export function logUnexpected(
   logger: Logger,
-  c: Context<AppEnv>,
+  c: Pick<Context<AppEnv>, "req"> & { get(key: "requestId"): string },
   error: Error,
 ) {
   // Reading from a connection the client closed fails, which is not a fault.

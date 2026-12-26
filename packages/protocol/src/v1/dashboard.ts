@@ -123,6 +123,8 @@ export const interventionViewSchema = z.object({
   machine: machineSchema,
   request: interventionRequestSchema,
   state: interventionStateSchema,
+  /** A connected agent asked the person to decide. Only while it waits. */
+  escalated: z.literal(true).optional(),
   /** Why it was cancelled or not delivered, if the machine said so. */
   reason: cancelReasonSchema.nullable(),
   decision: interventionDecisionSchema.nullable(),

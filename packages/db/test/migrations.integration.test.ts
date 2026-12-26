@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -80,7 +81,7 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
     await disposable.cleanup();
   }, 30_000);
 
-  it("creates fifteen application tables and migration metadata", async () => {
+  it("creates twenty application tables and migration metadata", async () => {
     const { rows } = await pool.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`,
     );
@@ -103,6 +104,67 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
       [APPLICATION_TABLES],
     );
     expect(rows[0]?.count).toBe(String(APPLICATION_TABLES.length));
+  });
+
+  it("adds the MCP tables without touching anything that exists", async () => {
+    const read = (name: string) =>
+      readFileSync(new URL(`../drizzle/${name}`, import.meta.url), "utf8");
+    // The released migration. It may never change again.
+    expect(
+      createHash("sha256").update(read("0000_lush_zombie.sql")).digest("hex"),
+    ).toMatch(/^210c7f85/u);
+    const old = await createDisposablePostgres(baseUrl ?? "");
+    const client = new pg.Pool({ connectionString: old.connectionString });
+    const describeTables = async () =>
+      (
+        await client.query(
+          `SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default
+           FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = ANY($1::text[])
+           ORDER BY table_name, ordinal_position`,
+          [APPLICATION_TABLES.slice(0, 15)],
+        )
+      ).rows as unknown[];
+    try {
+      await client.query(read("0000_lush_zombie.sql"));
+      const owner = await insertUser(client, "clerk_before");
+      const device = await insertDevice(client, owner);
+      const before = await describeTables();
+      await client.query(read("0001_mcp_connections.sql"));
+      expect(await describeTables()).toEqual(before);
+      const { rows } = await client.query(
+        "SELECT id FROM devices WHERE user_id = $1",
+        [owner],
+      );
+      expect(rows).toEqual([{ id: device }]);
+    } finally {
+      await client.end();
+      await old.cleanup();
+    }
+  });
+
+  it("keeps connections, assignments and messages within one owner", async () => {
+    const [a, b] = [
+      await insertUser(pool, `clerk_mcp_${randomUUID()}`),
+      await insertUser(pool, `clerk_mcp_${randomUUID()}`),
+    ];
+    const foreign = await insertDevice(pool, b);
+    const connection = randomUUID();
+    await pool.query(
+      `INSERT INTO mcp_connections (id, user_id, name, client_kind, oauth_client_id, oauth_application_id, scopes, expires_at)
+       VALUES ($1, $2, 'A', 'codex', $3, 'app', '{}', now() + interval '1 day')`,
+      [connection, a, randomUUID()],
+    );
+    const assign = (user: string, device: string) =>
+      pool.query(
+        `INSERT INTO mcp_assignments (connection_id, user_id, device_id) VALUES ($1, $2, $3)`,
+        [connection, user, device],
+      );
+    await expectPgError(assign(a, foreign), "23503");
+    await expectPgError(assign(b, foreign), "23503");
+    const own = await insertDevice(pool, a);
+    await assign(a, own);
+    await expectPgError(assign(a, own), "23505");
   });
 
   it("rejects duplicate clerk users and duplicate machine per owner", async () => {

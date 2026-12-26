@@ -2,6 +2,8 @@ import type {
   DeviceAuthService,
   DeviceService,
   InterventionService,
+  McpConnectionService,
+  MessageService,
   Principal,
   SessionService,
 } from "@matka/services/auth";
@@ -11,6 +13,11 @@ export interface HumanServices {
   devices: Pick<DeviceService, "list" | "revoke">;
   sessions: Pick<SessionService, "list" | "get" | "events">;
   interventions: Pick<InterventionService, "list" | "get" | "decide" | "audit">;
+  connections: Pick<
+    McpConnectionService,
+    "list" | "create" | "update" | "revoke" | "audit"
+  >;
+  messages: Pick<MessageService, "list" | "consent" | "setConsent">;
   /** False once this user has tried too many human codes. */
   allowCodeAttempt(userId: string): boolean;
 }

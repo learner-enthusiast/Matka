@@ -6,12 +6,22 @@ export {
 export { DeviceService } from "./device.service.ts";
 export { IngestionService } from "./ingestion.service.ts";
 export type {
+  ConnectionPrincipal,
   DevicePrincipal,
   HumanPrincipal,
   HumanVerifier,
+  OAuthClients,
+  OAuthVerifier,
   Principal,
+  VerifiedOAuthToken,
 } from "./principal.ts";
 export { RateLimiter } from "./utils/rate-limiter.ts";
 export { InterventionService } from "./intervention.service.ts";
+export {
+  McpConnectionService,
+  type McpOptions,
+} from "./mcp-connection.service.ts";
+export { McpService } from "./mcp.service.ts";
+export { MessageService } from "./message.service.ts";
 export { SessionService } from "./session.service.ts";
 export { Signals, type DeviceNotice } from "./utils/signals.ts";

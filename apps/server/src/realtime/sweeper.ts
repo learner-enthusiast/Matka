@@ -1,12 +1,13 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { describeError, type Logger } from "@matka/logger";
-import type { InterventionService } from "@matka/services/auth";
 
 const INTERVAL_MS = 5_000;
 
-/** Records questions that expired without an answer. */
+type Expiring = { expireDue(): Promise<unknown> };
+
+/** Records questions and messages that expired. */
 export function startSweeper(
-  interventions: Pick<InterventionService, "expireDue">,
+  expiring: readonly Expiring[],
   logger: Logger,
   intervalMs = INTERVAL_MS,
 ) {
@@ -14,7 +15,7 @@ export function startSweeper(
   async function loop() {
     while (!abort.signal.aborted) {
       try {
-        await interventions.expireDue();
+        for (const item of expiring) await item.expireDue();
       } catch (error) {
         logger.warn("sweep failed", describeError(error));
       }

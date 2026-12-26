@@ -46,6 +46,7 @@ test("registry, argument validation and safe errors are shared across entry poin
     "unshare",
     "remote",
     "unremote",
+    "messages",
     "setup",
     "uninstall",
     "doctor",

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import {
   ACTIVITY_PATH,
+  AGENTS_PATH,
   DEVICE_ACTIVATE_PATH,
   DEVICES_PATH,
   SESSIONS_PATH,
@@ -14,6 +15,7 @@ const pages = [
   [SESSIONS_PATH, "Sessions"],
   [ACTIVITY_PATH, "Activity"],
   [DEVICES_PATH, "Devices"],
+  [AGENTS_PATH, "Connected agents"],
   [DEVICE_ACTIVATE_PATH, "Pair a machine"],
 ] as const;
 const link =

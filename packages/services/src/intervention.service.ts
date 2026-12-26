@@ -8,6 +8,7 @@ import {
   type InterventionDetails,
   type InterventionRow,
   type MatkaDatabase,
+  type Reader,
 } from "@matka/db";
 import {
   cancelReasonSchema,
@@ -23,6 +24,7 @@ import {
   type DecideOutput,
   type InterventionState,
   type InterventionView,
+  type McpScope,
   type RegisterRequest,
   type RegisterResponse,
   type ReportRequest,
@@ -30,7 +32,7 @@ import {
   type ServerFrame,
 } from "@matka/protocol";
 import { z } from "zod";
-import type { DevicePrincipal } from "./principal.ts";
+import type { ConnectionPrincipal, DevicePrincipal } from "./principal.ts";
 import { toMachine } from "./session.service.ts";
 import { decodePosition, encodePosition, paginate } from "./utils/cursor.ts";
 import type { Signals } from "./utils/signals.ts";
@@ -108,6 +110,27 @@ function toAuditEntry(row: AuditDetails): AuditEntry {
     reason: reasonOf(audit.metadata),
   };
 }
+
+/** The permission a connection needs for this very answer. */
+export const scopeOf = (decision: DecideInput["decision"]): McpScope =>
+  decision.kind !== "permission"
+    ? "matka:inputs:reply"
+    : decision.action === "approve"
+      ? "matka:inputs:approve"
+      : "matka:inputs:deny";
+
+/**
+ * Something in the text was hidden, so an agent would approve what it did not
+ * see. A person can look at the machine.
+ */
+const needsPerson = (
+  request: RegisterRequest["request"],
+  decision: DecideInput["decision"],
+) =>
+  request.kind === "permission" &&
+  request.hidden === true &&
+  decision.kind === "permission" &&
+  decision.action === "approve";
 
 type Target = { userId: string; deviceId: string; runId: string; id: string };
 
@@ -318,7 +341,7 @@ export class InterventionService {
   // For people
 
   async list(
-    userId: string,
+    reader: Reader,
     input: {
       cursor?: string | undefined;
       limit: number;
@@ -329,20 +352,37 @@ export class InterventionService {
     const { cursor, limit, scope, sessionId } = input;
     const rows = await models.listInterventions(
       this.db,
-      userId,
+      reader,
       { open: scope === "open", sessionId },
       { after: decodePosition(cursor), limit: limit + 1 },
     );
-    return paginate(rows, limit, toView, (row) =>
+    const page = paginate(rows, limit, toView, (row) =>
       encodePosition({ at: row.position, id: row.input.id }),
     );
+    return { ...page, items: await this.markEscalated(reader, page.items) };
   }
 
   /** The same failure for unknown questions and other people's. */
-  async get(userId: string, id: string): Promise<InterventionView> {
-    const row = await models.getIntervention(this.db, userId, id);
+  async get(reader: Reader, id: string): Promise<InterventionView> {
+    const row = await models.getIntervention(this.db, reader, id);
     if (!row) throw new AppError("NOT_FOUND");
-    return toView(row);
+    const [view] = await this.markEscalated(reader, [toView(row)]);
+    return view ?? toView(row);
+  }
+
+  private async markEscalated(reader: Reader, views: InterventionView[]) {
+    const userId = typeof reader === "string" ? reader : reader.userId;
+    const waiting = views.filter(({ state }) => state === "waiting");
+    const escalated = new Set(
+      await models.escalatedAmong(
+        this.db,
+        userId,
+        waiting.map(({ id }) => id),
+      ),
+    );
+    return views.map((view) =>
+      escalated.has(view.id) ? { ...view, escalated: true as const } : view,
+    );
   }
 
   async audit(
@@ -358,22 +398,75 @@ export class InterventionService {
     );
   }
 
-  async decide(userId: string, input: DecideInput): Promise<DecideOutput> {
+  /** From a person, or from an agent that the person allowed to answer. */
+  async decide(
+    by: string | ConnectionPrincipal,
+    input: DecideInput,
+  ): Promise<DecideOutput> {
     const { id, sessionId, decision } = input;
     const { status, target } = await this.db.transaction((tx) =>
-      this.store(tx, userId, { id, sessionId, decision }),
+      this.store(tx, by, { id, sessionId, decision }),
     );
     if (status !== "repeated" && status !== "already_answered")
       this.notify(target);
-    return { status, intervention: await this.get(userId, id) };
+    return { status, intervention: await this.get(by, id) };
+  }
+
+  /**
+   * Asks the person to decide. Repeating it changes nothing, and the request
+   * stays open for whoever answers first.
+   */
+  async escalate(
+    by: ConnectionPrincipal,
+    { id, sessionId }: { id: string; sessionId: string },
+  ): Promise<{ status: "recorded" | "repeated"; view: InterventionView }> {
+    const { target, isNew } = await this.db.transaction(async (tx) => {
+      if (!(await models.lockActiveConnection(tx, by)))
+        throw new AppError("UNAUTHENTICATED");
+      const found = await models.findOwnedIntervention(tx, { id, reader: by });
+      if (found?.runId !== sessionId) throw new AppError("NOT_FOUND");
+      const row = await models.lockIntervention(tx, {
+        id,
+        runId: found.runId,
+      });
+      if (row?.status !== "waiting" || row.overdue)
+        throw new AppError("CONFLICT", {
+          publicMessage: "This request is no longer open",
+        });
+      const isNew = await models.insertMcpAudit(tx, {
+        ...{ connectionId: by.connectionId, userId: by.userId },
+        ...{ action: "escalate", outcome: "recorded" },
+        ...{ sessionId, pendingInputId: id, requestId: by.requestId },
+      });
+      return { target: { ...found, userId: by.userId, id }, isNew };
+    });
+    if (isNew)
+      // Nothing changed for the machine.
+      this.signals.users.emit(target.userId, {
+        type: "intervention",
+        sessionId,
+        id,
+      });
+    return {
+      status: isNew ? "recorded" : "repeated",
+      view: await this.get(by, id),
+    };
   }
 
   private async store(
     tx: DatabaseExecutor,
-    userId: string,
+    by: string | ConnectionPrincipal,
     { id, sessionId, decision }: DecideInput,
   ): Promise<{ status: DecideOutput["status"]; target: Target }> {
-    const found = await models.findOwnedIntervention(tx, { id, userId });
+    const [connection, userId] =
+      typeof by === "string" ? [undefined, by] : [by, by.userId];
+    // Before everything else, so that a revocation cannot slip in between.
+    const grant =
+      connection && (await models.lockActiveConnection(tx, connection));
+    if (connection && !grant) throw new AppError("UNAUTHENTICATED");
+    if (grant && !grant.scopes.includes(scopeOf(decision)))
+      throw new AppError("FORBIDDEN");
+    const found = await models.findOwnedIntervention(tx, { id, reader: by });
     if (found?.runId !== sessionId) throw new AppError("NOT_FOUND");
     const { deviceId, runId } = found;
     const target = { userId, deviceId, runId, id };
@@ -389,7 +482,12 @@ export class InterventionService {
         target,
       };
     if (row.status !== "waiting") return { status: row.status, target };
-    if (!fits(requestOf(row), decision)) throw new AppError("VALIDATION_ERROR");
+    const request = requestOf(row);
+    if (!fits(request, decision)) throw new AppError("VALIDATION_ERROR");
+    if (connection && needsPerson(request, decision))
+      throw new AppError("FORBIDDEN", {
+        publicMessage: "A person must decide this. Escalate it instead",
+      });
     if (
       run.trackingEndedAt ||
       run.status === "ended" ||
@@ -398,9 +496,18 @@ export class InterventionService {
       return { status: "unavailable", target };
     const answer = {
       decision: decision.kind === "permission" ? decision.action : "answered",
-      metadata: { decision },
+      metadata: {
+        decision,
+        ...(connection ? { connectionId: connection.connectionId } : {}),
+      },
     };
-    if (row.overdue || !(await models.recordAnswer(tx, id, answer, userId))) {
+    const responder = connection
+      ? ({ userId, responderType: "supervisor", via: "supervisor" } as const)
+      : ({ userId, responderType: "human", via: "web" } as const);
+    if (
+      row.overdue ||
+      !(await models.recordAnswer(tx, id, answer, responder))
+    ) {
       await models.markExpired(tx, id);
       await models.insertAudit(tx, [
         { pendingInputId: id, actorType: "system", action: "expired" },
@@ -409,9 +516,12 @@ export class InterventionService {
     }
     await models.insertAudit(tx, [
       {
-        ...{ pendingInputId: id, actorType: "human", actorUserId: userId },
+        ...{ pendingInputId: id, actorUserId: userId },
+        actorType: responder.responderType,
         action: "answered",
-        metadata: { via: "web" },
+        metadata: connection
+          ? { via: "mcp", connectionId: connection.connectionId }
+          : { via: "web" },
       },
     ]);
     return { status: "recorded", target };

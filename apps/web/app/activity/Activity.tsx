@@ -21,7 +21,10 @@ export function Activity() {
 const outcomes = { approve: "Approved", deny: "Denied" };
 const what = (entry: AuditEntry) =>
   [
-    entry.outcome ? outcomes[entry.outcome] : auditText(entry),
+    entry.outcome
+      ? outcomes[entry.outcome] +
+        (entry.actor === "supervisor" ? " by a connected agent" : "")
+      : auditText(entry),
     reasonText(entry.reason),
   ]
     .filter(Boolean)

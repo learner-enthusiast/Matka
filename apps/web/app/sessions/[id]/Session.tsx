@@ -26,6 +26,7 @@ import { LiveStatus, useResource } from "../../Live";
 import { OpenQuestions } from "../../Questions";
 import { Button, Problem, useNow } from "../../ui";
 import { WithApi } from "../../WithApi";
+import { Messages } from "./Messages";
 
 const muted = "text-body leading-5 text-muted-foreground";
 
@@ -73,6 +74,12 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
               <Support session={data} />
             </>
           ) : null}
+          <Messages
+            api={api}
+            id={id}
+            open={data.tracking === "active" && data.status !== "ended"}
+            quiet={Boolean(error)}
+          />
           <Timeline api={api} id={id} quiet={Boolean(error)} />
           <Answers api={api} id={id} quiet={Boolean(error)} />
         </>

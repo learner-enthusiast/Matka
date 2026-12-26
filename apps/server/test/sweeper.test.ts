@@ -8,14 +8,16 @@ it("goes on after a failure, never overlaps, and stops", async () => {
   let most = 0;
   let calls = 0;
   const sweeper = startSweeper(
-    {
-      expireDue: async () => {
-        most = Math.max(most, ++running);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        running--;
-        if (++calls === 1) throw new Error("the database is away");
+    [
+      {
+        expireDue: async () => {
+          most = Math.max(most, ++running);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          running--;
+          if (++calls === 1) throw new Error("the database is away");
+        },
       },
-    } as unknown as Parameters<typeof startSweeper>[0],
+    ],
     { warn } as unknown as Logger,
     1,
   );

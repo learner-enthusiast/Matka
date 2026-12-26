@@ -63,6 +63,11 @@ const ask: InterventionRequest = {
     { text: "Which color?", options: [{ label: "Red" }], multiple: false },
   ],
 };
+/** Nobody left a message, and nobody may. */
+const noMessages = {
+  consent: { query: () => Promise.resolve({ enabled: false }) },
+  list: { query: () => Promise.resolve({ items: [], nextCursor: null }) },
+};
 const summary: SessionSummary = {
   ...{ id: id(500), agent: "codex", agentSessionId: "thread-12345678" },
   ...{ machine, status: "working", tracking: "active", stale: true },
@@ -445,6 +450,7 @@ test("offers that nobody used are not listed as questions", async () => {
       events: query({ items: [], nextCursor: null }),
     },
     interventions: { list: query({ items, nextCursor: null }) },
+    messages: noMessages,
   } as unknown as Api;
   render(
     <LiveProvider
@@ -475,6 +481,7 @@ test("an outage is said once on a session's page, and what was read stays", asyn
   const api = {
     sessions: { get: { query: get }, events: { query: events } },
     interventions: { list: { query: list } },
+    messages: noMessages,
   } as unknown as Api;
   render(
     <LiveProvider

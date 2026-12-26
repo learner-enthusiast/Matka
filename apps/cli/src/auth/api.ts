@@ -6,6 +6,7 @@ import {
   logoutResponseSchema,
   paths,
   pollResponseSchema,
+  receivedMessagesSchema,
   registerResponseSchema,
   remoteResponseSchema,
   reportResponseSchema,
@@ -153,6 +154,10 @@ export function createApi(
       }),
     report: (token: string, body: ReportRequest, signal: AbortSignal) =>
       call(paths.report, reportResponseSchema, { token, body, signal }),
+    messages: (token: string, runId: string, signal: AbortSignal) =>
+      call(paths.messages, receivedMessagesSchema, {
+        ...{ token, signal, body: { v: 1, runId } },
+      }),
     logout: (token: string) =>
       call(paths.logout, logoutResponseSchema, { token }),
   };

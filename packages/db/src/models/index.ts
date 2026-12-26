@@ -11,5 +11,8 @@ export * from "./device.model.ts";
 export type { Page, Position } from "./cursor.ts";
 export * from "./event.model.ts";
 export * from "./intervention.model.ts";
+export * from "./mcp-connection.model.ts";
+export * from "./message.model.ts";
+export type { Reader } from "./reader.ts";
 export * from "./session.model.ts";
 export * from "./user.model.ts";

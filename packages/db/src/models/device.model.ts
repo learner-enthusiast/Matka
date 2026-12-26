@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { deviceCredentials, devices } from "../schema/index.ts";
 import { activeCredential } from "./device-credential.model.ts";
 import { clock, type DatabaseExecutor } from "./executor.ts";
+import { readableDevice, type Reader } from "./reader.ts";
 
 export type DeviceRow = typeof devices.$inferSelect;
 /** A device is only ever addressed together with its owner. */
@@ -12,12 +13,12 @@ const owned = ({ userId, deviceId }: OwnedDevice) =>
 
 export function listDevicesByOwner(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
 ): Promise<DeviceRow[]> {
   return db
     .select()
     .from(devices)
-    .where(eq(devices.userId, userId))
+    .where(readableDevice(reader))
     .orderBy(desc(devices.createdAt), devices.id);
 }
 

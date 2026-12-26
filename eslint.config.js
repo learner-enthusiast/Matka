@@ -124,6 +124,11 @@ export default [
     ["packages/trpc/src/**/*.ts"],
     ["hono", "hono/*", "@hono/*", "@matka/db", "winston", ...database],
   ),
+  // Tools translate. Rules and data belong to the services.
+  layer(
+    ["packages/mcp/src/**/*.ts"],
+    ["@matka/db", "@matka/logger", "@clerk/*", "hono", "hono/*", ...database],
+  ),
   // Only the composition files connect the server to the database.
   layer(
     ["apps/server/src/{controllers,routes,middleware,utils}/**/*.ts"],

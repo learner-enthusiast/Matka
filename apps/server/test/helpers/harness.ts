@@ -10,6 +10,7 @@ import { createAuthRuntime } from "../../src/auth.ts";
 import { createHttpServer } from "../../src/http-server.ts";
 import { attachDeviceSocket } from "../../src/realtime/device-socket.ts";
 import { captureLogs } from "./logs.ts";
+import { fakeOAuth, MCP_ISSUER, MCP_RESOURCE } from "./mcp.ts";
 
 export const WEB_ORIGIN = "http://127.0.0.1:3000";
 export const pepper = randomBytes(32);
@@ -82,10 +83,12 @@ export function buildHarness(
   // Each caller gets its own address so limits only apply where tested.
   let ip = 0;
   const logs = captureLogs();
+  const oauth = fakeOAuth();
   const auth = createAuthRuntime({
     db: database.db,
     verifier: fakeVerifier,
     webOrigins: [webOrigin],
+    mcp: { ...oauth, resource: MCP_RESOURCE, issuer: MCP_ISSUER },
     device: {
       webOrigin,
       pepper,
@@ -176,6 +179,7 @@ export function buildHarness(
     human,
     logout,
     logs,
+    oauth,
     me,
     pair,
     poll,

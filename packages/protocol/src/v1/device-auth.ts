@@ -17,6 +17,7 @@ export const paths = {
   interventions: "/v1/interventions",
   report: "/v1/interventions/report",
   stream: "/v1/stream",
+  messages: "/v1/messages/receive",
 } as const;
 
 const codePattern = new RegExp(

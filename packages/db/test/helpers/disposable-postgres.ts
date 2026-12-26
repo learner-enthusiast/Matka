@@ -19,6 +19,11 @@ export const APPLICATION_TABLES = [
   "notification_preferences",
   "notification_deliveries",
   "user_preferences",
+  "mcp_connections",
+  "mcp_assignments",
+  "session_message_consents",
+  "session_messages",
+  "mcp_audit",
 ] as const;
 
 function postgresAdminUrl(connectionString: string): string {

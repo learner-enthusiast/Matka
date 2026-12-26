@@ -12,6 +12,7 @@ import {
 import { devices, events, pendingInputs, sessions } from "../schema/index.ts";
 import { before, position, type Page } from "./cursor.ts";
 import { clock, type DatabaseExecutor } from "./executor.ts";
+import { readableRun, type Reader } from "./reader.ts";
 
 export type SessionRow = typeof sessions.$inferSelect;
 /** A run is only ever addressed together with its device. */
@@ -151,7 +152,7 @@ const contains = (text: string) =>
 
 export function listOwnedSessions(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
   filter: SessionFilter,
   page: Page,
 ): Promise<SessionSummaryRow[]> {
@@ -159,7 +160,7 @@ export function listOwnedSessions(
   return selectSummaries(db)
     .where(
       and(
-        eq(devices.userId, userId),
+        readableRun(reader),
         status?.length ? inArray(sessions.status, status) : undefined,
         agent ? eq(sessions.agent, agent) : undefined,
         deviceId ? eq(sessions.deviceId, deviceId) : undefined,
@@ -181,11 +182,11 @@ export function listOwnedSessions(
 
 export async function getOwnedSession(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
   sessionId: string,
 ): Promise<SessionSummaryRow | undefined> {
   const [row] = await selectSummaries(db).where(
-    and(eq(devices.userId, userId), eq(sessions.id, sessionId)),
+    and(readableRun(reader), eq(sessions.id, sessionId)),
   );
   return row;
 }
@@ -193,7 +194,7 @@ export async function getOwnedSession(
 /** Newest first. Empty for a session that this person does not own. */
 export async function listOwnedEvents(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
   sessionId: string,
   page: { before?: bigint | undefined; limit: number },
 ) {
@@ -204,7 +205,7 @@ export async function listOwnedEvents(
     .innerJoin(devices, eq(sessions.deviceId, devices.id))
     .where(
       and(
-        eq(devices.userId, userId),
+        readableRun(reader),
         eq(events.sessionId, sessionId),
         page.before === undefined ? undefined : lt(events.seq, page.before),
       ),
@@ -212,4 +213,26 @@ export async function listOwnedEvents(
     .orderBy(desc(events.seq))
     .limit(page.limit);
   return rows.map(({ event }) => event);
+}
+
+/** How often each kind of event, and each group of tools, was reported. */
+export function countOwnedEvents(
+  db: DatabaseExecutor,
+  reader: Reader,
+  sessionId: string,
+) {
+  const category = sql<
+    string | null
+  >`${events.payload} -> 'data' ->> 'category'`;
+  return db
+    .select({
+      ...{ type: events.type, category },
+      count: sql<number>`count(*)::int`,
+      failed: sql<number>`(count(*) FILTER (WHERE ${events.payload} -> 'data' ->> 'failed' = 'true'))::int`,
+    })
+    .from(events)
+    .innerJoin(sessions, eq(events.sessionId, sessions.id))
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(and(readableRun(reader), eq(events.sessionId, sessionId)))
+    .groupBy(events.type, category);
 }

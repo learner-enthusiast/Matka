@@ -7,5 +7,6 @@ export * from "./sessions.ts";
 export * from "./transcripts.ts";
 export * from "./approvals.ts";
 export * from "./notifications.ts";
+export * from "./mcp.ts";
 export * from "./preferences.ts";
 export * from "./relations.ts";

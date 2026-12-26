@@ -13,6 +13,8 @@ export type LogEvent =
   | "run ended"
   | "intervention registered"
   | "intervention reported"
+  | "messages retrieved"
+  | "mcp tool called"
   | "remote answers changed"
   | "device connected"
   | "device disconnected"

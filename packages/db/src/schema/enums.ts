@@ -120,3 +120,16 @@ export const deliveryStatusEnum = pgEnum("delivery_status", [
   "failed",
   "cancelled",
 ]);
+
+export const mcpClientKindEnum = pgEnum("mcp_client_kind", [
+  "claude_code",
+  "codex",
+  "other",
+]);
+
+export const sessionMessageStatusEnum = pgEnum("session_message_status", [
+  "queued",
+  "retrieved",
+  "cancelled",
+  "expired",
+]);

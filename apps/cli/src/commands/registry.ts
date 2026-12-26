@@ -1,5 +1,6 @@
 import { hostname, type } from "node:os";
 import { stripVTControlCharacters } from "node:util";
+import type { Api } from "../auth/api.ts";
 import type { AuthService, Pairing } from "../auth/service.ts";
 import type { Store } from "../auth/store.ts";
 import type { DaemonClient } from "../local/client.ts";
@@ -22,6 +23,7 @@ export interface Context {
   store?: Store;
   env?: NodeJS.ProcessEnv;
   setup?: SetupEnvironment;
+  api?: (server: string) => Pick<Api, "messages">;
 }
 export function localContext(
   version: string,
@@ -103,6 +105,7 @@ function parseLogin(args: readonly string[]) {
 }
 
 const DAEMON_USAGE = "daemon [--project-names]";
+const MESSAGES_USAGE = "messages <session>";
 const SETUP_USAGE = "setup [--agent claude|codex] [--dry-run]";
 const UNINSTALL_USAGE = "uninstall [--agent claude|codex]";
 
@@ -229,6 +232,17 @@ const commands: readonly Command[] = [
     execute: async (args: readonly string[], context: Context) =>
       (await import("./sessions.ts")).sessionCommand(name, args, context),
   })),
+  {
+    name: "messages",
+    description: "Read the messages that connected agents left for a session",
+    usage: MESSAGES_USAGE,
+    async execute(args, context) {
+      const [target, ...rest] = args;
+      return target && !rest.length
+        ? (await import("./messages.ts")).messages(target, context)
+        : { code: 1, message: "Usage: " + MESSAGES_USAGE };
+    },
+  },
   {
     name: "setup",
     description: "Install Matka's hooks and skills for your agents",

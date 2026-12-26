@@ -162,6 +162,11 @@ function Intervention({
             : `Asked ${exactly(item.createdAt)}`}
         </Muted>
       </View>
+      {item.escalated && (
+        <Text className="text-body text-foreground">
+          A connected agent asked you to decide this.
+        </Text>
+      )}
       <Request item={item} />
       {open ? <Controls item={item} busy={busy} send={send} /> : null}
       <Announce

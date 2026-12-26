@@ -1,5 +1,10 @@
 import { AppError } from "@matka/core";
-import { models, type DeviceRow, type MatkaDatabase } from "@matka/db";
+import {
+  models,
+  type DeviceRow,
+  type MatkaDatabase,
+  type Reader,
+} from "@matka/db";
 import {
   deviceTokenSchema,
   type DeviceMeResponse,
@@ -31,8 +36,8 @@ export class DeviceService {
     this.signals = signals;
   }
 
-  async list(userId: string): Promise<DeviceView[]> {
-    const rows = await models.listDevicesByOwner(this.db, userId);
+  async list(reader: Reader): Promise<DeviceView[]> {
+    const rows = await models.listDevicesByOwner(this.db, reader);
     return rows.map(toDeviceView);
   }
 
@@ -105,6 +110,7 @@ export class DeviceService {
       await models.revokeDeviceCredentials(tx, deviceId);
       await models.endDeviceTracking(tx, deviceId, "access_revoked");
       await cancelWaiting(tx, { deviceId }, "access_revoked", "system");
+      await models.cancelMessages(tx, { deviceId });
       return true;
     });
     if (revoked) {

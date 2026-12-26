@@ -23,6 +23,7 @@ import type {
 } from "../schema/types.ts";
 import { before, position, type Page } from "./cursor.ts";
 import { clock, seconds, type DatabaseExecutor } from "./executor.ts";
+import { readableRun, type Reader } from "./reader.ts";
 
 export type InterventionRow = typeof pendingInputs.$inferSelect;
 export type AuditRow = typeof approvalAudit.$inferSelect;
@@ -86,7 +87,7 @@ export async function insertIntervention(
 /** Finds the device and run to lock, which come before the question. */
 export async function findOwnedIntervention(
   db: DatabaseExecutor,
-  target: { id: string } & ({ userId: string } | { deviceId: string }),
+  target: { id: string } & ({ reader: Reader } | { deviceId: string }),
 ): Promise<{ deviceId: string; runId: string } | undefined> {
   const [row] = await db
     .select({ deviceId: sessions.deviceId, runId: sessions.id })
@@ -96,8 +97,8 @@ export async function findOwnedIntervention(
     .where(
       and(
         eq(pendingInputs.id, target.id),
-        "userId" in target
-          ? eq(devices.userId, target.userId)
+        "reader" in target
+          ? readableRun(target.reader)
           : eq(sessions.deviceId, target.deviceId),
       ),
     );
@@ -134,16 +135,20 @@ export async function recordAnswer(
   tx: DatabaseExecutor,
   id: string,
   answer: PendingInputAnswer,
-  userId: string,
+  by: {
+    userId: string;
+    responderType: "human" | "supervisor";
+    via: "web" | "supervisor";
+  },
 ): Promise<boolean> {
   const rows = await tx
     .update(pendingInputs)
     .set({
       status: "answered",
       answer,
-      answeredByUserId: userId,
-      responderType: "human",
-      answeredVia: "web",
+      answeredByUserId: by.userId,
+      responderType: by.responderType,
+      answeredVia: by.via,
       answeredAt: clock,
     })
     .where(and(eq(pendingInputs.id, id), isOpen))
@@ -310,14 +315,14 @@ export type InterventionDetails = Awaited<
 
 export function listInterventions(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
   filter: { open: boolean; sessionId?: string | undefined },
   page: Page,
 ): Promise<InterventionDetails[]> {
   return selectDetails(db)
     .where(
       and(
-        eq(devices.userId, userId),
+        readableRun(reader),
         filter.sessionId
           ? eq(pendingInputs.sessionId, filter.sessionId)
           : undefined,
@@ -331,11 +336,11 @@ export function listInterventions(
 
 export async function getIntervention(
   db: DatabaseExecutor,
-  userId: string,
+  reader: Reader,
   id: string,
 ): Promise<InterventionDetails | undefined> {
   const [row] = await selectDetails(db).where(
-    and(eq(devices.userId, userId), eq(pendingInputs.id, id)),
+    and(readableRun(reader), eq(pendingInputs.id, id)),
   );
   return row;
 }

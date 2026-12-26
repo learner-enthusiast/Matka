@@ -52,6 +52,16 @@ function decodePepper(value: string): Buffer | undefined {
     : undefined;
 }
 
+export const MCP_PATH = "/mcp";
+/** Only the canonical spelling, because tokens are compared with it. */
+function parseMcpUrl(value: string, allowLoopbackHttp: boolean) {
+  if (!value.endsWith(MCP_PATH)) return undefined;
+  const origin = value.slice(0, -MCP_PATH.length);
+  return parseTrustedOrigin(origin, { allowLoopbackHttp }) === origin
+    ? value
+    : undefined;
+}
+
 /** Clerk publishable keys encode the instance's Frontend API hostname. */
 function clerkIssuer(publishableKey: string): string | undefined {
   const encoded = /^pk_(?:test|live)_([A-Za-z0-9+/_-]+={0,2})$/u.exec(
@@ -101,6 +111,16 @@ function authSchema(production: boolean) {
         context.addIssue({ code: "custom", message: "Weak pepper" });
         return z.NEVER;
       }),
+      // The public address of the MCP endpoint. Tokens must be made for it.
+      MATKA_MCP_URL: z
+        .string()
+        .transform((value, context) => {
+          const url = parseMcpUrl(value, !production);
+          if (url) return url;
+          context.addIssue({ code: "custom", message: "Invalid MCP address" });
+          return z.NEVER;
+        })
+        .optional(),
       MATKA_DEVICE_AUTH_TTL_SECONDS: integer(60, 1800, 600),
       MATKA_DEVICE_POLL_INTERVAL_SECONDS: integer(1, 30, 5),
       MATKA_DEVICE_TOKEN_TTL_DAYS: integer(1, 365, 90),
@@ -120,6 +140,7 @@ function authSchema(production: boolean) {
           jwtKey: value.CLERK_JWT_KEY?.replaceAll("\\n", "\n"),
           issuer,
         },
+        mcpUrl: value.MATKA_MCP_URL,
         nativeClients: value.MATKA_NATIVE_CLIENTS,
         webOrigins: [
           ...new Set([

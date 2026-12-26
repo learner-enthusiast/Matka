@@ -1,6 +1,6 @@
 # Matka • Codex build plan
 
-Build a TypeScript app that lets a developer opt individual Claude Code and Codex CLI sessions into monitoring, see progress on a phone, desktop or website, and answer a waiting permission request from another device.
+Build a TypeScript app that lets a developer opt individual Claude Code and Codex CLI sessions into monitoring, see progress on a phone, desktop or website, and answer a waiting permission request from another device. A person can also connect another agent through a remote MCP server, signed in with OAuth, so that it can follow chosen sessions on any of their machines and, with separate permission, message them or answer what they ask.
 
 ## Run one task at a time
 
@@ -32,7 +32,16 @@ Stop there. Do not commit, push, deploy or start the next task.
 | 27–33 | Approve a waiting request on the web, including an answer sent before the socket opens |
 | 34–37 | Receive a push notification and act on it from a phone |
 | 38–40 | Install, diagnose, measure and recover the MVP |
-| 41–48 | Add optional remote instructions, rules, a supervisor, desktop tray notifications and analytics |
+| 41–43, 46–48 | Add optional remote instructions, rules, desktop tray notifications and analytics |
+| 44A–44D | Connect an agent over remote MCP with OAuth, and read chosen sessions across machines |
+| 45A–45D | Message sessions, answer or escalate requests with separate permission, and pass the MCP gate |
+
+### Dependencies and gates
+
+- Task numbers 01–48 are fixed. 44 and 45 have parts A–D, described in [the MCP specification](Matka-Codex-MCP-Implementation-and-Testing.md).
+- 44A–44D need 17–23. `get_session_log` also needs 24–26. Until then MCP returns metadata only and says so.
+- 45A–45D need 27–33 and 44A–44D. Sending text to an idle session needs a capability verified under 41. The mailbox does not.
+- The core gate of more than 10,000 distinct scenarios comes before mobile (34). MCP has its own gate of more than 10,000 before it is made available. A release that includes MCP needs both. MCP does not have to be finished before mobile.
 
 ## Shared engineering rules
 
@@ -42,6 +51,7 @@ Stop there. Do not commit, push, deploy or start the next task.
 - Verify current official Claude Code and Codex documentation before relying on an agent feature. Record source URL, installed version, operating system and observed results. Distinguish a fixture test from a live test. If a live test cannot run, mark the capability unverified and keep it disabled. Continue independent tasks when available.
 - Use a temporary home for installation tests. The product installs its CLI and integrations at user scope, never inside a customer's project. Do not modify the developer's real settings or services while building the feature. No PTY wrapper, model calls for monitoring, bypass of hook trust, or automatic approval by default.
 - Treat agent outputs, transcripts and tool arguments as untrusted data. Do not execute them. Minimize sensitive data and redact before logging, queueing or transmitting it. Reject ambiguous identity and mismatched ownership.
+- Keep three kinds of credential apart: a person's Clerk session, a machine's Matka device token, and an MCP client's Clerk OAuth token. None works in place of another. An MCP client acts for a person within one Matka connection. It is not proof of which agent session is calling.
 - Start with a single server process and PostgreSQL. No Redis until there is a measured reason. No public inbound webhook on the user's computer.
 
 ## Transport and state decisions
@@ -51,7 +61,8 @@ Stop there. Do not commit, push, deploy or start the next task.
 3. Commit each answer in Postgres before delivery. A connected daemon receives it immediately. On reconnect, reconcile outstanding answers against live local waiters. The server must cover the gap between subscribing to live delivery and reading stored answers.
 4. Decision, delivery and local handoff are different facts. A receipt confirms that a message arrived. A handoff confirms the hook received a result. Neither proves the agent executed a command. If a crash makes the outcome unknowable, show it as uncertain. Never replay into a different or expired request.
 5. The web and foreground mobile clients read snapshots and SSE updates. Decisions use authenticated HTTP mutations. Background phones get minimal push notifications. A device with no open connection can still be healthy. Show last activity accurately.
-6. The durations and batching windows in this plan are initial settings to measure. They do not override a shorter agent hook deadline.
+6. MCP uses authenticated Streamable HTTP and the same services as the web app. It never opens a device socket to read. A client's effective permission is the intersection of its OAuth scopes, its active Matka connection, ownership, the assigned machines or runs, the target's consent and what the agent supports.
+7. The durations and batching windows in this plan are initial settings to measure. They do not override a shorter agent hook deadline.
 
 ---
 
@@ -349,17 +360,61 @@ Add per-device opt-in, an emergency disable control, policy version audit and on
 
 **Verify** Test disable during evaluation and a rule racing a human. No rule can overwrite an existing decision or cross ownership boundaries.
 
-### 44 — Expose read-only supervisor tools
+### 44 — Expose read-only MCP tools
 
-Build packages/mcp with narrowly scoped list_sessions, get_session_log and list_pending_inputs tools for explicitly assigned sessions on the user's own machine. Treat tool output as untrusted. Do not share the developer's credentials or route requests through the product creator's subscription.
+Connect external agents to a remotely hosted MCP server. Reading covers explicitly assigned sessions of the person's own account, on any of their machines. This replaces the earlier limit to one machine. Treat tool output as untrusted. Do not share the developer's credentials or route requests through the product creator's subscription. Details are in [the MCP specification](Matka-Codex-MCP-Implementation-and-Testing.md).
 
-**Verify** A supervisor can inspect only assigned runs. Revocation removes access. Sensitive data stays redacted and tool output cannot expand permissions.
+#### 44A — Secure remote MCP and Clerk OAuth
 
-### 45 — Add supervisor answers and escalation
+Add packages/mcp and a thin `/mcp` route. Verify Clerk OAuth access tokens for the exact resource on every request, publish protected resource metadata, and challenge with 401. Reject session tokens, device tokens, and tokens for another audience or issuer. Fail closed when Clerk is unavailable.
 
-Add explicitly authorized answer_input and escalate_to_human capabilities. Add send_instruction only where task 41 succeeded. Coordinate rules, supervisor and human within the same deadline and first-answer-wins service. Disallow recursive self-supervision. Fall back to a person when the supervisor is unavailable or uncertain.
+**Verify** Test every wrong token class, audience and expiry, provider failure, body limits and Origin. No token appears in an address, log or error.
 
-**Verify** Test supervisor timeout, escalation, human override before acceptance, a conflicting response and a revoked assignment. Record responder identity and decision source.
+#### 44B — Connections, grants and assignments
+
+Store a revocable Matka connection with its scopes, assigned machines and runs, and expiry. A person creates and widens it in the web app. The default is read-only with nothing assigned. Including future runs is a separate choice. Record what one connection can and cannot identify.
+
+**Verify** Revoking one connection leaves another working. Assignments cannot cross accounts. A caller cannot choose its own identity or widen its access.
+
+#### 44C — Shared read tools and API parity
+
+Add identity, device, session, event, summary, pending-input and message reads on the existing services. Keep docs/mcp/api-parity.md in step with the user-facing API. Add `get_session_log` only after 24–26.
+
+**Verify** Each tool returns the same facts as the web API, only for assigned runs, with bounded pages. Missing transcripts are stated and never filled in.
+
+#### 44D — Client setup and read acceptance
+
+Document and test setup with the installed Claude Code and Codex, a real Clerk development sign-in and real tracked sessions.
+
+**Verify** Both agents list, open and read assigned sessions. Neither sees an unassigned or foreign run. Report fixture and live results separately.
+
+### 45 — Add MCP messages, answers and escalation
+
+Coordinate rules, MCP clients and people within the same deadline and first-answer-wins service. Disallow recursive self-supervision. Fall back to a person when the client is unavailable or uncertain.
+
+#### 45A — Durable messages, replies and audit
+
+Store a message before anyone hears of it, for one run that opted in. Answer pending requests through the existing service, with separate scopes for replying, approving, denying and escalating. Record the connection as the responder.
+
+**Verify** Repeating a request changes nothing, and different content under the same key conflicts. A person and an MCP client can race, and one answer wins. A read-only connection cannot answer.
+
+#### 45B — Exact native delivery
+
+Reuse the on-demand device connection for waiting requests. Keep four capabilities apart: permission, native question, mailbox, and text to an idle session. Offer each only where the lab proved it.
+
+**Verify** Nothing reaches another run or generation, or is applied twice. Reads open no device socket. An offline target stays queued until it expires.
+
+#### 45C — Connection management
+
+Add a connected agents page with scopes, assignments, expiry, message consent, audit and revocation in the existing design.
+
+**Verify** Test keyboard and screen reader labels, narrow screens, errors, stale tabs and account changes.
+
+#### 45D — MCP verification gate
+
+Run the campaign and the live lab from the specification, with at most 1,000,000 attempts.
+
+**Verify** More than 10,000 distinct scenarios pass on the final code, the live OAuth, read and answer journeys are proven, and no high or critical defect is open.
 
 ### 46 — Deliver desktop notifications
 
@@ -392,3 +447,6 @@ Use the results of task 39. If a second server instance is justified, introduce 
 - [ ] Monitoring alone leaves zero device WebSockets open after cooldown.
 - [ ] Supported and unverified capabilities are visible per agent and platform.
 - [ ] Timings, retention limits and platform claims match measured results.
+- [ ] If MCP is included: its own gate of more than 10,000 distinct scenarios passed, in addition to the core gate.
+- [ ] If MCP is included: a real OAuth sign-in, sessions on two machines, isolation between accounts, and revocation of one connection while another works are proven live.
+- [ ] If MCP is included: no message or answer is applied twice, queued is never shown as delivered, and each native reply is offered only where it was proven.

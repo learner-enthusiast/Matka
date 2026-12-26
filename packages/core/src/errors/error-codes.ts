@@ -9,6 +9,7 @@ export const errorMessages = {
   FORBIDDEN: "Not allowed",
   DEVICE_NOT_FOUND: "Device not found",
   NOT_FOUND: "Not found",
+  CONFLICT: "This conflicts with the current state",
   PAYLOAD_TOO_LARGE: "Request too large",
   RATE_LIMITED: "Too many attempts",
   AUTH_UNAVAILABLE: "Authentication is not configured",

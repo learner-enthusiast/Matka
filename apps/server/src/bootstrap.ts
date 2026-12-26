@@ -7,7 +7,11 @@ import {
 import { createLogger, type Logger } from "@matka/logger";
 import { createApp } from "./app.ts";
 import { createAuthRuntime } from "./auth.ts";
-import { createClerkVerifier } from "./clerk.ts";
+import {
+  createClerkOAuthClients,
+  createClerkOAuthVerifier,
+  createClerkVerifier,
+} from "./clerk.ts";
 import { parseConfig, type ServerConfig } from "./config.ts";
 import { createHttpServer } from "./http-server.ts";
 import { attachDeviceSocket } from "./realtime/device-socket.ts";
@@ -61,6 +65,7 @@ export async function startServer(
   }
 
   if (!config.auth) logger.warn("authentication disabled");
+  const mcpUrl = config.auth?.mcpUrl;
   const auth =
     config.auth &&
     createAuthRuntime({
@@ -68,10 +73,19 @@ export async function startServer(
       verifier: createClerkVerifier(config.auth),
       webOrigins: config.auth.webOrigins,
       device: config.auth.device,
+      mcp: mcpUrl
+        ? {
+            resource: mcpUrl,
+            issuer: config.auth.clerk.issuer,
+            verifier: createClerkOAuthVerifier(config.auth, mcpUrl),
+            clients: createClerkOAuthClients(config.auth),
+          }
+        : undefined,
     });
   const httpServer = createHttpServer(createApp({ auth, logger }), logger);
   const sockets = auth && attachDeviceSocket(httpServer, auth, logger);
-  const sweeper = auth && startSweeper(auth.interventions, logger);
+  const sweeper =
+    auth && startSweeper([auth.interventions, auth.messages], logger);
   attachShutdown(httpServer, database, logger, async () => {
     sockets?.close();
     await sweeper?.stop();

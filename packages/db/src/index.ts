@@ -17,8 +17,12 @@ export type {
   EventRow,
   InterventionDetails,
   InterventionRow,
+  McpAuditDetails,
+  McpConnectionRow,
+  MessageDetails,
   NewAudit,
   Position,
+  Reader,
   SessionSummaryRow,
   SessionRow,
 } from "./models/index.ts";
