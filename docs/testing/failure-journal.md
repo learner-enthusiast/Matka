@@ -82,11 +82,12 @@ On 2026-12-25 the computer ran out of memory during a build, next to an emulator
 
 ## Connected agents (MCP)
 
-One defect of the product, found by `mcp-protocol`:
+Two defects of the product. The first was found by `mcp-protocol`, the second by the live lab with real Clerk accounts:
 
 | Symptom                                                                  | Cause                                                                                                                                   | Repair and test                                                                                 |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | The request after one that was too large sometimes failed without answer | The server answered 413 and promised to keep the connection, but dropped it about 500 ms later, because the rest of the body was unread | Such answers now say `Connection: close`. Checked in `apps/server/test/mcp.integration.test.ts` |
+| Whoever had to sign in to open Connected agents ended up on Sessions     | The new page was missing from the list of pages that sign-in may return to                                                              | Added to the list and to its test in `apps/web/app`                                             |
 
 Three of 23 planted defects were **not noticed at first**. The tests were too weak, not the product:
 

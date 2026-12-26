@@ -1,4 +1,10 @@
-import { deepStrictEqual, equal, notEqual, ok } from "node:assert/strict";
+import {
+  deepStrictEqual,
+  equal,
+  notEqual,
+  ok,
+  rejects,
+} from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -79,6 +85,8 @@ const worlds: World[] = [];
 const agents: Coordinator[] = [];
 let bridges: { close: () => void }[] = [];
 
+/** It may look and fetch messages, but neither answer nor send. */
+const readerScopes = [...readScopes, "matka:messages:read"] as const;
 type Session = {
   world: World;
   name: string;
@@ -244,7 +252,7 @@ try {
     async () => {
       // One after another, because both use the person's browser.
       reader = await connect(
-        ...([alice, "claude", "Reader", readScopes] as const),
+        ...([alice, "claude", "Reader", readerScopes] as const),
         only(b, c),
       );
       actor = await connect(
@@ -267,6 +275,30 @@ try {
     },
     true,
   );
+
+  const { refuse } = alice;
+  if (refuse)
+    await journey(
+      "a person says no at Clerk, and the agent gets nothing",
+      async () => {
+        const agent = new Coordinator("claude", "Refused", root);
+        agents.push(agent);
+        await agent.start();
+        const connection = await alice.api.connections.create.mutate({
+          ...{ name: "Refused", clientKind: "claude_code", expiresInDays: 1 },
+          ...{ scopes: [...readScopes], access: only(b) },
+        });
+        await rejects(refuse(agent, connection), /Sign-in/u);
+        const { error } = await agent
+          .call("list_sessions")
+          .catch(() => ({ error: "NO_TOOLS" }));
+        ok(["NOT_OFFERED", "NO_TOOLS"].includes(error ?? ""), error);
+        await alice.api.connections.revoke.mutate({
+          connectionId: connection.id,
+        });
+        return { agent: error };
+      },
+    );
 
   // Reading
   await journey(
@@ -541,6 +573,35 @@ try {
       return { sent: 3, wrong: 0 };
     },
   );
+  await journey(
+    "Claude Code fetches over MCP what Codex left for a session",
+    async () => {
+      const text = sentinel();
+      const sent = await send(c, text, "handover");
+      const { id } = sent.data?.["message"] as { id: string };
+      const fetch = () =>
+        reader.ask("receive_messages", { sessionId: c.runId });
+      const { data } = await fetch();
+      const messages = (data?.["messages"] ?? []) as Record<string, unknown>[];
+      deepStrictEqual(
+        messages.map((one) => [one["id"], one["text"]]),
+        [[id, text]],
+      );
+      const again = await fetch();
+      deepStrictEqual(again.data?.["messages"], []);
+      const status = await actor.ask("get_message_status", { messageId: id });
+      ok(status.text.includes('"retrieved"'), status.text);
+      equal(
+        (
+          await reader.ask("send_message", {
+            ...{ sessionId: c.runId, text: "no", idempotencyKey: "no" },
+          })
+        ).error,
+        "NOT_OFFERED",
+      );
+      return { from: "Codex", to: "Claude Code", status: "retrieved" };
+    },
+  );
   await journey("sending again with the same key sends once", async () => {
     const text = sentinel();
     const first = await send(a, text, "again");
@@ -619,6 +680,38 @@ try {
       ]);
       ok(!(await a.world.matka("messages", a.id)).includes(text));
       return { revoked: refused, other: "works" };
+    },
+  );
+  await journey(
+    "a message does not move on to the next run after a daemon restart",
+    async () => {
+      const setConsent = (sessionId: string) =>
+        bob.api.messages.setConsent.mutate({ sessionId, enabled: true });
+      await setConsent(foreign.runId);
+      const text = sentinel();
+      const post = (sessionId: string, idempotencyKey: string) =>
+        stranger.ask("send_message", {
+          ...{ sessionId, text, idempotencyKey },
+        });
+      equal((await post(foreign.runId, "old")).error, undefined);
+      await three.call("stopDaemon", { signal: "SIGKILL" });
+      await three.call("startDaemon");
+      // The new daemon knows a session once it does something.
+      await three.turn(foreign.name, "LAB:plain");
+      await three.consent(foreign.id, "remote");
+      const next = await until("next run", async () =>
+        (
+          await db
+            .select()
+            .from(sessions)
+            .where(eq(sessions.agentSessionId, foreign.id))
+        ).find(({ id }) => id !== foreign.runId),
+      );
+      ok(!(await three.matka("messages", foreign.id)).includes(text));
+      const { error } = await post(next.id, "new");
+      ok(["CONFLICT", "NOT_FOUND"].includes(error ?? ""), error);
+      await setConsent(next.id);
+      return { runs: 2, newRun: error };
     },
   );
   await journey("the owner sees what the agents did", async () => {

@@ -19,6 +19,8 @@ export type Someone = {
   api: Api;
   /** Connects an agent the way its setup steps say. */
   connect: (agent: Coordinator, connection: ConnectionView) => Promise<void>;
+  /** The same, but the person declines. Only where somebody asks. */
+  refuse?: Someone["connect"];
 };
 /** The server under test, and people who can use it. */
 export type Site = {
@@ -81,25 +83,24 @@ export async function clerkSite(run: string): Promise<Site> {
           if (state === "active")
             await api.connections.revoke.mutate({ connectionId: id });
       });
-      return {
-        ...{ name, api },
-        async connect(agent, { oauthClientId: clientId, scopes }) {
+      const answer =
+        (button: "Allow" | "Deny"): Someone["connect"] =>
+        async (agent, { oauthClientId: clientId, scopes }) => {
           await agent.configure({ url, scopes, clientId });
           await agent.signIn(async (address) => {
             // The person is signed in already and sees Clerk's own question.
             const tab = await person.context.newPage();
             await tab.goto(address).catch(() => undefined);
             await tab
-              .getByRole("button", { name: /^(allow|authorize)/iu })
-              .first()
+              .getByRole("button", { name: button, exact: true })
               .click();
             await tab
               .waitForURL(/\/callback/u, { timeout: 20_000 })
               .catch(() => undefined);
             await tab.close();
           });
-        },
-      };
+        };
+      return { name, api, connect: answer("Allow"), refuse: answer("Deny") };
     },
     bridge: (directory) => stack.bridge(directory),
     logs: () => stack.logs.join(""),

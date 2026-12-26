@@ -126,6 +126,7 @@ exports[`HTTP contract > remote answers > ask too large 1`] = `
   "body": "{"error":"payload_too_large"}",
   "headers": {
     "cache-control": "no-store",
+    "connection": "close",
     "content-type": "application/json",
   },
   "status": 413,
@@ -262,6 +263,7 @@ exports[`HTTP contract > start too large 1`] = `
   "body": "{"error":"payload_too_large"}",
   "headers": {
     "cache-control": "no-store",
+    "connection": "close",
     "content-type": "application/json",
   },
   "status": 413,
@@ -409,6 +411,7 @@ exports[`HTTP contract > trpc too large 1`] = `
 {
   "body": "{"error":"payload_too_large"}",
   "headers": {
+    "connection": "close",
     "content-type": "application/json",
     "vary": "Origin",
   },

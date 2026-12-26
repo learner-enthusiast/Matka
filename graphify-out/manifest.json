@@ -922,9 +922,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/account.test.tsx": {
-    "mtime": 1798216710.7572193,
-    "seen": 1798259826.7769883,
-    "ast_hash": "720e3fbdb471a9c4a18117e1dab6d15d",
+    "mtime": 1798261804.7419174,
+    "seen": 1798261897.8411264,
+    "ast_hash": "e4dfd0c5577ef8f2259e16e2e79b0824",
     "semantic_hash": ""
   },
   "apps/web/app/device/activate/ActivateDevice.tsx": {
@@ -976,9 +976,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/return-to.ts": {
-    "mtime": 1798216457.9422934,
-    "seen": 1798259826.7770221,
-    "ast_hash": "ce0483cfd9986f7121793c098ec55c73",
+    "mtime": 1798261793.3661494,
+    "seen": 1798261897.8424067,
+    "ast_hash": "b32aa42a9c9c0f7dbb984d985e0c48ad",
     "semantic_hash": ""
   },
   "apps/web/lib/session.ts": {
@@ -2416,9 +2416,9 @@
     "semantic_hash": ""
   },
   "docs/testing/failure-journal.md": {
-    "mtime": 1798261138.546303,
-    "seen": 1798261391.6704512,
-    "ast_hash": "5c1946b580d76c2db084b02f8e1b822f",
+    "mtime": 1798261805.098764,
+    "seen": 1798261897.8558433,
+    "ast_hash": "c14b0ba31c9bb938efc02a5a630cbeb5",
     "semantic_hash": ""
   },
   "docs/testing/hook-coverage.md": {
@@ -3256,9 +3256,9 @@
     "semantic_hash": ""
   },
   "docs/testing/results/mcp-lab-stand-in.json": {
-    "mtime": 1798261289.9471104,
-    "seen": 1798261391.6593392,
-    "ast_hash": "9336dda9ce4efa0ddbb92bd0f7cc55fb",
+    "mtime": 1798261673.8698912,
+    "seen": 1798261897.8429317,
+    "ast_hash": "d3e232b518f7fc9da9239a8aa0d58cfb",
     "semantic_hash": ""
   },
   "scripts/gate/lab/coordinator.ts": {
@@ -3268,15 +3268,15 @@
     "semantic_hash": ""
   },
   "scripts/gate/lab/mcp-site.ts": {
-    "mtime": 1798261014.2180252,
-    "seen": 1798261391.6690204,
-    "ast_hash": "28fe16b774400b4de519302b5ace2a58",
+    "mtime": 1798261510.5650704,
+    "seen": 1798261897.8532548,
+    "ast_hash": "99193d4cf9e95adb94598890d76c6376",
     "semantic_hash": ""
   },
   "scripts/gate/lab/mcp.ts": {
-    "mtime": 1798261183.801714,
-    "seen": 1798261391.6690218,
-    "ast_hash": "944ff2114e537ee47f65e04ba049cd1e",
+    "mtime": 1798261605.6008565,
+    "seen": 1798261897.853257,
+    "ast_hash": "410580c76faa6c447f22183456d6c4b2",
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/browser.ts": {

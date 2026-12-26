@@ -96,6 +96,7 @@ test("sign-in returns only to known internal pages", () => {
     "/device/activate",
     "/devices",
     "/activity",
+    "/agents",
     `/sessions/${request.requestId}`,
   ])
     expect(safeReturnTo(good)).toBe(good);

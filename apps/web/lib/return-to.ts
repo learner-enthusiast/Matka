@@ -1,5 +1,6 @@
 import {
   ACTIVITY_PATH,
+  AGENTS_PATH,
   DEVICE_ACTIVATE_PATH,
   DEVICES_PATH,
   SESSIONS_PATH,
@@ -10,6 +11,7 @@ const destinations: readonly string[] = [
   DEVICES_PATH,
   SESSIONS_PATH,
   ACTIVITY_PATH,
+  AGENTS_PATH,
 ];
 const session = new RegExp(`^${SESSIONS_PATH}/[0-9a-f-]{36}$`, "u");
 
