@@ -2212,9 +2212,9 @@
     "semantic_hash": ""
   },
   "packages/services/src/intervention.service.ts": {
-    "mtime": 1798258983.6701725,
-    "seen": 1798259826.777192,
-    "ast_hash": "fab91afdbdcc14bcebc26dda4128652e",
+    "mtime": 1798263620.9528315,
+    "seen": 1798263960.9300525,
+    "ast_hash": "e8633228c898b499d52025603195dbce",
     "semantic_hash": ""
   },
   "packages/services/src/session.service.ts": {
@@ -2416,9 +2416,9 @@
     "semantic_hash": ""
   },
   "docs/testing/failure-journal.md": {
-    "mtime": 1798262463.0072095,
-    "seen": 1798262561.687632,
-    "ast_hash": "a598647fee95cd8f5773149fe01e84ed",
+    "mtime": 1798263730.0442061,
+    "seen": 1798263960.9359796,
+    "ast_hash": "1eb214f1f559cc9890ba0df809aa42c5",
     "semantic_hash": ""
   },
   "docs/testing/hook-coverage.md": {
@@ -2836,9 +2836,9 @@
     "semantic_hash": ""
   },
   "apps/server/test/mcp.integration.test.ts": {
-    "mtime": 1798260469.291695,
-    "seen": 1798261391.6564949,
-    "ast_hash": "a0c5df9968ffb07fa3b20e724da075c7",
+    "mtime": 1798263629.3462949,
+    "seen": 1798263960.9207637,
+    "ast_hash": "1ffdaa3fce200f47c0a3ab0e95c8dc40",
     "semantic_hash": ""
   },
   "apps/server/test/messages-cli.integration.test.ts": {
@@ -2980,9 +2980,9 @@
     "semantic_hash": ""
   },
   "packages/db/src/models/message.model.ts": {
-    "mtime": 1798217524.4326885,
-    "seen": 1798259826.7771103,
-    "ast_hash": "2aefb7768aceaa9773b1fd11ff4b2e63",
+    "mtime": 1798263284.7599185,
+    "seen": 1798263960.9266536,
+    "ast_hash": "d9cbb65c1048cf1c12bb4d7e32f40fc9",
     "semantic_hash": ""
   },
   "packages/db/src/models/reader.ts": {
@@ -3298,9 +3298,9 @@
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/messages.ts": {
-    "mtime": 1798260912.9293115,
-    "seen": 1798261391.6693654,
-    "ast_hash": "77905a88a2ec53a3e978ead31304ee2b",
+    "mtime": 1798263837.6286721,
+    "seen": 1798263960.9341283,
+    "ast_hash": "14997012bbc339ba2179e2bd152db715",
     "semantic_hash": ""
   },
   "scripts/gate/src/families/mcp/oauth.ts": {
@@ -3346,15 +3346,15 @@
     "semantic_hash": ""
   },
   "docs/testing/results/mcp-campaign.ids.json": {
-    "mtime": 1798262420.107269,
-    "seen": 1798262561.675657,
-    "ast_hash": "ecd3250d9e08652247c3b6a78740989c",
+    "mtime": 1798263270.3015876,
+    "seen": 1798263960.9235358,
+    "ast_hash": "6e1fe0cda66113d4f453d0b8d64008c4",
     "semantic_hash": ""
   },
   "docs/testing/results/mcp-campaign.json": {
-    "mtime": 1798262420.108269,
-    "seen": 1798262561.6756585,
-    "ast_hash": "36a2c8de87b423121aa13432971ee281",
+    "mtime": 1798263270.3025877,
+    "seen": 1798263960.9235377,
+    "ast_hash": "df74a636cdac987a1115a22d1f1b8ad2",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

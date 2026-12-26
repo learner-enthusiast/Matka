@@ -205,7 +205,7 @@ export async function takeMessages(
     .orderBy(asc(sessionMessages.createdAt), asc(sessionMessages.id));
 }
 
-/** Withdraws what nobody read yet. */
+/** Withdraws what nobody read yet. What has expired stays expired. */
 export async function cancelMessages(
   tx: DatabaseExecutor,
   target: { runId: string } | { deviceId: string } | { connectionId: string },
@@ -226,7 +226,7 @@ export async function cancelMessages(
   const waiting = await tx
     .select({ id: sessionMessages.id })
     .from(sessionMessages)
-    .where(and(where, eq(sessionMessages.status, "queued")))
+    .where(and(where, isQueued))
     .orderBy(asc(sessionMessages.createdAt), asc(sessionMessages.id))
     .for("update");
   if (waiting.length)
@@ -239,7 +239,7 @@ export async function cancelMessages(
             sessionMessages.id,
             waiting.map(({ id }) => id),
           ),
-          eq(sessionMessages.status, "queued"),
+          isQueued,
         ),
       );
 }

@@ -537,6 +537,8 @@ export const mcpMessages: Family = {
         /** The first answer that was stored, and what it was. */
         let winner: { by: string; what: string } | undefined;
         const escalated = new Set<string>();
+        /** The first fitting answer after the deadline writes it down. */
+        let noted = false;
         const expect = ({ by, what }: { by: string; what: string }) => {
           if (by === "person" && what === "escalate") return ["nothing"];
           if (by === "revoked") return ["OUT"];
@@ -562,14 +564,15 @@ export const mcpMessages: Family = {
             before === "remote off"
           )
             return ["cancelled"];
+          if (noted) return ["expired"];
           if (!fitting(what))
-            return [
-              by === "person" ? "BAD_REQUEST" : "VALIDATION_ERROR",
-              ...(before === "expired" ? ["expired"] : []),
-            ];
+            return [by === "person" ? "BAD_REQUEST" : "VALIDATION_ERROR"];
           if (by !== "person" && request === "hidden" && what === "approve")
             return ["FORBIDDEN"];
-          if (before === "expired") return ["expired"];
+          if (before === "expired") {
+            noted = true;
+            return ["expired"];
+          }
           winner = { by, what };
           return ["recorded"];
         };
@@ -601,7 +604,7 @@ export const mcpMessages: Family = {
           same(
             Boolean(winner),
             possible && before === "nothing",
-            "Whether somebody answered",
+            "Whether somebody answered: " + results.join(),
           );
           for (const [index, attempt] of attempts.entries())
             if (attempt.by === "revoked")

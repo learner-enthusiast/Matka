@@ -547,6 +547,10 @@ describe.runIf(ready)("MCP with PostgreSQL", () => {
         (await api.messages.list.query({ sessionId })).items[0]?.status;
       // Before and after the sweeper wrote it down.
       expect(await status()).toBe("expired");
+      // Withdrawing what waits does not rewrite what had expired before.
+      for (const enabled of [false, true])
+        await api.messages.setConsent.mutate({ sessionId, enabled });
+      expect(await status()).toBe("expired");
       await harness.auth.messages.expireDue();
       expect(await status()).toBe("expired");
       const { body } = await machine.call(paths.messages, {
@@ -666,6 +670,36 @@ describe.runIf(ready)("MCP with PostgreSQL", () => {
         "FORBIDDEN",
       );
       expect((await agent.call("deny_input", target)).data).toBeDefined();
+    });
+
+    it("is not locked by an escalation that waits for the run", async () => {
+      // Answers lock the run and then the request. The other way round, one of
+      // two agents at the same moment failed with a deadlock.
+      const { owner, machine } = await setup();
+      await machine.remote(true);
+      const { id, runId } = await machine.ask();
+      const agent = await connectAgent(harness, owner);
+      const { sessions, pendingInputs } = schema;
+      const escalation = await database.db.transaction(async (tx) => {
+        await tx
+          .select()
+          .from(sessions)
+          .where(eq(sessions.id, runId))
+          .for("update");
+        const waiting = agent.call("escalate_to_human", {
+          ...{ inputId: id, sessionId: runId },
+        });
+        await new Promise((done) => setTimeout(done, 300));
+        await tx
+          .select()
+          .from(pendingInputs)
+          .where(eq(pendingInputs.id, id))
+          .for("update", { noWait: true });
+        return { waiting };
+      });
+      expect((await escalation.waiting).data).toMatchObject({
+        status: "recorded",
+      });
     });
 
     it("can be left to the person, once", async () => {

@@ -425,6 +425,8 @@ export class InterventionService {
         throw new AppError("UNAUTHENTICATED");
       const found = await models.findOwnedIntervention(tx, { id, reader: by });
       if (found?.runId !== sessionId) throw new AppError("NOT_FOUND");
+      // The record refers to the run, and answers lock the run first too.
+      if (!(await models.lockRun(tx, found))) throw new AppError("NOT_FOUND");
       const row = await models.lockIntervention(tx, {
         id,
         runId: found.runId,
