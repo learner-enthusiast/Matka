@@ -6,6 +6,11 @@ export {
   type DatabaseLogEvent,
   type MatkaDatabase,
 } from "./connection.ts";
+export {
+  announce,
+  listenDatabase,
+  type DatabaseListener,
+} from "./notifications.ts";
 export { runMigrations } from "./migrate.ts";
 export * as schema from "./schema/index.ts";
 export type * from "./schema/types.ts";

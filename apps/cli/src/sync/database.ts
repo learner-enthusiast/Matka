@@ -59,15 +59,18 @@ export function openDatabase(
       // FULL survives a power failure. Withdrawn data must not linger.
       "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;",
     );
-    const { user_version: version } = z
-      .object({ user_version: z.number() })
-      .parse(db.prepare("PRAGMA user_version").get());
-    if (version === 0)
+    const versionOf = () =>
+      z
+        .object({ user_version: z.number() })
+        .parse(db.prepare("PRAGMA user_version").get()).user_version;
+    if (versionOf() === 0)
       transaction(db, () => {
+        // Another process may have created the tables in the meantime.
+        if (versionOf() !== 0) return;
         db.exec(schema.sql);
         db.exec(`PRAGMA user_version = ${String(schema.version)}`);
       });
-    else if (version !== schema.version)
+    if (versionOf() !== schema.version)
       throw new StorageError(`${path} belongs to another version of Matka.`);
     return db;
   } catch (error) {

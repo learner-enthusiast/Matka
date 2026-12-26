@@ -23,6 +23,10 @@ export interface Context {
   store?: Store;
   env?: NodeJS.ProcessEnv;
   setup?: SetupEnvironment;
+  /** Where an agent would start. Otherwise the current folder. */
+  cwd?: string;
+  /** The size of the person's terminal, if there is one to give away. */
+  terminal?: { columns: number; rows: number } | undefined;
   api?: (server: string) => Pick<Api, "messages">;
 }
 export function localContext(
@@ -39,6 +43,14 @@ export function localContext(
     os: type(),
     mode,
     signal,
+    ...(process.stdin.isTTY && process.stdout.isTTY
+      ? {
+          terminal: {
+            columns: process.stdout.columns || 120,
+            rows: process.stdout.rows || 40,
+          },
+        }
+      : {}),
   };
 }
 
@@ -52,6 +64,10 @@ export interface Result {
   stopped?: boolean;
   /** Interactive mode lets the person pick one, then runs its arguments. */
   choose?: Choice;
+  /** Give the terminal to this managed run, then carry on. */
+  attach?: string;
+  /** Show what this managed run printed. */
+  logs?: string;
 }
 export interface Choice {
   title: string;
@@ -104,7 +120,7 @@ function parseLogin(args: readonly string[]) {
   return options;
 }
 
-const DAEMON_USAGE = "daemon [--project-names]";
+const DAEMON_USAGE = "daemon [--project-names | status | stop [--yes]]";
 const MESSAGES_USAGE = "messages <session>";
 const SETUP_USAGE = "setup [--agent claude|codex] [--dry-run]";
 const UNINSTALL_USAGE = "uninstall [--agent claude|codex]";
@@ -197,15 +213,64 @@ const commands: readonly Command[] = [
   },
   {
     name: "daemon",
-    description: "Receive agent events on this machine until stopped",
+    description: "Receive agent events until stopped, or check or stop that",
     usage: DAEMON_USAGE,
-    available: (context) => context.mode === "direct",
     async execute(args, context) {
-      const names = args[0] === "--project-names";
-      if (args.length > Number(names))
+      const [action, ...rest] = args;
+      if (action === "status" && !rest.length)
+        return (await import("./runs.ts")).daemonStatus(context);
+      if (action === "stop")
+        return (await import("./runs.ts")).daemonStop(rest, context);
+      const names = args.includes("--project-names");
+      // Set by Matka itself when it starts one in the background.
+      const detached = args.includes("--detached");
+      if (
+        context.mode === "interactive" ||
+        args.length !== Number(names) + Number(detached)
+      )
         return { code: 1, message: "Usage: " + DAEMON_USAGE };
-      return (await import("./local.ts")).runDaemon(names, context);
+      return (await import("./local.ts")).runDaemon(
+        { keepProjectNames: names, mode: detached ? "detached" : "foreground" },
+        context,
+      );
     },
+  },
+  {
+    name: "detach",
+    aliases: ["--detach"],
+    description: "Keep the daemon running in the background",
+    usage: "detach",
+    execute: noArgs("detach", async (context) =>
+      (await import("./runs.ts")).detach(context),
+    ),
+  },
+  {
+    name: "run",
+    description: "Start an agent that goes on without this terminal",
+    usage: "run <claude|codex> [--detach] [--keep-output] [agent arguments]",
+    execute: async (args, context) =>
+      (await import("./runs.ts")).run(args, context),
+  },
+  {
+    name: "attach",
+    description: "Open an agent that Matka started",
+    usage: "attach <run>",
+    execute: async (args, context) =>
+      (await import("./runs.ts")).attach(args, context),
+  },
+  {
+    name: "stop",
+    description: "End an agent that Matka started",
+    usage: "stop <run> [--yes]",
+    execute: async (args, context) =>
+      (await import("./runs.ts")).stop(args, context),
+  },
+  {
+    name: "logs",
+    description: "Read what an agent printed, if you chose to keep it",
+    usage: "logs [run] [keep | pause | delete | upload | unupload]",
+    execute: async (args, context) =>
+      (await import("./logs.ts")).logs(args, context),
   },
   {
     name: "sessions",

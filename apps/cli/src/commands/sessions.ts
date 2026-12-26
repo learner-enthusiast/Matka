@@ -26,7 +26,7 @@ export const daemonClient = (context: Context): DaemonClient =>
 
 const failures: Record<ClientFailure, string> = {
   not_running:
-    "The daemon is not running. Run matka daemon in another terminal.",
+    "The daemon is not running. Run matka daemon in another terminal, or matka --detach.",
   no_answer: "The daemon did not answer. Restart matka daemon.",
   unsupported_version:
     "The daemon runs a different version of Matka. Restart matka daemon.",
@@ -51,6 +51,9 @@ const failures: Record<ClientFailure, string> = {
     "That session is not shared, so nothing was changed. Track and share it first.",
   unreachable:
     "The server could not confirm it, so nothing was changed. Check that it is running and try again.",
+  in_use: "The daemon is in use, so nothing was changed.",
+  not_kept: "The output of that run is not kept, so there is nothing to send.",
+  unavailable: "This version of Matka cannot do that yet.",
 };
 
 /** Turns every expected failure into its own safe message. */
@@ -108,19 +111,35 @@ const row = (session: SessionView) =>
     statusWords(session),
     trackingWords(session),
     ...sharingWords(session),
+    ...(session.managed ? [`run ${shortId(session.managed.runId)}`] : []),
     `last seen ${time(session.lastSeenAt)} UTC`,
   ].join("  ");
 
 export const listSessions = (context: Context) =>
   guarded(async () => {
     const { signal } = context;
-    const { sessions } = await daemonClient(context).request(
-      ...(["sessions", {}, { signal }] as const),
-    );
+    const { allRuns, unidentified } = await import("./runs.ts");
+    let sessions: SessionView[];
+    try {
+      ({ sessions } = await daemonClient(context).request(
+        ...(["sessions", {}, { signal }] as const),
+      ));
+    } catch (error) {
+      if (!(error instanceof DaemonError) || error.code !== "not_running")
+        throw error;
+      // Agents that Matka started go on without the daemon.
+      const runs = await allRuns(context);
+      if (!runs.length) throw error;
+      return { code: 1, message: [...runs, failures.not_running].join("\n") };
+    }
+    const rows = [
+      ...sessions.map(row),
+      ...(await unidentified(sessions, context)),
+    ];
     return {
       code: 0,
-      message: sessions.length
-        ? sessions.map(row).join("\n")
+      message: rows.length
+        ? rows.join("\n")
         : "No sessions seen yet. Sessions appear when their next hook runs.",
     };
   });

@@ -15,6 +15,10 @@ const failing = (error: unknown): HumanServices => {
     deviceAuth: { lookup: fail, decide: fail },
     devices: { list: fail, revoke: fail },
     sessions: { list: fail, get: fail, events: fail },
+    terminal: {
+      ...{ read: fail, settings: fail },
+      ...{ setSettings: fail, remove: fail },
+    },
     interventions: { list: fail, get: fail, decide: fail, audit: fail },
     connections: {
       ...{ list: fail, create: fail, update: fail, revoke: fail, audit: fail },

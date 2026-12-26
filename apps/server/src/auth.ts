@@ -11,6 +11,7 @@ import {
   RateLimiter,
   SessionService,
   Signals,
+  TerminalService,
   type DeviceAuthConfig,
   type HumanVerifier,
   type McpOptions,
@@ -23,6 +24,7 @@ export interface AuthRuntime {
   devices: DeviceService;
   ingestion: IngestionService;
   sessions: SessionService;
+  terminal: TerminalService;
   interventions: InterventionService;
   connections: McpConnectionService;
   messages: MessageService;
@@ -56,6 +58,7 @@ export function createAuthRuntime(options: {
     devices,
     ingestion: new IngestionService(db, signals),
     ...{ sessions, interventions, messages },
+    terminal: new TerminalService(db),
     connections: new McpConnectionService(db, mcp),
     ...(mcp
       ? {

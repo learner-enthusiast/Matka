@@ -1,10 +1,13 @@
 import {
   eventListInputSchema,
   eventPageSchema,
+  logSettingsSchema,
   sessionInputSchema,
   sessionListInputSchema,
   sessionPageSchema,
   sessionSummarySchema,
+  terminalInputSchema,
+  terminalPageSchema,
 } from "@matka/protocol";
 import { humanProcedure } from "../middleware/auth.middleware.ts";
 import { t } from "../trpc.ts";
@@ -27,5 +30,26 @@ export const sessionRouter = t.router({
     .output(eventPageSchema)
     .query(({ ctx, input }) =>
       ctx.services.sessions.events(ctx.human.userId, input),
+    ),
+  /** What a managed run printed, if its owner chose to send it. */
+  terminal: humanProcedure
+    .input(terminalInputSchema)
+    .output(terminalPageSchema)
+    .query(({ ctx, input }) =>
+      ctx.services.terminal.read(ctx.human.userId, input),
+    ),
+  removeTerminal: humanProcedure
+    .input(sessionInputSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.terminal.remove(ctx.human.userId, input.sessionId),
+    ),
+  logSettings: humanProcedure
+    .output(logSettingsSchema)
+    .query(({ ctx }) => ctx.services.terminal.settings(ctx.human.userId)),
+  setLogSettings: humanProcedure
+    .input(logSettingsSchema)
+    .output(logSettingsSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.terminal.setSettings(ctx.human.userId, input),
     ),
 });

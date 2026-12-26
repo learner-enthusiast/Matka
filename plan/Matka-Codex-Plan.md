@@ -35,6 +35,7 @@ Stop there. Do not commit, push, deploy or start the next task.
 | 41–43, 46–48 | Add optional remote instructions, rules, desktop tray notifications and analytics |
 | 44A–44D | Connect an agent over remote MCP with OAuth, and read chosen sessions across machines |
 | 45A–45D | Message sessions, answer or escalate requests with separate permission, and pass the MCP gate |
+| E01–E23 | Run agents under Matka, see their terminal, and reach them over one permanent connection |
 
 ### Dependencies and gates
 
@@ -42,6 +43,7 @@ Stop there. Do not commit, push, deploy or start the next task.
 - 44A–44D need 17–23. `get_session_log` also needs 24–26. Until then MCP returns metadata only and says so.
 - 45A–45D need 27–33 and 44A–44D. Sending text to an idle session needs a capability verified under 41. The mailbox does not.
 - The core gate of more than 10,000 distinct scenarios comes before mobile (34). MCP has its own gate of more than 10,000 before it is made available. A release that includes MCP needs both. MCP does not have to be finished before mobile.
+- E01–E23 are the [extension](#j--extension), which follows 45D. They change none of the numbers above.
 
 ## Shared engineering rules
 
@@ -49,12 +51,14 @@ Stop there. Do not commit, push, deploy or start the next task.
 - Use pnpm workspaces and Turborepo. Keep business logic pure in packages/core, wire schemas in packages/protocol and agent peculiarities in packages/adapters. Add each package when it has real work. Prefer Node LTS with Hono for apps/server and a Bun-compilable apps/cli. Keep the Bun-specific runtime behind the CLI boundary.
 - Add the relevant failure test with each feature. Use a controllable clock for deadlines, explicit test barriers for race conditions and disposable storage for integration tests. Never use personal credentials, real conversations or a production database in tests.
 - Verify current official Claude Code and Codex documentation before relying on an agent feature. Record source URL, installed version, operating system and observed results. Distinguish a fixture test from a live test. If a live test cannot run, mark the capability unverified and keep it disabled. Continue independent tasks when available.
-- Use a temporary home for installation tests. The product installs its CLI and integrations at user scope, never inside a customer's project. Do not modify the developer's real settings or services while building the feature. No PTY wrapper, model calls for monitoring, bypass of hook trust, or automatic approval by default.
+- Use a temporary home for installation tests. The product installs its CLI and integrations at user scope, never inside a customer's project. Do not modify the developer's real settings or services while building the feature. No PTY wrapper, model calls for monitoring, bypass of hook trust, or automatic approval by default. _Changed by the extension: `matka run` may start an agent in Matka's own tmux. Agents that people start themselves still need no wrapper._
 - Treat agent outputs, transcripts and tool arguments as untrusted data. Do not execute them. Minimize sensitive data and redact before logging, queueing or transmitting it. Reject ambiguous identity and mismatched ownership.
 - Keep three kinds of credential apart: a person's Clerk session, a machine's Matka device token, and an MCP client's Clerk OAuth token. None works in place of another. An MCP client acts for a person within one Matka connection. It is not proof of which agent session is calling.
-- Start with a single server process and PostgreSQL. No Redis until there is a measured reason. No public inbound webhook on the user's computer.
+- Start with a single server process and PostgreSQL. No Redis until there is a measured reason. No public inbound webhook on the user's computer. _Changed by the extension: Redis and BullMQ process logs and commands from E07 on. PostgreSQL stays the only durable record on the server._
 
 ## Transport and state decisions
+
+The [extension](#j--extension) replaces 1, 2 and the SSE part of 5. They describe the product until E13 and E18 are done, and stay here as history. 3, 4, 6 and 7 still hold.
 
 1. The daemon sends events and logs over outbound HTTPS. Batch ordinary events. Send permission requests immediately with a stable request ID. The server derives the owner and device from authenticated credentials.
 2. Only a live, remotely answerable request starts an outbound WSS connection in standard mode. All sessions on a device share it. Cancel the proposed 60-second cooldown if a new request arrives. Ordinary turn completion alone does not keep the socket open.
@@ -436,6 +440,77 @@ Use the results of task 39. If a second server instance is justified, introduce 
 
 ---
 
+## J • Extension
+
+Five documents describe this part: [roadmap](Matka-Extension-00-Architecture-and-Roadmap.md), [runtime](Matka-Extension-01-Managed-Runtime-and-tmux.md), [logs](Matka-Extension-02-Terminal-Logs-and-Ingestion.md), [transport](Matka-Extension-03-Hybrid-Delivery-Transport.md), [control](Matka-Extension-04-Remote-Control-MCP-and-Interfaces.md) and [verification](Matka-Extension-05-Verification-and-Release-Gate.md). Transport keeps an old file name, but only WebSockets are meant. The [audit](../docs/architecture/extension-audit.md) compares them with the code. Run the [prompts](Matka-Extension-Codex-Prompts.md) one at a time.
+
+### Decisions that change
+
+| Before                                               | Now                                                                                                                                                       | From     |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Events over HTTPS, socket only for answers           | Everything a daemon sends or receives while it works uses one outbound WebSocket. Pairing, login, people's APIs and MCP stay on HTTP                      | E12      |
+| Socket opens for a question and closes after 60 s    | Open from the start of a paired daemon until it stops, logs out or is revoked, even without sessions                                                      | E11      |
+| No PTY wrapper                                       | Optional private tmux for `matka run`. Hooks work without it                                                                                              | E02      |
+| Metadata only                                        | Terminal output of managed runs, with its own consent, off by default                                                                                     | E05      |
+| The server confirms when it has stored               | Two confirmations: accepted into the queue, then stored in PostgreSQL. Only the second lets the daemon delete                                            | E06      |
+| No Redis, one process                                | Redis, BullMQ and a worker. One gateway process until routing between several is tested                                                                   | E07      |
+| Signals in memory, SSE to clients                    | `LISTEN/NOTIFY` after each commit, WebSockets to clients, and catching up by cursor                                                                       | E18      |
+| Messages only to idle Codex sessions that asked      | New prompts to a session that allowed them, where proven safe                                                                                             | E15      |
+
+Never planned: webhooks, inbound ports, tunnels, polling or SSE by the daemon, HTTP as a fallback, systemd.
+
+### Rules
+
+- **Schema.** No migration is needed. Terminal output uses `transcript_entries`, commands and their outbox use `pending_inputs`, and confirmations and cursors use the sequence of each run. If that proves wrong, stop that part and ask the owner first.
+- **Deleting on the machine.** Only a confirmed commit, withdrawn consent, logout or another account may delete what was not sent. Refused batches go to quarantine.
+- **Order.** One batch of a run is in flight at a time. A gap is sent again and does not end the run.
+- **Retries.** Same IDs and content each time. 5 s for acceptance, 30 s for storage, then a random delay that grows from 1 s to 60 s, or longer if the server asks. After five failures the state is degraded, and retries go on.
+- **Queues.** Separate for critical events, hook events, terminal output, command ingestion and command delivery. Delivery jobs carry IDs only.
+- **Answers.** Questions, reports and answers are committed directly, because a hook is waiting. New prompts go through command ingestion and count as stored only after the commit.
+- **Outbox.** A command and its delivery entry are the same row. The relay adds a job named after the command, so repeating is harmless. An offline machine occupies no worker, and connecting starts delivery.
+- **Live updates.** `NOTIFY` carries IDs only and may be lost. Clients subscribe first, then read from their cursor. Whoever loses the listener reads everything again.
+- **Effects.** Received is not done. An unclear effect is never repeated.
+
+### Tasks
+
+Each has its full text and checks in the phase document. `[x]` means done, with evidence in docs/build-progress.md.
+
+| Task                                                     | Builds on     | Schema                       |
+| -------------------------------------------------------- | ------------- | ---------------------------- |
+| [x] E01 Baseline and ownership of the daemon             | 13, 16, 38    | None                         |
+| [x] E02 Private tmux                                     | E01           | None                         |
+| [x] E03 Commands to run, attach and stop                 | E02           | None                         |
+| [x] E04 Packaging and tmux for each platform. *macOS never run*             | 38, E02       | None                         |
+| [x] E05 Log sources and consent                          | 24, E02       | `user_preferences`           |
+| [x] E06 Capture, local store and retries                 | 22, 25, E05   | None on the server           |
+| [x] E07 Redis, BullMQ and the log worker. *No socket yet, that is E11–E13*                 | 21, E06       | `events`, `transcript_entries` |
+| [x] E08 Reading logs. *API and terminal, no web or phone screen*                                     | 23, 26, E07   | `transcript_entries`         |
+| [ ] E09 Commands, relay and queues                       | 28, 30, 45A   | `pending_inputs`             |
+| [ ] E10 Authentication before the upgrade                | 20, 30        | `device_credentials`         |
+| [ ] E11 One connection for the daemon's lifetime         | 29, E01, E10  | None                         |
+| [ ] E12 Reconnecting and catching up, E12A frames        | 30, E07, E09  | None                         |
+| [ ] E13 Transport tests and load                         | 33, 39, E12   | None                         |
+| [ ] E14 What each agent accepts, and its state           | 09, 41        | None                         |
+| [ ] E15 New prompts and approvals                        | 31, 41, E14   | `pending_inputs`, `events`   |
+| [ ] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
+| [ ] E17 Live activity in the terminal                    | E08, E11      | None                         |
+| [ ] E18 Web, phone and desktop                           | 23, 34, 46, E08 | None                       |
+| [ ] E19 Campaign setup                                   | 45D           | None                         |
+| [ ] E20 More than 10,000 distinct scenarios              | E19           | None                         |
+| [ ] E21 Live sessions                                    | E18           | None                         |
+| [ ] E22 Speed, failures and cleanup                      | 39, E20       | Measures the audit's options |
+| [ ] E23 Release gate                                     | 40, E19–E22   | None                         |
+
+### Order and gates
+
+- E01–E04 change no transport. E05–E08 keep the HTTP upload working and test the worker without a real socket. E13 switches over, and only then may the old routes be retired.
+- Stop after E04, E08, E13, E18 and E23 and report.
+- 24–26 are covered by E05–E08 for terminal output. Reading native transcripts stays open in 25 until E05 decides on each agent.
+- 46 and 48 stay as they are. Several gateway processes still need 48.
+- Not available on the development machine: macOS, a second computer, a deployed TLS proxy. Real models need the owner's consent.
+
+---
+
 ## First release checklist
 
 - [ ] The Tauri window and React Native app launch independently on the documented test platforms. CI checks both clients.
@@ -444,7 +519,7 @@ Use the results of task 39. If a second server instance is justified, introduce 
 - [ ] An instruction saved before the connection opens reaches only the correct live hook.
 - [ ] Losing the network, the daemon or the server cannot silently authorize a command.
 - [ ] A phone and web browser can race without two accepted decisions.
-- [ ] Monitoring alone leaves zero device WebSockets open after cooldown.
+- [ ] Monitoring alone leaves zero device WebSockets open after cooldown. _Replaced from E11 on: a paired, running daemon has exactly one._
 - [ ] Supported and unverified capabilities are visible per agent and platform.
 - [ ] Timings, retention limits and platform claims match measured results.
 - [ ] If MCP is included: its own gate of more than 10,000 distinct scenarios passed, in addition to the core gate.

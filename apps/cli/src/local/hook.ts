@@ -6,6 +6,7 @@ import {
   type LocalResult,
   type Observation,
 } from "@matka/protocol";
+import { z } from "zod";
 import {
   createDaemonClient,
   DaemonError,
@@ -56,6 +57,12 @@ function describe(
   return `Matka: ${changed ? "now tracking" : "tracking"} ${label}. Metadata only, kept on this machine. Use ${adapter.command} stop to end it.`;
 }
 
+/** The run that this agent was started in, for the daemon to check. */
+function withRun(observation: Observation, claim: string | undefined) {
+  const run = z.uuid().safeParse(claim);
+  return run.success ? { ...observation, managedRun: run.data } : observation;
+}
+
 /** Links a permission request to its tool. The input stays in this process. */
 function withToolKey(observation: Observation, payload: unknown) {
   const { hook } = observation;
@@ -77,6 +84,8 @@ type HookOptions = {
   /** Told how long the hook will wait, when it waits for a person. */
   onWait?: (ms: number) => void;
   home?: string;
+  /** What Matka's launcher left in the agent's environment. */
+  managedRun?: string | undefined;
 };
 
 /**
@@ -89,7 +98,7 @@ export async function handleHook(
   event: string | undefined,
   stream: AsyncIterable<unknown>,
   client: DaemonClient,
-  { onWait, home = homedir() }: HookOptions = {},
+  { onWait, home = homedir(), managedRun }: HookOptions = {},
 ): Promise<HookOutput | undefined> {
   const kind = agentKindSchema.safeParse(agent);
   if (!kind.success || !event) return undefined;
@@ -106,7 +115,10 @@ export async function handleHook(
   if (outcome.kind === "ignored") return undefined;
   const options = { timeoutMs: REQUEST_MS };
   if (outcome.kind === "observation") {
-    const observation = withToolKey(outcome.observation, payload);
+    const observation = withRun(
+      withToolKey(outcome.observation, payload),
+      managedRun,
+    );
     const interaction = adapter.describe(event, payload, { home });
     if (!interaction) {
       await client.request("observe", { observation }, options);
@@ -164,6 +176,10 @@ export async function runHook(args: readonly string[]): Promise<never> {
     const client = createDaemonClient(flag === "--home" ? home : undefined);
     const output = await handleHook(agent, event, process.stdin, client, {
       onWait,
+      // Codex marks what its own shell starts. Such an agent is another one.
+      managedRun: process.env["CODEX_THREAD_ID"]
+        ? undefined
+        : process.env["MATKA_RUN"],
     });
     if (output) {
       const { text, written } = output;

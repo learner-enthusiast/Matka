@@ -20,26 +20,31 @@ Run each independently. Stop with Ctrl+C and rerun to restart. Close the native 
 
 Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
 
-| Interactive  | Direct                     | Output or action                            |
-| ------------ | -------------------------- | ------------------------------------------- |
-| `/help`      | `matka --help`             | Available commands                          |
-| `/version`   | `matka --version`          | Package version                             |
-| `/login`     | `matka login`              | Pair this machine                           |
-| `/status`    | `matka status`             | Machine, pairing and daemon                 |
-| `/logout`    | `matka logout`             | Revoke this machine                         |
-| `/sessions`  | `matka sessions`           | Agent sessions on this machine              |
-| `/track`     | `matka track <session>`    | Follow one session                          |
-| `/untrack`   | `matka untrack <session>`  | Stop and delete its events                  |
-| `/events`    | `matka events <session>`   | Events of a tracked session                 |
-| `/share`     | `matka share <session>`    | Send one session's metadata to your account |
-| `/unshare`   | `matka unshare <session>`  | Stop, and delete what was not sent          |
-| `/remote`    | `matka remote <session>`   | Let your account answer this session        |
-| `/unremote`  | `matka unremote <session>` | Stop that                                   |
-| `/setup`     | `matka setup [--dry-run]`  | Install hooks and skills                    |
-| `/uninstall` | `matka uninstall`          | Remove them                                 |
-| `/doctor`    | `matka doctor`             | Check agents, hooks and daemon              |
-|              | `matka daemon`             | Receive agent events until stopped          |
-| `/exit`      |                            | Close the interface                         |
+| Interactive  | Direct                        | Output or action                            |
+| ------------ | ----------------------------- | ------------------------------------------- |
+| `/help`      | `matka --help`                | Available commands                          |
+| `/version`   | `matka --version`             | Package version                             |
+| `/login`     | `matka login`                 | Pair this machine                           |
+| `/status`    | `matka status`                | Machine, pairing and daemon                 |
+| `/logout`    | `matka logout`                | Revoke this machine                         |
+| `/sessions`  | `matka sessions`              | Agent sessions on this machine              |
+| `/track`     | `matka track <session>`       | Follow one session                          |
+| `/untrack`   | `matka untrack <session>`     | Stop and delete its events                  |
+| `/events`    | `matka events <session>`      | Events of a tracked session                 |
+| `/share`     | `matka share <session>`       | Send one session's metadata to your account |
+| `/unshare`   | `matka unshare <session>`     | Stop, and delete what was not sent          |
+| `/remote`    | `matka remote <session>`      | Let your account answer this session        |
+| `/unremote`  | `matka unremote <session>`    | Stop that                                   |
+| `/setup`     | `matka setup [--dry-run]`     | Install hooks and skills                    |
+| `/uninstall` | `matka uninstall`             | Remove them                                 |
+| `/doctor`    | `matka doctor`                | Check agents, hooks and daemon              |
+| `/daemon`    | `matka daemon [status\|stop]` | Receive agent events, check or stop that    |
+| `/detach`    | `matka --detach`              | Keep the daemon in the background           |
+| `/run`       | `matka run claude`            | Start an agent that needs no terminal       |
+| `/attach`    | `matka attach <run>`          | Open it again                               |
+| `/stop`      | `matka stop <run>`            | End it                                      |
+| `/logs`      | `matka logs [run]`            | Output that is kept of a run                |
+| `/exit`      |                               | Close the interface                         |
 
 Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
 
@@ -47,7 +52,7 @@ For development, `pnpm dev:cli --help` and `pnpm dev:cli --version` forward argu
 
 ## Follow agent sessions locally
 
-Tracking is off until you start it for one session. `matka setup` changes your agents' user settings, so preview it with `matka setup --dry-run`. [Local monitoring](docs/local-monitoring.md) covers setup, use, what is kept and troubleshooting.
+Tracking is off until you start it for one session. `matka setup` changes your agents' user settings, so preview it with `matka setup --dry-run`. [Local monitoring](docs/local-monitoring.md) covers setup, use, what is kept and troubleshooting. [Managed runs](docs/managed-runs.md) covers agents that go on without a terminal, and [terminal output](docs/terminal-output.md) how to keep what they print. Installing the CLI from npm also installs tmux for this, if it is missing.
 
 ## Share a session
 
@@ -95,6 +100,8 @@ The API requires PostgreSQL. Clients still work without the database when the se
 3. `pnpm dev:server` — loads `.env`, connects through `@matka/db` (retries with backoff), then listens for HTTP.
 
 Other database commands: `pnpm db:migrate` (apply Drizzle migrations), `pnpm db:generate` (regenerate SQL after schema edits), `pnpm db:studio`, `pnpm db:logs`, `pnpm db:down` (does not remove the named volume). Schema reference: [docs/database-schema.md](docs/database-schema.md). `docker compose --env-file .env --profile local config -q` validates Compose.
+
+`pnpm queue:up` and `pnpm dev:worker` start Redis and the [worker](docs/terminal-output.md#run-the-queue-and-the-worker). Nothing needs them yet.
 
 Connection pooling, Drizzle initialization and retries live in `packages/db`.
 

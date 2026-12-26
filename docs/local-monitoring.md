@@ -1,6 +1,6 @@
 # Local monitoring
 
-Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. Answering an agent from the browser is a [third choice](remote-answers.md).
+Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Matka can also [start agents itself](managed-runs.md), which then go on without a terminal. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. Answering an agent from the browser is a [third choice](remote-answers.md).
 
 Tested on Linux with Claude Code 2.1.358 and codex-cli 0.180.0. macOS is untested, and Windows is not supported yet. See [agent capabilities](agent-capabilities.md) for the evidence.
 
@@ -10,7 +10,7 @@ Tested on Linux with Claude Code 2.1.358 and codex-cli 0.180.0. macOS is unteste
 pnpm --filter "@matka/cli..." build
 node apps/cli/dist/main.js setup --dry-run   # shows every planned change, writes nothing
 node apps/cli/dist/main.js setup
-node apps/cli/dist/main.js daemon            # keep this running in its own terminal
+node apps/cli/dist/main.js daemon            # keep this running, or use --detach
 ```
 
 Below, `matka` stands for `node apps/cli/dist/main.js`. Setup refuses to run through `pnpm dev:cli`, because agents need a built program that stays where it is. If you move the repository or change your Node version, build and run `matka setup` again.
@@ -54,7 +54,7 @@ For other sessions, the daemon knows the agent, the session ID, a status and the
 | waiting for you    | The agent asked for permission. Lasts until its next event, so it also covers a long approved command                         |
 | interrupted        | You stopped the turn                                                                                                          |
 | turn failed        | The model request failed. Claude Code only                                                                                    |
-| ended              | The agent said so. A killed agent cannot                                                                                      |
+| ended              | The agent said so. A killed agent cannot, unless Matka started it                                                             |
 | unknown            | Matka has only seen the session, not a change                                                                                 |
 | no recent activity | Added after 30 minutes of silence. The session may still be open. From outside, it can be tracked again after its next prompt |
 

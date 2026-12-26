@@ -15,5 +15,8 @@ const words: Record<AgentStatus, string> = {
   failed: "turn failed",
   ended: "ended",
 };
-export const statusWords = ({ status, stale }: SessionView) =>
+export const statusWords = ({
+  status,
+  stale,
+}: Pick<SessionView, "status" | "stale">) =>
   words[status] + (stale ? ", no recent activity" : "");

@@ -1,4 +1,4 @@
-const HIDDEN = "[hidden]";
+export const HIDDEN = "[hidden]";
 
 /** Ends before anything a shell would interpret, so nothing else is hidden. */
 const VALUE = String.raw`[^\s'"\x60$()<>|;&\\]`;
@@ -54,6 +54,30 @@ const isRandom = (text: string) =>
   /[a-z]/u.test(text) &&
   /[A-Z]/u.test(text) &&
   /\d/u.test(text);
+
+export type Span = { start: number; end: number };
+/** Where `redact` would hide something, in order and without overlaps. */
+export function secretSpans(text: string): Span[] {
+  const found: Span[] = [];
+  for (const [pattern] of rules)
+    for (const match of text.matchAll(pattern)) {
+      // The groups of a rule are the part in front, which stays.
+      const kept = match.slice(1).reduce((sum, one) => sum + one.length, 0);
+      const { index } = match;
+      found.push({ start: index + kept, end: index + match[0].length });
+    }
+  for (const { 0: match, index } of text.matchAll(opaque))
+    if (isRandom(match))
+      found.push({ start: index, end: index + match.length });
+  found.sort((a, b) => a.start - b.start);
+  const spans: Span[] = [];
+  for (const span of found) {
+    const last = spans.at(-1);
+    if (last && span.start <= last.end) last.end = Math.max(last.end, span.end);
+    else spans.push(span);
+  }
+  return spans;
+}
 
 /**
  * Hides what looks like a credential. This finds common formats, not every

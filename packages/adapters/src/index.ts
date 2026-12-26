@@ -14,4 +14,5 @@ export const adapters: Record<AgentKind, Adapter> = {
   codex,
 };
 export { toolIdentity, type Interaction } from "./intervention.ts";
-export { makeVisible, redact } from "./redact.ts";
+export { HIDDEN, makeVisible, redact } from "./redact.ts";
+export { TerminalSanitizer } from "./terminal.ts";

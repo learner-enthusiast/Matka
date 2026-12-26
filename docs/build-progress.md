@@ -143,3 +143,36 @@
 - **Live sign-in:** 29 of 29 journeys with both agents signed in through the real Clerk development instance, after the owner added the 11 custom scopes. This includes a refused sign-in, and revoking one agent while the other goes on.
 - Left out: `get_session_log`, because no transcripts are stored (24–26), and proof of which session is calling.
 - Unverified: renewing a token after a day, Clerk's production instance, real models, the agents' terminal interfaces, two physical computers, macOS and Windows. The phone lab was not repeated after the app got a sentence for escalated requests.
+
+## Extension · Audit and plan
+
+- Read all extension documents and compared them with the code. The [audit](architecture/extension-audit.md) lists what is reused, twelve conflicts and their resolution. The master plan has E01–E23.
+- Database: no migration is needed. Each use of an existing table was tried on a disposable PostgreSQL 17.
+- Baseline, uncached: 69 of 69 tasks, 636 tests passed, 1 skipped by design. `format:check` fails for five new plan files of the owner. `check:desktop:native` fails, because `wry` needs Rust 1.92 and this machine has 1.86.
+- Nothing of the extension was built in this step.
+
+## E01–E04 · Managed runs
+
+- Built: `matka run`, `attach`, `stop`, `--detach`, `daemon status` and `daemon stop`, a private tmux for each run, and live activity in the interface, which now runs a daemon while it is open. See [managed runs](managed-runs.md). Agents started by hand work as before. No server, transport or PostgreSQL change. New on the machine: `~/.matka/runs.db`.
+- **Automated, real tmux 3.4, a script as the agent:** 18 tests of runs, ownership and terminals, among them hostile arguments and folder names, starts at the same time, a lost terminal, and a foreign tmux server that must survive. They are skipped with a warning where tmux is missing, as in CI.
+- **Live agents, real tmux:** Claude Code 2.1.358 and codex-cli 0.180.0, headless with a scripted model. The session of the run was tracked. One started by hand in the same folder, and one started by the managed agent, were not. Codex's interface opened. Claude Code's exits in the lab, because its first start needs a network. Evidence: `evidence-managed.json` of each agent.
+- Repeated, since the hook and the opening of the outbox changed: `matkaTracksOnlyA` equals the recorded evidence for both agents, and the cloud lab stored 17 and 19 rows as before.
+- Uncached: 69 of 69 tasks, 655 tests passed, 1 skipped by design. `pnpm check:cli:package` passed. `format:check` still fails for five plan files of the owner. The campaigns and dashboard journeys were not repeated.
+- Four defects were found and repaired: the interface kept reading the terminal while an agent had it, a run could be missing from the list for a moment, sessions of killed runs stayed open, and an agent that failed at once was reported as started.
+- E04 was completed afterwards, as the owner asked: `npm install` keeps a usable tmux and otherwise adds tmux 3.8a from the tmux project, checked against fixed SHA-256 values. Tested by installing the package without tmux, offline, and with it.
+- Tested afterwards on request: typing in both real interfaces, `/clear`, `/resume`, and a real SSH connection that was killed (`slowInterface`). One defect: Codex does not report the end of a session at `/clear`, so the next one stayed untracked. Repaired, with tests.
+- Unverified: macOS. Stopped after E04.
+
+## E05–E08 · Terminal output
+
+- Built: `matka run --keep-output` and `matka logs` with a cleaned copy on the machine, durable batches with two confirmations, Redis in Compose, `packages/queue`, `apps/worker`, a gateway without a socket, and reading, settings, deletion and expiry through tRPC. See [terminal output](terminal-output.md). Hooks, the HTTP upload and approvals work as before.
+- Database: no migration. A batch and its receipt are one row in `transcript_entries`.
+- **Not connected:** no machine can send output yet. `matka logs <run> upload` says so. The real connection is E11–E13. Web and phone have no screen for it.
+- **Automated, real Redis 7.4 and PostgreSQL 17:** 16 tests of the whole path, 9 of the queue and 6 of the worker's configuration. They include both lost confirmations, a worker killed after the commit and as a process, outages of both services, a full queue, forged and foreign batches, consent withdrawn on the way, and a machine's store that delivers everything over a connection that loses, delays and repeats messages. That connection is simulated.
+- By hand on the disposable Redis: 20 of 20 waiting jobs survived `docker kill`, and a full Redis refused new batches and lost none.
+- Eight guards were broken on purpose. The tests noticed seven at once, and the eighth after one was added.
+- **Live agents:** Claude Code 2.1.358 and codex-cli 0.180.0, two runs each with a scripted model. The output of the chosen run was kept with its token hidden, the other was not, and the hooks of both arrived (`slowKeptOutput`). The cloud lab stored 17 and 19 rows as before.
+- The families storage, api, state and delivery of the core campaign: 1,442 distinct scenarios, no failure. The full campaigns and the dashboard and phone journeys were not repeated.
+- Uncached, with real tmux, Redis and PostgreSQL: 77 of 77 tasks, 725 tests passed, 1 skipped by design. Packaging passed offline and online. `format:check` still fails for five plan files of the owner. `check:desktop:native` was not repeated.
+- Defects found and repaired, each with a test: without Redis at the start, a request waited without an end. A refused batch that was sent again took up space in the queue for a day.
+- CI has no Redis or PostgreSQL, so those tests are skipped there. Unverified: macOS, several gateway processes, a power failure. Stopped after E08.

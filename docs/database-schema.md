@@ -71,7 +71,7 @@ Per-run metadata stream. Unique `(session_id, seq)` and `(session_id, id)`. `pay
 
 ### 07 `transcript_entries`
 
-Redacted transcript rows. Compound self-FK for `parent_entry_id` within the same session.
+Redacted transcript rows. So far they hold only [terminal output](terminal-output.md): one row for each batch, with `source_entry_id` `terminal:<stream>:<last record>` and one `terminal.output` block. Compound self-FK for `parent_entry_id` within the same session.
 
 ### 08 `tool_executions`
 

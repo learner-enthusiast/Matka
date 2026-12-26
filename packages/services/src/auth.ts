@@ -4,7 +4,14 @@ export {
   type DeviceAuthConfig,
 } from "./device-auth.service.ts";
 export { DeviceService } from "./device.service.ts";
+export {
+  batchDigest,
+  BatchService,
+  readBatch,
+  type BatchOutcome,
+} from "./batch.service.ts";
 export { IngestionService } from "./ingestion.service.ts";
+export { TerminalService } from "./terminal.service.ts";
 export type {
   ConnectionPrincipal,
   DevicePrincipal,

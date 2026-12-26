@@ -1,0 +1,55 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "slowInterface": {
+      "first": "idle, tracked, 2 events",
+      "commandAnswered": true,
+      "afterClear": "idle, tracked, 0 events",
+      "firstAfterClear": "ended, was tracked, 3 events",
+      "resumePicker": true,
+      "afterResume": "working, tracked, 1 event",
+      "overSsh": "idle, tracked, 6 events",
+      "afterLoss": "idle, tracked, 6 events",
+      "withoutDaemon": true,
+      "ended": "ended.",
+      "left": "Agents started by Matka: 0 running.",
+      "daemon": 0
+    },
+    "slowKeptOutput": {
+      "hasOwnMark": true,
+      "hasOtherMark": false,
+      "hidesToken": true,
+      "lastLine": "The run has ended, N bytes on this computer. Nothing is sent.",
+      "withoutFlag": [
+        1,
+        "No output of such a run is kept. Start an agent with matka run claude --keep-output, or turn it on with matka logs <run> keep."
+      ],
+      "sessions": [
+        "ended, was tracked, 3 events",
+        "ended, was tracked, 3 events"
+      ],
+      "upload": [
+        1,
+        "This version of Matka cannot send terminal output yet. It stays on this computer."
+      ],
+      "deleted": 0,
+      "afterDelete": 1,
+      "daemon": 0
+    },
+    "slowManagedRun": {
+      "identified": "working, tracked, 1 event",
+      "byHand": ["ended, not tracked"],
+      "stopped": 0,
+      "afterStop": "ended, was tracked, 2 events",
+      "sessionsOfNested": [
+        "ended, not tracked",
+        "ended, was tracked, 5 events"
+      ],
+      "interface": "Claude Code ended at once with code 1. Run it without --detach to see why.",
+      "daemon": 0
+    }
+  }
+}

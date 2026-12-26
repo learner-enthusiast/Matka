@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import type { AgentKind, InterventionDecision } from "@matka/protocol";
 import type { CodexThreads } from "../../../cli/src/remote/codex-thread.ts";
 import type { RemoteOptions } from "../../../cli/src/remote/answers.ts";
+import type { LogOptions } from "../../../cli/src/logs/service.ts";
 import type { buildHarness } from "./harness.ts";
 
 // The compiled CLI, exactly as it is installed.
@@ -64,6 +65,8 @@ type Options = {
   token?: string;
   /** Another machine's home, to restart its daemon. */
   home?: string;
+  /** How it sends terminal output. Production has no way yet. */
+  logs?: (destination: { server: string; deviceId: string }) => LogOptions;
 };
 
 /**
@@ -88,15 +91,16 @@ export async function machine(
     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
   });
   const codex = fakeThreads();
+  const destination = { server: origin, deviceId };
   const start = () =>
     startDaemon({
       home,
       sharing: { minIntervalMs: 1 },
       remote: { codex, cooldownMs: 200, ...options.remote },
+      ...(options.logs ? { logs: options.logs(destination) } : {}),
     });
   let daemon = await start();
   const client = createDaemonClient(home);
-  const destination = { server: origin, deviceId };
 
   /** Why hooks gave up. The agents never learn of it, but a test should. */
   const gaveUp = new Map<string, { code: string; ms: number }>();
@@ -105,6 +109,7 @@ export async function machine(
     event: string,
     session: string,
     changes: Payload = {},
+    managedRun?: string,
   ) {
     const body = {
       ...fixtures[agent][event],
@@ -115,7 +120,7 @@ export async function machine(
       ...([agent, event] as const),
       Readable.from([Buffer.from(JSON.stringify(body))]),
       client,
-      { home: "/home/person" },
+      { home: "/home/person", managedRun },
       // As in runHook: the agent gets no answer, and never an error.
     ).catch((error: unknown) => {
       const code = error instanceof DaemonError ? error.code : String(error);

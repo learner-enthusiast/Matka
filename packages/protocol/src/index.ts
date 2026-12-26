@@ -5,3 +5,6 @@ export * from "./v1/intervention.ts";
 export * from "./v1/dashboard.ts";
 export * from "./v1/tools.ts";
 export * from "./v1/mcp.ts";
+export * from "./v1/terminal.ts";
+export * from "./v1/batch.ts";
+export * from "./v1/notice.ts";

@@ -24,6 +24,23 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 
+## Managed runs
+
+- Read [managed runs](docs/managed-runs.md) before you change `apps/cli/src/runtime`. Only `tmux.ts` there may start tmux.
+- Always use a private socket and no user settings. Pass arguments as an array, never through a shell or a tmux format. Never touch another tmux server.
+- Connect a session to a run only through the agent's own start hook. If that is missing or in doubt, leave it untracked. Never guess from a folder, a process or the screen.
+- Never type into a run, use its screen to decide anything, start it again, or change the agent's permissions.
+- Never start a second daemon. Move one only while nothing depends on it.
+
+## Terminal output
+
+- Read [terminal output](docs/terminal-output.md) before you change `apps/cli/src/logs`, `packages/queue`, `apps/worker` or the batch contract.
+- Keeping output and sending it are two choices for one run. Never derive them from tracking or sharing. Never record keys. Clean output before it reaches a file.
+- Delete a machine's copy only after `batch_persisted`, or when consent ends. Say `persisted` only after PostgreSQL committed. Redis is never the record.
+- Never change a batch after its first sending. Check consent, ownership and order again in the worker's transaction.
+- Never put content in a log, a job's failure or a notification.
+- Test with a real Redis and PostgreSQL, set in `MATKA_TEST_REDIS_URL` and `MATKA_TEST_DATABASE_URL`. Without them those tests are skipped.
+
 ## Sharing with the server
 
 - Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.

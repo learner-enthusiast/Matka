@@ -4,12 +4,17 @@ import { execute, type Choice, type Context } from "../commands/registry.ts";
 import type { Pairing } from "../auth/service.ts";
 import { activityText, type Activity } from "./panels.tsx";
 
-export function useCommandActivity(context: Context, dispatch: typeof execute) {
+export function useCommandActivity(
+  context: Context,
+  dispatch: typeof execute,
+  onAttach?: (runId: string, message: string) => void,
+) {
   const { exit } = useApp();
   const { write } = useStdout();
   const [entry, setEntry] = useState<Activity>();
   const [pairing, setPairing] = useState<Pairing>();
   const [choice, setChoice] = useState<Choice>();
+  const [logs, setLogs] = useState<string>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(
     () => () => {
@@ -40,7 +45,14 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
       });
       if (controller.signal.aborted) return;
       if (result.exit) exit();
-      else if (result.choose) {
+      else if (result.attach && onAttach) {
+        onAttach(result.attach, result.message);
+        exit();
+      } else if (result.logs) {
+        clearTimeout(timer);
+        setEntry(undefined);
+        setLogs(result.logs);
+      } else if (result.choose) {
         clearTimeout(timer);
         setEntry(undefined);
         setChoice(result.choose);
@@ -69,6 +81,9 @@ export function useCommandActivity(context: Context, dispatch: typeof execute) {
   return {
     choice,
     dismissChoice: () => setChoice(undefined),
+    /** The run whose output is open. */
+    logs,
+    closeLogs: () => setLogs(undefined),
     entry,
     pairing,
     submit,

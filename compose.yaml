@@ -18,5 +18,44 @@ services:
       retries: 10
       start_period: 10s
 
+  redis:
+    image: redis:7.4
+    profiles: [local]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # The password comes from a file in memory, so no process list shows it.
+    # Written every second and never evicted: batches are also kept by the
+    # machine that sent them until PostgreSQL has them.
+    command:
+      - sh
+      - -c
+      - |
+        [ -n "$$REDIS_PASSWORD" ] || { echo "Set REDIS_PASSWORD in .env" >&2; exit 1; }
+        umask 077
+        printf 'requirepass "%s"\n' "$$REDIS_PASSWORD" > /run/matka/redis.conf
+        chown -R redis:redis /run/matka
+        exec docker-entrypoint.sh redis-server /run/matka/redis.conf \
+          --appendonly yes --appendfsync everysec --save "" \
+          --maxmemory 384mb --maxmemory-policy noeviction
+    tmpfs:
+      - /run/matka
+    volumes:
+      - matka_redis_data:/data
+    mem_limit: 768m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
 volumes:
   matka_postgres_data:
+  matka_redis_data:

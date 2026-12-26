@@ -218,6 +218,22 @@ Tasks 10–16 built the product on these findings. The lab then ran `matka setup
 
 The review in Codex's `/hooks`, and tracking after it, are Unverified, because only a person can do it.
 
+### Started by Matka
+
+The lab started each agent with `matka run --detach` in Matka's private tmux 3.4, in headless mode (`slowManagedRun`), and typed into their interfaces (`slowInterface`). `slowKeptOutput` kept the [output](terminal-output.md) of one of two runs. See [managed runs](managed-runs.md).
+
+|                                                                 | Claude Code 2.1.358 | Codex 0.180.0                  |
+| --------------------------------------------------------------- | ------------------- | ------------------------------ |
+| Hooks inherit the run's ID, and the session is tracked          | Live                | Live                           |
+| A session started by hand in the same folder stays untracked    | Live                | Live                           |
+| An agent started by the managed agent stays untracked           | Live                | Live                           |
+| Stopping the run ends the agent, and the session is closed      | Live                | Live                           |
+| Its interface opens, and the session waits to be identified     | Live                | Live                           |
+| Prompts, resizing, `/clear` and `/resume` in that interface     | Live                | Live                           |
+| It goes on after a killed SSH connection and without the daemon | Live                | Live                           |
+| `/clear` and `/resume` report the end of the previous session   | Live                | No. The next start replaces it |
+| Output is kept for the chosen run only, with a token hidden     | Live                | Live                           |
+
 ### Shared with the server
 
 In the [cloud lab](event-ingestion.md#tests), two real sessions of each agent worked in one directory and only the first was shared. Its rows in PostgreSQL matched the hooks the lab recorded and the local journal in number, order and time: 17 for Claude Code and 19 for Codex, including the first `tracking.started`. The second session appeared in no request. Evidence: `evidence-cloud.json` for each agent.

@@ -42,6 +42,7 @@ export async function postgresReady(): Promise<boolean> {
 /** A new, migrated database. Nothing touches the configured one. */
 export async function disposableDatabase(): Promise<{
   database: DatabaseHandle;
+  connectionString: string;
   cleanup: () => Promise<void>;
 }> {
   const name = "matka_test_" + randomUUID().replaceAll("-", "");
@@ -54,6 +55,7 @@ export async function disposableDatabase(): Promise<{
   const database = await connect(name);
   return {
     database,
+    connectionString: at(name),
     cleanup: async () => {
       await database.close();
       await patient(`DROP DATABASE "${name}" WITH (FORCE)`);

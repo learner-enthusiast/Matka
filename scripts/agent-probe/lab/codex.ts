@@ -26,6 +26,8 @@ import {
   type CodexOptions as Options,
   type Transport,
 } from "./codex-client.ts";
+import { interfaceRun } from "./interface.ts";
+import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
@@ -59,12 +61,18 @@ function script({ marker, results, tools }: ModelRequest): Step {
         namespace: "collaboration",
         input: { message: "LAB:child", task_name: "child" },
       });
+    case "nested":
+      return run("codex exec --skip-git-repo-check LAB:plain", {
+        yield_time_ms: 20_000,
+      });
     case "fail":
       return run("exit 3");
     case "hang":
       return { hang: true };
     default:
-      return { text: "ok" };
+      return marker?.startsWith("say_")
+        ? { text: `MARK-${marker.slice(4)} token=abcdef1234567890` }
+        : { text: "ok" };
   }
 }
 const ENV_CLIENT =
@@ -264,6 +272,64 @@ await runLab(
      * The same commands as managed policy, because a review needs a person.
      * This proves the commands and the daemon, not the review.
      */
+    /**
+     * Needs tmux and an SSH server, in the system or LAB_TMUX and LAB_SSH.
+     * Uses the hooks as setup installed them, trusted on Codex's own screen.
+     */
+    async slowInterface() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, hooks: "none" } as const;
+      Object.assign(matka.env, configure(bench, options).env);
+      return interfaceRun({
+        ...{ bench, matka, agent: "codex", reply: /• (?:ok|title)/u },
+        words: { status: "$matka status", quit: "/quit" },
+        settleIn: async (terminal) => {
+          await terminal.shows("Hooks need review");
+          terminal.key("2");
+          await terminal.shows(/› 2\. Trust all/u);
+          terminal.key("Enter");
+          await terminal.shows("Use existing model");
+          terminal.key("2");
+          await terminal.shows("Ask Codex to do anything");
+        },
+      });
+    },
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowKeptOutput() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, extraHooks: installedHooks(matka) };
+      Object.assign(matka.env, configure(bench, options).env);
+      return keptOutput({
+        ...{ bench, matka, agent: "codex" },
+        headless: (prompt) => [
+          ...["exec", "--skip-git-repo-check"],
+          // Its sandbox cannot start inside the namespace of the lab.
+          ...["--sandbox", "danger-full-access", prompt],
+        ],
+      });
+    },
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowManagedRun() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, extraHooks: installedHooks(matka) };
+      Object.assign(matka.env, configure(bench, options).env);
+      return managedRun({
+        ...{ bench, matka, agent: "codex" },
+        headless: (prompt) => [
+          ...["exec", "--skip-git-repo-check"],
+          // Its sandbox cannot start inside the namespace of the lab.
+          ...["--sandbox", "danger-full-access", prompt],
+        ],
+        byHand: async () => {
+          const { client, thread, finish } = await start(bench, options);
+          await client.turn(thread, "LAB:plain");
+          await finish();
+        },
+      });
+    },
     async matkaTracksOnlyA() {
       const bench = new Bench();
       const matka = new Matka(bench, "codex");

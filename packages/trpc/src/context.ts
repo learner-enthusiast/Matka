@@ -6,12 +6,17 @@ import type {
   MessageService,
   Principal,
   SessionService,
+  TerminalService,
 } from "@matka/services/auth";
 
 export interface HumanServices {
   deviceAuth: Pick<DeviceAuthService, "lookup" | "decide">;
   devices: Pick<DeviceService, "list" | "revoke">;
   sessions: Pick<SessionService, "list" | "get" | "events">;
+  terminal: Pick<
+    TerminalService,
+    "read" | "settings" | "setSettings" | "remove"
+  >;
   interventions: Pick<InterventionService, "list" | "get" | "decide" | "audit">;
   connections: Pick<
     McpConnectionService,

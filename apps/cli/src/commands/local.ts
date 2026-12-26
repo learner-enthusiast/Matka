@@ -1,4 +1,4 @@
-import type { AgentKind } from "@matka/protocol";
+import type { AgentKind, DaemonMode } from "@matka/protocol";
 import { defaultDirectory } from "../local/files.ts";
 import { startDaemon } from "../local/daemon.ts";
 import { systemEnvironment } from "../setup/agents.ts";
@@ -7,11 +7,14 @@ import { applyPlan, planSetup, planUninstall } from "../setup/setup.ts";
 import type { Context } from "./registry.ts";
 import { daemonClient, guarded } from "./sessions.ts";
 
-export const runDaemon = (keepProjectNames: boolean, context: Context) =>
+export const runDaemon = (
+  options: { keepProjectNames: boolean; mode: DaemonMode },
+  context: Context,
+) =>
   guarded(async () => {
     const daemon = await startDaemon({
       home: defaultDirectory(),
-      keepProjectNames,
+      ...options,
     });
     context.notify?.(
       `Listening on ${daemon.socket}. Nothing is tracked until you choose a session. Ctrl+C stops.`,
@@ -19,10 +22,16 @@ export const runDaemon = (keepProjectNames: boolean, context: Context) =>
     const stop = () => void daemon.close();
     context.signal.addEventListener("abort", stop, { once: true });
     if (context.signal.aborted) stop();
-    if ((await daemon.closed) === "displaced")
+    const ending = await daemon.closed;
+    if (ending === "displaced")
       return {
         code: 1,
         message: "The daemon stopped because its socket was removed.",
+      };
+    if (ending === "replaced")
+      return {
+        ...{ code: 0, stopped: true },
+        message: "The daemon moved to the background.",
       };
     return { code: 0, message: "The daemon stopped.", stopped: true };
   });
@@ -82,7 +91,7 @@ export const setup = (options: SetupOptions, context: Context) =>
         ...backupLine(backups),
         "Tracking stays off until you start it for a session.",
         ...plan.agents.map((agent) => nextSteps[agent]),
-        "Keep matka daemon running in a terminal.",
+        "Keep matka daemon running in a terminal, or run matka --detach.",
       ].join("\n"),
     };
   });

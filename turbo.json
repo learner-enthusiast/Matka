@@ -33,9 +33,18 @@
       "persistent": true
     },
     "@matka/server#test": {
-      "dependsOn": ["build", "@matka/cli#build"],
+      "dependsOn": ["build", "@matka/cli#build", "@matka/worker#build"],
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "MATKA_TEST_DATABASE_URL"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "MATKA_TEST_DATABASE_URL",
+        "MATKA_TEST_REDIS_URL"
+      ]
+    },
+    "@matka/queue#test": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["MATKA_TEST_REDIS_URL"]
     },
     "@matka/design-tokens#test": {
       "dependsOn": ["build"]

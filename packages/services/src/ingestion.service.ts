@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from "node:util";
-import { AppError } from "@matka/core";
 import {
   models,
   type DatabaseExecutor,
@@ -16,6 +15,7 @@ import {
   type IngestResponse,
   type RunEvent,
 } from "@matka/protocol";
+import { lockAccess } from "./utils/device-access.ts";
 import { cancelWaiting } from "./intervention.service.ts";
 import type { DevicePrincipal } from "./principal.ts";
 import type { Signals } from "./utils/signals.ts";
@@ -100,7 +100,7 @@ export class IngestionService {
   ): Promise<IngestResponse> {
     try {
       const { answer, closed } = await this.db.transaction(async (tx) => {
-        await this.lockAccess(tx, principal);
+        await lockAccess(tx, principal);
         const answer = await this.store(tx, principal.deviceId, request);
         // Nobody can answer a session that has ended.
         const ended = request.events.at(-1)?.status === "ended";
@@ -130,7 +130,7 @@ export class IngestionService {
     { runId, endedAt, reason }: EndRunRequest,
   ): Promise<EndRunResponse> {
     const { status, closed } = await this.db.transaction(async (tx) => {
-      await this.lockAccess(tx, principal);
+      await lockAccess(tx, principal);
       const run = { deviceId: principal.deviceId, runId };
       const end = { endedAt: new Date(endedAt), reason };
       const found = await models.endRunTracking(tx, run, end);
@@ -142,17 +142,6 @@ export class IngestionService {
     });
     if (status === "ended") this.notify(principal, runId, closed);
     return { status };
-  }
-
-  /**
-   * Locks the device, then checks the credential again. A revocation either
-   * finished first and is seen here, or waits until this commit.
-   */
-  private async lockAccess(tx: DatabaseExecutor, principal: DevicePrincipal) {
-    await models.lockDeviceForIngestion(tx, principal);
-    if (!(await models.isCredentialActive(tx, principal)))
-      throw new AppError("UNAUTHENTICATED");
-    await models.markDeviceSeen(tx, principal);
   }
 
   private async store(

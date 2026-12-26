@@ -16,6 +16,8 @@ import {
 } from "./bench.ts";
 import { ClaudeHost, events, type ClaudeOptions } from "./claude-host.ts";
 import { cloudJourney } from "./cloud.ts";
+import { interfaceRun } from "./interface.ts";
+import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
 
@@ -65,6 +67,8 @@ function script({ marker, prompt, results, tools }: ModelRequest): Step {
       });
     case "child":
       return bash("echo child");
+    case "nested":
+      return bash("claude -p LAB:plain");
     case "socket":
       return bash(`${process.execPath} client.mjs`);
     case "cron":
@@ -73,7 +77,9 @@ function script({ marker, prompt, results, tools }: ModelRequest): Step {
         input: { cron: "* * * * *", prompt: "/matka start", recurring: false },
       });
     default:
-      return { text: "ok" };
+      return marker?.startsWith("say_")
+        ? { text: `MARK-${marker.slice(4)} token=abcdef1234567890` }
+        : { text: "ok" };
   }
 }
 const questions = ["Which color?", "Which size?"].map((question) => ({
@@ -88,6 +94,17 @@ class Claude extends ClaudeHost {
   constructor(bench: Bench, options: ClaudeOptions = {}) {
     super(bench, model.url, options);
   }
+}
+/** For agents that Matka starts itself. */
+function managed(bench: Bench) {
+  const matka = new Matka(bench, "claude");
+  Object.assign(matka.env, {
+    ANTHROPIC_BASE_URL: model.url,
+    ANTHROPIC_API_KEY: "synthetic",
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    ENABLE_TOOL_SEARCH: "false",
+  });
+  return matka;
 }
 const finish = async (claude: Claude) => {
   await claude.close();
@@ -315,6 +332,57 @@ await runLab(
           (label) => bench.hooks(label).length > 0,
         ),
       };
+    },
+    /** Needs tmux and an SSH server, in the system or LAB_TMUX and LAB_SSH. */
+    async slowInterface() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      // Only skips the welcome, which needs the network. Trust is asked.
+      writeFileSync(
+        join(matka.home, ".claude.json"),
+        JSON.stringify({ hasCompletedOnboarding: true }),
+      );
+      return interfaceRun({
+        ...{ bench, matka, agent: "claude", reply: /[●⏺] ok/u },
+        words: { status: "/matka status", quit: "/exit" },
+        settleIn: async (terminal) => {
+          await terminal.shows("Trust this folder?");
+          // It ignores keys while it is still drawing.
+          await sleep(1_500);
+          terminal.key("Down");
+          await terminal.shows(/❯ Yes, I trust/u);
+          terminal.key("Enter");
+          await terminal.shows("Do you want to use this API key?");
+          await sleep(1_500);
+          terminal.key("Up");
+          await terminal.shows(/❯ Yes/u);
+          terminal.key("Enter");
+          await terminal.shows(/^❯/mu);
+        },
+      });
+    },
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowKeptOutput() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      return keptOutput({
+        ...{ bench, matka, agent: "claude" },
+        headless: (prompt) => ["-p", prompt, "--allowedTools", "Bash"],
+      });
+    },
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowManagedRun() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      return managedRun({
+        ...{ bench, matka, agent: "claude" },
+        headless: (prompt) => ["-p", prompt, "--allowedTools", "Bash"],
+        byHand: async () => {
+          const claude = new Claude(bench, { env: { HOME: matka.home } });
+          await claude.turn("LAB:plain");
+          await claude.close();
+        },
+      });
     },
     /** Needs the server that lab/launch.ts bridges for the cloud lab. */
     async slowCloudSharesOnlyA() {

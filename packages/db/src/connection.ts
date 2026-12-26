@@ -22,6 +22,8 @@ export type ConnectDatabaseConfig = {
   connectionString: string;
   maxRetries?: number;
   retryDelayMs?: number;
+  /** The most connections that this process opens. */
+  poolSize?: number;
   logger?: DatabaseLogger;
   sleep?: (ms: number) => Promise<void>;
   createPool?: (options: pg.PoolConfig) => pg.Pool;
@@ -44,10 +46,10 @@ function validateRetryConfig(maxRetries: number, retryDelayMs: number): void {
   }
 }
 
-function poolOptions(connectionString: string): pg.PoolConfig {
+function poolOptions(connectionString: string, max = 10): pg.PoolConfig {
   return {
     connectionString,
-    max: 10,
+    max,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     query_timeout: 5_000,
@@ -71,7 +73,9 @@ export async function connectDatabase(
   const createPool =
     config.createPool ?? ((options: pg.PoolConfig) => new Pool(options));
 
-  const pool = createPool(poolOptions(config.connectionString));
+  const pool = createPool(
+    poolOptions(config.connectionString, config.poolSize),
+  );
   pool.on("error", () => {
     logger.log("database pool error");
   });

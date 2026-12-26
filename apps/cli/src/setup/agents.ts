@@ -38,7 +38,7 @@ export function compareVersions(a: string, b: string) {
   return 0;
 }
 
-async function findBinary(name: string, path: string | undefined) {
+export async function findBinary(name: string, path: string | undefined) {
   for (const directory of (path ?? "").split(delimiter)) {
     if (!isAbsolute(directory)) continue;
     const file = join(directory, name);

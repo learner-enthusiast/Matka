@@ -17,25 +17,36 @@ import {
   CommandMenu,
 } from "./panels.tsx";
 import { PairingPanel } from "./pairing.tsx";
+import { MachinePanel } from "./machine.tsx";
 import { useCommandActivity } from "./use-command-activity.ts";
+import { useMachineActivity } from "./use-machine-activity.ts";
+import { LogView } from "./log-view.tsx";
+import { systemEnvironment } from "../setup/agents.ts";
 import { theme } from "./theme.ts";
 
 export function App({
   context,
   dispatch = execute,
   clearScreen,
+  machine = false,
+  onAttach,
 }: {
   context: Context;
   dispatch?: typeof execute;
   clearScreen?: () => void;
+  /** Shows what the daemon reports, all the time. */
+  machine?: boolean;
+  /** Called before the interface closes to give the terminal to a run. */
+  onAttach?: (runId: string, message: string) => void;
 }) {
   const { exit } = useApp();
   const { columns, rows } = useWindowSize();
   const [picked, setPicked] = useState(-1);
   const [editor] = useState(() => new Editor());
   const [, redraw] = useReducer((frame: number) => frame + 1, 0);
-  const activity = useCommandActivity(context, dispatch);
-  const { entry, pairing, choice } = activity;
+  const activity = useCommandActivity(context, dispatch, onAttach);
+  const feed = useMachineActivity(context, machine);
+  const { entry, pairing, choice, logs } = activity;
   const menuOpen = () => !editor.dismissed && /^\/\S*$/u.test(editor.line);
   function submit(line: string) {
     const args = parseLine(line);
@@ -44,12 +55,12 @@ export function App({
     void activity.submit(args, known?.name);
   }
   usePaste((text) => {
-    if (activity.isBusy() || choice) return;
+    if (activity.isBusy() || choice || logs) return;
     editor.edit(text.replace(/[\r\n\t]+/gu, " "), "insert");
     redraw();
   });
   useInput((input, key) => {
-    if (key.eventType === "release") return;
+    if (key.eventType === "release" || logs) return;
     const interrupt = key.ctrl && input === "c";
     if (key.ctrl && input === "l") {
       clearScreen?.();
@@ -118,6 +129,14 @@ export function App({
     redraw();
   });
   const open = menuOpen();
+  if (logs)
+    return (
+      <LogView
+        run={logs}
+        home={(context.setup ?? systemEnvironment()).matkaHome}
+        onClose={activity.closeLogs}
+      />
+    );
   return (
     <Box flexDirection="column" gap={theme.gap}>
       <Box flexDirection="column">
@@ -127,6 +146,7 @@ export function App({
         </Text>
         <Text>{machineStatus(context)}</Text>
       </Box>
+      {feed && <MachinePanel feed={feed} rows={rows - 14} columns={columns} />}
       {pairing ? (
         <PairingPanel pairing={pairing} />
       ) : (

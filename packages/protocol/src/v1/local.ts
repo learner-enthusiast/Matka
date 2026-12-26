@@ -134,6 +134,14 @@ export const sessionViewSchema = z.strictObject({
     .optional(),
   /** Set when its questions can also be answered from the dashboard. */
   remote: z.literal(true).optional(),
+  /** Set when Matka started the agent and its own hook proved which run. */
+  managed: z
+    .strictObject({
+      runId: z.uuid(),
+      /** Counts the sessions that this run has had, one after another. */
+      generation: z.int().positive(),
+    })
+    .optional(),
 });
 export type SessionView = z.infer<typeof sessionViewSchema>;
 
@@ -168,8 +176,45 @@ export const observationSchema = z.strictObject({
     .regex(/^[a-f0-9]{32}$/u)
     .optional(),
   event: lifecycleEventSchema.optional(),
+  /** The run that Matka started this agent in. A claim that is checked. */
+  managedRun: z.uuid().optional(),
 });
 export type Observation = z.infer<typeof observationSchema>;
+
+export const daemonModeSchema = z.enum([
+  /** Ends with the terminal that started it. */
+  "foreground",
+  /** Runs in Matka's own tmux, whatever happens to terminals. */
+  "detached",
+]);
+export type DaemonMode = z.infer<typeof daemonModeSchema>;
+
+export const MAX_ACTIVITY = 200;
+/**
+ * What happened on this machine, for the terminal interface. Sessions that
+ * nobody tracks show no more than `sessions` does.
+ */
+export const activitySchema = z.strictObject({
+  n: z.int().positive(),
+  at: time,
+  agent: agentKindSchema,
+  sessionId: agentSessionIdSchema,
+  status: agentStatusSchema,
+  what: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("discovered") }),
+    z.strictObject({ kind: z.literal("status") }),
+    z.strictObject({ kind: z.literal("tracked") }),
+    z.strictObject({ kind: z.literal("untracked") }),
+    /** Only of tracked sessions. */
+    z.strictObject({
+      kind: z.literal("event"),
+      type: z.string().max(40),
+      hook: hookNameSchema.optional(),
+      seq: z.int().positive(),
+    }),
+  ]),
+});
+export type Activity = z.infer<typeof activitySchema>;
 
 export const controlActionSchema = z.enum(["start", "stop", "status"]);
 export type ControlAction = z.infer<typeof controlActionSchema>;
@@ -251,6 +296,36 @@ export const localRequestSchema = z.discriminatedUnion("type", [
   /** Stops all sharing and deletes everything not yet sent. */
   z.strictObject({ ...envelope, type: z.literal("withdraw") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
+  /** Terminal output was stored that somebody agreed to send. */
+  z.strictObject({ ...envelope, type: z.literal("logged") }),
+  /** Also sends the terminal output of a shared session, from now on. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("upload"),
+    /** A run that Matka manages. */
+    run: z.uuid(),
+    destination: destinationSchema,
+  }),
+  /** Deletes what was not sent yet. What the server has stays there. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("unupload"),
+    run: z.uuid(),
+  }),
+  z.strictObject({
+    ...envelope,
+    type: z.literal("activity"),
+    /** The last entry that the caller has. */
+    after: z.int().nonnegative(),
+  }),
+  /** Refused while sessions are tracked, unless `force` is set. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("stop"),
+    /** Another daemon takes over at once. */
+    handover: z.boolean(),
+    force: z.boolean(),
+  }),
   z.strictObject({
     ...envelope,
     type: z.literal("events"),
@@ -295,6 +370,22 @@ export const remoteStatusSchema = z.strictObject({
   /** `closed` is normal while nothing waits. */
   connection: z.enum(["closed", "connecting", "open", "refused"]),
 });
+export const logStatusSchema = z.strictObject({
+  /**
+   * `absent`: this version cannot send terminal output. `delayed`: the server
+   * did not confirm several times. Everything stays stored meanwhile.
+   */
+  state: z.enum(["absent", "offline", "ready", "delayed", "storage"]),
+  streams: z.int().nonnegative(),
+  /** Refused by the server for good. */
+  blocked: z.int().nonnegative(),
+  records: z.int().nonnegative(),
+  bytes: z.int().nonnegative(),
+  /** Bytes that found no space and are marked as missing. */
+  lost: z.int().nonnegative(),
+  persistedAt: time.nullable(),
+});
+export type LogStatus = z.infer<typeof logStatusSchema>;
 export type RemoteStatus = z.infer<typeof remoteStatusSchema>;
 
 export const localResults = {
@@ -316,13 +407,25 @@ export const localResults = {
   }),
   await: z.strictObject({ decision: interventionDecisionSchema.nullable() }),
   handed: z.strictObject({}),
+  logged: z.strictObject({}),
+  upload: z.strictObject({ changed: z.boolean() }),
+  unupload: z.strictObject({ changed: z.boolean() }),
   withdraw: z.strictObject({ runs: z.int().nonnegative() }),
   status: z.strictObject({
     startedAt: time,
+    mode: daemonModeSchema,
     sessions: z.int().nonnegative(),
     tracked: z.int().nonnegative(),
     sync: syncStatusSchema,
     remote: remoteStatusSchema,
+    logs: logStatusSchema,
+  }),
+  activity: z.strictObject({
+    entries: z.array(activitySchema).max(MAX_ACTIVITY),
+  }),
+  stop: z.strictObject({
+    mode: daemonModeSchema,
+    projectNames: z.boolean(),
   }),
   events: z.strictObject({
     session: sessionViewSchema,
@@ -337,7 +440,7 @@ export const localErrorCodeSchema = z.enum([
   ...["unsupported_version", "invalid_request", "too_large", "internal"],
   ...["not_found", "ambiguous", "not_live", "not_tracked", "limit_reached"],
   ...["not_paired", "destination_changed", "storage_failed"],
-  ...["not_shared", "unreachable"],
+  ...["not_shared", "unreachable", "in_use", "not_kept", "unavailable"],
 ] as const);
 export type LocalErrorCode = z.infer<typeof localErrorCodeSchema>;
 

@@ -38,6 +38,7 @@ test("registry, argument validation and safe errors are shared across entry poin
     "login",
     "status",
     "logout",
+    ...["daemon", "detach", "run", "attach", "stop", "logs"],
     "sessions",
     "track",
     "untrack",
@@ -58,6 +59,7 @@ test("registry, argument validation and safe errors are shared across entry poin
   expect(suggestions("/lo", context).map((item) => item.name)).toEqual([
     "login",
     "logout",
+    "logs",
   ]);
   const direct = { ...context, mode: "direct" } as const;
   expect(await execute(parseLine(" /STATUS "), context)).toEqual(
@@ -226,4 +228,48 @@ test("login arguments are validated once for both entry points", async () => {
   expect(
     (await execute(["login", "--server", "https://a.example"], context)).code,
   ).toBe(0);
+});
+
+test("shows what the daemon reports, also in a narrow terminal", async () => {
+  const at = "2026-01-02T03:04:05.000Z";
+  const base = { agent: "codex", sessionId: "s-0000000a", at } as const;
+  const daemon = {
+    request: (type: string) =>
+      Promise.resolve(
+        type === "status"
+          ? {
+              ...{ startedAt: at, mode: "detached", sessions: 2, tracked: 1 },
+              sync: { state: "off", shared: 0, blocked: 0, queued: 0 },
+              remote: { state: "off", sessions: 0, waiting: 0 },
+              logs: { state: "absent", streams: 0, blocked: 0 },
+            }
+          : {
+              entries: [
+                {
+                  ...{ ...base, n: 1, status: "idle" },
+                  what: { kind: "discovered" },
+                },
+                {
+                  ...{ ...base, n: 2, status: "working" },
+                  what: {
+                    ...{ kind: "event", type: "tool.started", seq: 7 },
+                    hook: "PreToolUse",
+                  },
+                },
+              ],
+            },
+      ),
+  } as unknown as NonNullable<Context["daemon"]>;
+  const ui = render(<App context={{ ...context, daemon }} machine />);
+  await vi.waitFor(() => {
+    expect(ui.lastFrame()).toMatch(/in the background\. 2 seen, 1\s+tracked/u);
+  });
+  expect(ui.lastFrame()).toContain("03:04:05  Codex 0000000a  session seen");
+  expect(ui.lastFrame()).toContain("tool.started  #7  PreToolUse");
+  ui.unmount();
+
+  const silent = render(<App context={context} machine />);
+  await vi.waitFor(() => {
+    expect(silent.lastFrame()).toContain("nothing is monitored");
+  });
 });

@@ -6,7 +6,7 @@ const projects = JSON.parse(
     encoding: "utf8",
   }),
 );
-for (const app of ["cli", "desktop", "mobile", "web", "server"]) {
+for (const app of ["cli", "desktop", "mobile", "web", "server", "worker"]) {
   const name = "@matka/" + app;
   const dir = "apps/" + app;
   const pkg = JSON.parse(readFileSync(dir + "/package.json", "utf8"));

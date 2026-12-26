@@ -10,29 +10,33 @@ Every procedure of the dashboard's API with its MCP tool, or the reason why ther
 
 ## Procedures
 
-| Procedure              | Service method                | MCP                                                                            |
-| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------ |
-| `health`               | `health`                      | Not offered. It is public                                                      |
-| `deviceAuth.lookup`    | `DeviceAuthService.lookup`    | Human-only. Pairing gives a machine its credential                             |
-| `deviceAuth.approve`   | `DeviceAuthService.approve`   | Human-only                                                                     |
-| `deviceAuth.deny`      | `DeviceAuthService.deny`      | Human-only                                                                     |
-| `devices.list`         | `DeviceService.list`          | Tools `list_devices`, `get_device`                                             |
-| `devices.revoke`       | `DeviceService.revoke`        | Human-only. It ends sharing for everyone                                       |
-| `sessions.list`        | `SessionService.list`         | Tool `list_sessions`                                                           |
-| `sessions.get`         | `SessionService.get`          | Tool `get_session`                                                             |
-| `sessions.events`      | `SessionService.events`       | Tool `list_session_events`                                                     |
-| `interventions.list`   | `InterventionService.list`    | Tool `list_pending_inputs`, open ones only                                     |
-| `interventions.get`    | `InterventionService.get`     | Tool `get_pending_input`                                                       |
-| `interventions.decide` | `InterventionService.decide`  | Tools `reply_to_input`, `approve_input`, `deny_input`, each with its own scope |
-| `interventions.audit`  | `InterventionService.audit`   | Not offered. It names everything the account ever decided                      |
-| `connections.list`     | `McpConnectionService.list`   | Human-only. An agent sees itself with `get_connection`                         |
-| `connections.create`   | `McpConnectionService.create` | Human-only                                                                     |
-| `connections.update`   | `McpConnectionService.update` | Human-only                                                                     |
-| `connections.revoke`   | `McpConnectionService.revoke` | Human-only                                                                     |
-| `connections.audit`    | `McpConnectionService.audit`  | Human-only                                                                     |
-| `messages.list`        | `MessageService.list`         | Tools `list_messages`, `get_message_status`                                    |
-| `messages.consent`     | `MessageService.consent`      | In `get_session_summary` as `acceptsMessages`                                  |
-| `messages.setConsent`  | `MessageService.setConsent`   | Human-only. An agent must not open a mailbox for itself                        |
+| Procedure                 | Service method                | MCP                                                                             |
+| ------------------------- | ----------------------------- | ------------------------------------------------------------------------------- |
+| `health`                  | `health`                      | Not offered. It is public                                                       |
+| `deviceAuth.lookup`       | `DeviceAuthService.lookup`    | Human-only. Pairing gives a machine its credential                              |
+| `deviceAuth.approve`      | `DeviceAuthService.approve`   | Human-only                                                                      |
+| `deviceAuth.deny`         | `DeviceAuthService.deny`      | Human-only                                                                      |
+| `devices.list`            | `DeviceService.list`          | Tools `list_devices`, `get_device`                                              |
+| `devices.revoke`          | `DeviceService.revoke`        | Human-only. It ends sharing for everyone                                        |
+| `sessions.list`           | `SessionService.list`         | Tool `list_sessions`                                                            |
+| `sessions.get`            | `SessionService.get`          | Tool `get_session`                                                              |
+| `sessions.events`         | `SessionService.events`       | Tool `list_session_events`                                                      |
+| `sessions.terminal`       | `TerminalService.read`        | Not offered. What an agent printed may contain secrets that were not recognized |
+| `sessions.removeTerminal` | `TerminalService.remove`      | Human-only. It deletes for good                                                 |
+| `sessions.logSettings`    | `TerminalService.settings`    | Not offered                                                                     |
+| `sessions.setLogSettings` | `TerminalService.setSettings` | Human-only. It is a person's consent                                            |
+| `interventions.list`      | `InterventionService.list`    | Tool `list_pending_inputs`, open ones only                                      |
+| `interventions.get`       | `InterventionService.get`     | Tool `get_pending_input`                                                        |
+| `interventions.decide`    | `InterventionService.decide`  | Tools `reply_to_input`, `approve_input`, `deny_input`, each with its own scope  |
+| `interventions.audit`     | `InterventionService.audit`   | Not offered. It names everything the account ever decided                       |
+| `connections.list`        | `McpConnectionService.list`   | Human-only. An agent sees itself with `get_connection`                          |
+| `connections.create`      | `McpConnectionService.create` | Human-only                                                                      |
+| `connections.update`      | `McpConnectionService.update` | Human-only                                                                      |
+| `connections.revoke`      | `McpConnectionService.revoke` | Human-only                                                                      |
+| `connections.audit`       | `McpConnectionService.audit`  | Human-only                                                                      |
+| `messages.list`           | `MessageService.list`         | Tools `list_messages`, `get_message_status`                                     |
+| `messages.consent`        | `MessageService.consent`      | In `get_session_summary` as `acceptsMessages`                                   |
+| `messages.setConsent`     | `MessageService.setConsent`   | Human-only. An agent must not open a mailbox for itself                         |
 
 ## Tools
 

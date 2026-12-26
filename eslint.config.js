@@ -41,8 +41,8 @@ export default [
   },
   {
     files: [
-      "packages/{adapters,client,db,logger,trpc}/test/**/*.ts",
-      "apps/{cli,server}/test/**/*.{ts,tsx}",
+      "packages/{adapters,client,db,logger,queue,trpc}/test/**/*.ts",
+      "apps/{cli,server,worker}/test/**/*.{ts,tsx}",
       "apps/web/**/*.test.tsx",
       "apps/mobile/test/**/*.{ts,tsx}",
       "scripts/agent-probe/{lab,test}/**/*.ts",
@@ -123,6 +123,30 @@ export default [
   layer(
     ["packages/trpc/src/**/*.ts"],
     ["hono", "hono/*", "@hono/*", "@matka/db", "winston", ...database],
+  ),
+  // Carries batches. It neither stores nor judges them.
+  layer(
+    ["packages/queue/src/**/*.ts"],
+    [
+      "@matka/*",
+      "!@matka/protocol",
+      "@clerk/*",
+      "winston",
+      ...transport,
+      ...database,
+    ],
+  ),
+  layer(
+    ["apps/worker/src/**/*.ts"],
+    [
+      "@matka/server/*",
+      "@clerk/*",
+      "winston",
+      "bullmq",
+      "ioredis",
+      ...transport,
+      ...database,
+    ],
   ),
   // Tools translate. Rules and data belong to the services.
   layer(

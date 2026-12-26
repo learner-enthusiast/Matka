@@ -15,4 +15,5 @@ export * from "./mcp-connection.model.ts";
 export * from "./message.model.ts";
 export type { Reader } from "./reader.ts";
 export * from "./session.model.ts";
+export * from "./transcript.model.ts";
 export * from "./user.model.ts";

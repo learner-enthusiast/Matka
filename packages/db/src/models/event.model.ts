@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
-import { events } from "../schema/index.ts";
+import { events, sessions } from "../schema/index.ts";
 import type { DatabaseExecutor } from "./executor.ts";
 
 export type EventRow = typeof events.$inferSelect;
@@ -15,6 +15,25 @@ export async function lastEventSeq(
     .from(events)
     .where(eq(events.sessionId, sessionId));
   return BigInt(row?.seq ?? 0);
+}
+
+/** Whether this device's run has this very event. */
+export async function hasDeviceEvent(
+  db: DatabaseExecutor,
+  target: { deviceId: string; runId: string; eventId: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .innerJoin(sessions, eq(events.sessionId, sessions.id))
+    .where(
+      and(
+        eq(events.id, target.eventId),
+        eq(events.sessionId, target.runId),
+        eq(sessions.deviceId, target.deviceId),
+      ),
+    );
+  return rows.length > 0;
 }
 
 export function listEventRange(

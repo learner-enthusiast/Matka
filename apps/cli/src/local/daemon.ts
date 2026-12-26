@@ -17,12 +17,21 @@ import {
   type LocalResponse,
   type LocalResult,
   type LocalRequestType,
+  type AgentKind,
+  type DaemonMode,
+  type HookName,
+  type Observation,
+  type SessionEvent,
   type SessionView,
 } from "@matka/protocol";
 import { z } from "zod";
 import { createApi } from "../auth/api.ts";
 import { RemoteAnswers, type RemoteOptions } from "../remote/answers.ts";
+import { TerminalLogs, type LogOptions } from "../logs/service.ts";
+import { Runs } from "../runtime/runs.ts";
+import { logAccount } from "../logs/store.ts";
 import { Sharing, type SharingOptions } from "../sync/sharing.ts";
+import { ActivityFeed } from "./activity.ts";
 import { ensurePrivateDirectory, errorCode, StorageError } from "./files.ts";
 import { encodeFrame, FrameDecoder, FrameTooLarge } from "./frames.ts";
 import { endpoint, type Endpoint } from "./transport.ts";
@@ -33,21 +42,27 @@ const IDLE_MS = 2_000;
 const OWNERSHIP_CHECK_MS = 2_000;
 /** How long a normal stop waits for the server. */
 const FLUSH_MS = 2_000;
+/** For the answer to whoever asked the daemon to stop. */
+const FAREWELL_MS = 20;
 
 export type DaemonOptions = {
   home: string;
   keepProjectNames?: boolean;
+  mode?: DaemonMode;
   registry?: SessionRegistry;
   idleMs?: number;
   sharing?: SharingOptions;
   remote?: RemoteOptions;
+  logs?: LogOptions;
 };
 export type Daemon = {
   socket: string;
   /** Settles when the daemon has stopped, whatever the reason. */
-  closed: Promise<"stopped" | "displaced">;
+  closed: Promise<Ending>;
   close: () => Promise<void>;
 };
+/** `displaced`: its socket is gone. `replaced`: another daemon takes over. */
+export type Ending = "stopped" | "displaced" | "replaced";
 
 /**
  * Keeps the connection open for a slow answer. The signal fires when the
@@ -55,43 +70,120 @@ export type Daemon = {
  */
 type Hold = () => AbortSignal;
 
-function handler(
-  registry: SessionRegistry,
-  sharing: Sharing,
-  remote: RemoteAnswers,
-) {
+type Parts = {
+  registry: SessionRegistry;
+  sharing: Sharing;
+  remote: RemoteAnswers;
+  /** Absent when their file cannot be used. Then no run is recognized. */
+  runs: Runs | undefined;
+  logs: TerminalLogs;
+  feed: ActivityFeed;
+  /** The event that the registry stored last, if any. */
+  takeEvent: () =>
+    { event: SessionEvent; hook: HookName | undefined } | undefined;
+  mode: DaemonMode;
+  projectNames: boolean;
+  stop: (reason: Ending) => void;
+};
+
+function handler(parts: Parts) {
+  const { registry, sharing, remote, runs, logs, feed, mode, projectNames } =
+    parts;
   const startedAt = new Date().toISOString();
+  const withRun = (session: SessionView): SessionView => {
+    const run = runs?.of(session.agent, session.sessionId);
+    if (!run) return session;
+    const { id: runId, generation } = run;
+    return { ...session, managed: { runId, generation } };
+  };
   const decorate = (session: SessionView) =>
-    remote.decorate(sharing.decorate(session));
+    withRun(remote.decorate(sharing.decorate(session)));
+  const follow = (change: Change) => {
+    if (change.changed)
+      feed.tracking(change.session, change.session.tracking !== null);
+    return change;
+  };
+  /** For a session that is known to be over without having said so. */
+  const close = (session: { agent: AgentKind; sessionId: string }) => {
+    const open = registry
+      .list()
+      .some(
+        ({ agent, sessionId, status }) =>
+          agent === session.agent &&
+          sessionId === session.sessionId &&
+          status !== "ended",
+      );
+    if (!open) return;
+    const occurredAt = new Date().toISOString();
+    const event = { type: "session.ended" } as const;
+    observe(randomUUID(), { ...session, occurredAt, event });
+  };
+  /** Everything that follows from one report of a hook. */
+  const observe = (id: string, observation: Observation) => {
+    registry.observe(id, observation);
+    const { agent, sessionId } = observation;
+    const selector = { agent, id: sessionId };
+    const stored = parts.takeEvent();
+    let view: SessionView;
+    try {
+      view = registry.get(selector);
+    } catch (error) {
+      // There was no room for another session.
+      if (error instanceof TrackingError) return;
+      throw error;
+    }
+    feed.seen(view);
+    if (stored) feed.event(view, stored.event, stored.hook);
+    // Whoever starts an agent with Matka has chosen this very session.
+    const { managedRun } = observation;
+    const before = managedRun ? runs?.get(managedRun) : undefined;
+    if (runs?.bind(observation) === "bound") {
+      if (before?.sessionOpen && before.session)
+        close({ agent, sessionId: before.session });
+      try {
+        follow(registry.track(selector));
+      } catch (error) {
+        if (!(error instanceof TrackingError)) throw error;
+      }
+    }
+  };
   const decorated = (change: Change) => ({
     ...change,
     session: decorate(change.session),
   });
-  return async (
+  /** An agent that was killed says nothing, but its launcher saw it end. */
+  const closeAbandoned = () => {
+    for (const session of runs?.takeAbandoned() ?? []) close(session);
+  };
+  const handle = async (
     request: LocalRequest,
     hold: Hold,
   ): Promise<LocalResult<LocalRequestType>> => {
     switch (request.type) {
       case "observe":
-        registry.observe(request.id, request.observation);
+        observe(request.id, request.observation);
         return {};
       case "control":
         return decorated(
-          registry.control(request.id, request.action, request.observation),
+          follow(
+            registry.control(request.id, request.action, request.observation),
+          ),
         );
       case "sessions":
         return {
           sessions: registry.list().map(decorate),
         };
       case "track":
-        return decorated(registry.track(request.selector));
+        return decorated(follow(registry.track(request.selector)));
       case "untrack":
-        return registry.untrack(request.selector);
+        return follow(registry.untrack(request.selector));
       case "share":
         return sharing.share(registry, request.selector, request.destination);
       case "unshare": {
         const { tracking } = registry.get(request.selector);
         if (tracking) remote.revoke(tracking.runId, "sharing_ended");
+        const shared = tracking && sharing.sharedRun(tracking.runId);
+        if (shared) logs.withdraw(shared);
         return sharing.unshare(registry, request.selector);
       }
       case "remote":
@@ -99,7 +191,7 @@ function handler(
       case "unremote":
         return remote.disable(registry, request.selector);
       case "ask":
-        registry.observe(request.id, request.observation);
+        observe(request.id, request.observation);
         return remote.ask(registry, request.observation, request.request);
       case "await":
         return { decision: await remote.wait(request.interventionId, hold()) };
@@ -108,24 +200,61 @@ function handler(
         return {};
       case "withdraw":
         remote.withdraw();
+        logs.withdrawAll();
         return sharing.withdraw();
       case "status":
         return {
-          ...{ startedAt, ...registry.counts() },
+          ...{ startedAt, mode, ...registry.counts() },
           ...{ sync: sharing.status(), remote: remote.status() },
+          logs: logs.status(),
         };
+      case "logged":
+        logs.wake();
+        return {};
+      case "upload": {
+        if (!logs.canSend) throw new TrackingError("unavailable");
+        const run = runs?.get(request.run);
+        if (!run?.session || !run.sessionOpen)
+          throw new TrackingError("not_found");
+        const selector = { agent: run.agent, id: run.session };
+        const { tracking } = registry.get(selector);
+        const shared = tracking && sharing.sharedRun(tracking.runId);
+        if (!shared) throw new TrackingError("not_shared");
+        const { generation } = run;
+        const account = logAccount(request.destination);
+        const consent = { run: run.id, generation, shared, account };
+        if (!logs.agree(consent)) throw new TrackingError("not_kept");
+        return { changed: true };
+      }
+      case "unupload":
+        return { changed: logs.withdrawRun(request.run) };
+      case "activity":
+        return { entries: feed.after(request.after) };
+      case "stop": {
+        const { handover, force } = request;
+        // Tracking and open questions live in this process only.
+        const busy =
+          registry.counts().tracked > 0 || remote.status().waiting > 0;
+        if (busy && !force) throw new TrackingError("in_use");
+        setTimeout(() => {
+          parts.stop(handover ? "replaced" : "stopped");
+        }, FAREWELL_MS);
+        return { mode, projectNames };
+      }
       case "events":
         return registry.events(request.selector, request.limit);
     }
   };
+  return { handle, closeAbandoned };
 }
+type Handle = ReturnType<typeof handler>["handle"];
 
 const head = z.looseObject({ v: z.unknown(), id: z.unknown() });
 
 /** Answers one frame. Never throws, and never repeats the input. */
 async function answer(
   frame: string,
-  handle: ReturnType<typeof handler>,
+  handle: Handle,
   hold: Hold,
 ): Promise<LocalResponse> {
   const v = LOCAL_PROTOCOL_VERSION;
@@ -154,11 +283,7 @@ async function answer(
   }
 }
 
-function serve(
-  socket: Socket,
-  handle: ReturnType<typeof handler>,
-  idleMs: number,
-) {
+function serve(socket: Socket, handle: Handle, idleMs: number) {
   const decoder = new FrameDecoder(MAX_REQUEST_BYTES);
   // An absolute deadline, so a slow trickle cannot hold a connection open.
   let deadline = setTimeout(() => socket.destroy(), idleMs);
@@ -327,14 +452,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const place: Endpoint = endpoint(options.home);
   await ensurePrivateDirectory(options.home);
   await ensurePrivateDirectory(place.directory);
-  let handle: ReturnType<typeof handler>;
+  let parts: ReturnType<typeof handler>;
   let sharing: Sharing | undefined;
   let remote: RemoteAnswers | undefined;
+  let runs: Runs | undefined;
+  let logs: TerminalLogs | undefined;
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
-    serve(socket, handle, options.idleMs ?? IDLE_MS);
+    serve(socket, parts.handle, options.idleMs ?? IDLE_MS);
   });
   server.maxConnections = MAX_CONNECTIONS;
   await withStartLock(place.lock, async () => {
@@ -351,6 +478,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       ...options.remote,
     });
     remote = answers;
+    try {
+      runs = new Runs(options.home);
+    } catch (error) {
+      if (!(error instanceof StorageError)) throw error;
+    }
+    const terminal = new TerminalLogs(options.home, runs, options.logs);
+    logs = terminal;
+    let latest: ReturnType<Parts["takeEvent"]>;
     const registry =
       options.registry ??
       new SessionRegistry({
@@ -358,32 +493,53 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         keepProjectNames: options.keepProjectNames ?? false,
         listener: {
           event: (...args) => {
+            latest = { event: args[0], hook: args[2] };
             share.listener.event(...args);
             answers.listener.event(...args);
           },
           ended: (...args) => {
             // No answer may arrive for a run that just ended.
             answers.listener.ended(...args);
+            const [runId, reason] = args;
+            const shared = share.sharedRun(runId);
+            if (shared && reason === "untracked") terminal.withdraw(shared);
+            else if (shared) terminal.complete(shared);
             share.listener.ended(...args);
           },
         },
       });
     answers.connect(registry);
-    handle = handler(registry, share, answers);
+    parts = handler({
+      ...{ registry, sharing: share, remote: answers, runs },
+      logs: terminal,
+      feed: new ActivityFeed(),
+      takeEvent: () => {
+        const event = latest;
+        latest = undefined;
+        return event;
+      },
+      mode: options.mode ?? "foreground",
+      projectNames: options.keepProjectNames ?? false,
+      stop,
+    });
   });
   server.on("error", () => undefined);
 
   const own = inode(place.socket);
-  let finish: (reason: "stopped" | "displaced") => void = () => undefined;
-  const closed = new Promise<"stopped" | "displaced">((resolve) => {
+  let finish: (reason: Ending) => void = () => undefined;
+  const closed = new Promise<Ending>((resolve) => {
     finish = resolve;
   });
   // If the socket file is gone or replaced, no client can reach this process.
   const watch = setInterval(() => {
     if (inode(place.socket) !== own) stop("displaced");
+    else {
+      parts.closeAbandoned();
+      logs?.check();
+    }
   }, OWNERSHIP_CHECK_MS);
   let stopping = false;
-  function stop(reason: "stopped" | "displaced") {
+  function stop(reason: Ending) {
     if (stopping) return;
     stopping = true;
     clearInterval(watch);
@@ -402,8 +558,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   }
   const finished = closed.then(async (reason) => {
     // A daemon that was replaced leaves delivery to its successor.
-    const flushMs = reason === "stopped" ? FLUSH_MS : 0;
+    const flushMs = reason === "displaced" ? 0 : FLUSH_MS;
     await Promise.all([remote?.stop(flushMs), sharing?.stop(flushMs)]);
+    logs?.stop();
+    runs?.close();
     return reason;
   });
   return {

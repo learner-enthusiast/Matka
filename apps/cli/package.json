@@ -27,6 +27,7 @@
     "@matka/adapters": "workspace:*",
     "@matka/core": "workspace:*",
     "@matka/protocol": "workspace:*",
+    "@xterm/headless": "6.0.0",
     "ink": "8.0.0",
     "react": "19.3.1",
     "ws": "^8.23.4",

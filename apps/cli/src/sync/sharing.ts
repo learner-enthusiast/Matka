@@ -157,6 +157,12 @@ export class Sharing {
     return { session, changed: runs.length > 0 };
   }
 
+  /** The server's ID for a tracking run that is shared now. */
+  sharedRun(tracked: string): string | undefined {
+    const summary = this.outbox?.summary(tracked);
+    return summary?.state === "active" ? summary.runId : undefined;
+  }
+
   /** For logout. The server ends the runs when it revokes the credential. */
   withdraw() {
     const runs = this.usable().clear();

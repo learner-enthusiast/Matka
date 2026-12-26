@@ -26,6 +26,7 @@
     "@matka/logger": "workspace:*",
     "@matka/mcp": "workspace:*",
     "@matka/protocol": "workspace:*",
+    "@matka/queue": "workspace:*",
     "@matka/services": "workspace:*",
     "@matka/trpc": "workspace:*",
     "@trpc/server": "^11",

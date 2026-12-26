@@ -26,8 +26,10 @@ type Options = {
 
 /** Arguments for bwrap. See launch.ts for what the namespace guarantees. */
 export function namespace(options: Options): string[] {
+  // sshd would give terminals to a group that does not exist in here.
+  const groups = process.env["LAB_SSH"] ? [] : ["group"];
   const etc = [
-    ...["alternatives", "group", "hosts", "ld.so.cache", "ld.so.conf"],
+    ...["alternatives", ...groups, "hosts", "ld.so.cache", "ld.so.conf"],
     ...["ld.so.conf.d", "localtime", "nsswitch.conf", "passwd", "ssl"],
   ]
     .map((name) => join("/etc", name))
@@ -41,12 +43,21 @@ export function namespace(options: Options): string[] {
       ? ["--ro-bind", dirname(dirname(binary)), `${home}/agents/codex`]
       : ["--ro-bind", binary, `${home}/agents/${name}/bin/${name}`],
   );
-  const path = Object.keys(agents).map((name) => `${home}/agents/${name}/bin`);
+  // A directory with bin/tmux, for systems that do not have it installed.
+  const tmux = process.env["LAB_TMUX"];
+  if (tmux) mounts.push("--ro-bind", resolve(tmux), `${home}/agents/tmux`);
+  // An unpacked OpenSSH server, likewise.
+  const ssh = process.env["LAB_SSH"];
+  if (ssh) mounts.push("--ro-bind", resolve(ssh), `${home}/ssh`);
+  const path = [...Object.keys(agents), ...(tmux ? ["tmux"] : [])].map(
+    (name) => `${home}/agents/${name}/bin`,
+  );
   const env = {
     HOME: home,
     LAB_ROOT: home,
     LANG: "C.UTF-8",
     PATH: [...path, `${node}/bin`, "/usr/bin", "/bin"].join(":"),
+    ...(ssh ? { LAB_SSH_ROOT: `${home}/ssh` } : {}),
     ...options.env,
   };
   return [
