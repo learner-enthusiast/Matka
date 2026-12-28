@@ -9,13 +9,18 @@ import {
   type BatchRequest,
 } from "@matka/protocol";
 import fc from "fast-check";
-import { LogDelivery } from "../../../../../apps/cli/src/logs/delivery.ts";
-import {
-  digestOf,
-  LogStore,
-  type LogLimits,
-} from "../../../../../apps/cli/src/logs/store.ts";
+import type { LogLimits } from "../../../../../apps/cli/src/logs/store.ts";
 import { check, same, type Family } from "../../family.ts";
+
+// The compiled CLI, exactly as it is installed.
+const dist = (path: string) =>
+  new URL(`../../../../../apps/cli/dist/${path}`, import.meta.url).href;
+const { LogDelivery } = (await import(
+  dist("logs/delivery.js")
+)) as typeof import("../../../../../apps/cli/src/logs/delivery.ts");
+const { digestOf, LogStore } = (await import(
+  dist("logs/store.js")
+)) as typeof import("../../../../../apps/cli/src/logs/store.ts");
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

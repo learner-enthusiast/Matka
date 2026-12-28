@@ -24,7 +24,10 @@ export function OutputScreen({ id }: { id: string }) {
   const cursor = useRef<string>(undefined);
   const list = useRef<FlatList<OutputLine>>(null);
   const atEnd = useRef(true);
-  const offset = useRef(0);
+  /** The height of everything, and how far down the screen reaches. */
+  const height = useRef(0);
+  const reached = useRef(0);
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     let closed = false;
@@ -38,6 +41,22 @@ export function OutputScreen({ id }: { id: string }) {
       made.dispose();
     };
   }, [id]);
+  // The new height is known here before Android has it, which then stops at the
+  // old end. So this goes on until the end was really reached.
+  const toEnd = (tries = 10) => {
+    clearTimeout(again.current);
+    if (!atEnd.current) return;
+    list.current?.scrollToEnd({ animated: false });
+    again.current = setTimeout(() => {
+      if (tries && reached.current < height.current - 1) toEnd(tries - 1);
+    }, 50);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(again.current);
+    },
+    [],
+  );
   // Out of sight or paused nothing is sent. Going on starts where it stopped.
   const following = awake && focused && !paused;
   useEffect(() => {
@@ -103,17 +122,13 @@ export function OutputScreen({ id }: { id: string }) {
       initialNumToRender={60}
       onScroll={({ nativeEvent }) => {
         const { contentSize, contentOffset, layoutMeasurement } = nativeEvent;
-        const left =
-          contentSize.height - contentOffset.y - layoutMeasurement.height;
-        // Only a person scrolls up. New lines make the way down longer too.
-        if (left < 60) atEnd.current = true;
-        else if (contentOffset.y < offset.current) atEnd.current = false;
-        offset.current = contentOffset.y;
+        reached.current = contentOffset.y + layoutMeasurement.height;
+        atEnd.current = contentSize.height - reached.current < 60;
       }}
       // Stays at the end while the person is there, and nowhere else.
-      onContentSizeChange={() => {
-        if (following && atEnd.current && lines.length)
-          list.current?.scrollToEnd({ animated: false });
+      onContentSizeChange={(_width, now) => {
+        height.current = now;
+        if (following && lines.length) toEnd();
       }}
       ListHeaderComponent={
         <View className="gap-3 border-b border-border p-4">

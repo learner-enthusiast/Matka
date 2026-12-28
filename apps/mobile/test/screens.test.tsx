@@ -495,17 +495,22 @@ describe("following terminal output", () => {
       },
     });
     await screen.findByText("line");
+    const later = () => act(() => new Promise((done) => setTimeout(done, 200)));
     await scroll(400, 1_000);
-    // Much arrives at once, and the list says where it was before it moved.
-    await scroll(400, 1_500);
     toEnd.mockClear();
     await grow(1_500);
-    expect(toEnd).toHaveBeenCalled();
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    // Android did not have the new height yet, and stopped at the old end.
+    await later();
+    expect(toEnd.mock.calls.length).toBeGreaterThan(1);
     await scroll(900, 1_500);
+    toEnd.mockClear();
+    await later();
+    expect(toEnd).not.toHaveBeenCalled();
     // The person looks at something further up.
     await scroll(500, 1_500);
-    toEnd.mockClear();
     await grow(1_800);
+    await later();
     expect(toEnd).not.toHaveBeenCalled();
     // Back at the end, it goes on.
     await scroll(1_200, 1_800);

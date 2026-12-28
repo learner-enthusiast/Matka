@@ -10,17 +10,19 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentKind, Observation } from "@matka/protocol";
 import fc from "fast-check";
-import { Runs } from "../../../../../apps/cli/src/runtime/runs.ts";
-import {
-  end,
-  findTmux,
-  host,
-  isAlive,
-  socketFor,
-  type Tmux,
-} from "../../../../../apps/cli/src/runtime/tmux.ts";
+import type { Tmux } from "../../../../../apps/cli/src/runtime/tmux.ts";
 import { until } from "../../../../../apps/server/test/helpers/device.ts";
 import { check, same, type Family } from "../../family.ts";
+
+// The compiled CLI, exactly as it is installed.
+const dist = (path: string) =>
+  new URL(`../../../../../apps/cli/dist/${path}`, import.meta.url).href;
+const { Runs } = (await import(
+  dist("runtime/runs.js")
+)) as typeof import("../../../../../apps/cli/src/runtime/runs.ts");
+const { end, findTmux, host, isAlive, socketFor } = (await import(
+  dist("runtime/tmux.js")
+)) as typeof import("../../../../../apps/cli/src/runtime/tmux.ts");
 
 const some = <T extends string>(...values: T[]) => fc.constantFrom(...values);
 const index = (max: number) => fc.nat({ max });

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startPostgres } from "./postgres.ts";
+import { startRedis } from "./redis.ts";
 
 /**
  * Checks the campaign itself: each family must notice a deliberate defect.
@@ -203,6 +204,40 @@ const defects: readonly Defect[] = [
       to: "void ([name, oauthApplicationId],",
     },
   },
+  {
+    ...{ family: "runs", what: "an agent's own agent takes over its run" },
+    file: "apps/cli/dist/runtime/runs.js",
+    ...{ from: "(run.sessionOpen && !replaces)", to: "false" },
+  },
+  {
+    ...{ family: "output", what: "output is deleted before it is stored" },
+    file: "apps/cli/dist/logs/delivery.js",
+    ...{
+      from: "store.accepted(id, digest)",
+      to: "store.persisted(id, digest)",
+    },
+  },
+  {
+    ...{ family: "queue", what: "output is stored after a person said no" },
+    file: "packages/services/dist/batch.service.js",
+    ...{ from: "!terminalOutput || isWithdrawn(run)", to: "false" },
+  },
+  {
+    ...{ family: "upgrade", what: "a ticket works twice" },
+    file: "packages/services/dist/utils/live-tickets.js",
+    ...{ from: "this.waiting.delete(key);", to: "" },
+  },
+  {
+    ...{ family: "lifetime", what: "deleted output stays after a break" },
+    file: "packages/services/dist/terminal.service.js",
+    from: "row?.seq === seq && !readEntry(row.content).removed",
+    to: "true",
+  },
+  {
+    ...{ family: "prompts", what: "an agent sends what it may only answer" },
+    file: "packages/services/dist/intervention.service.js",
+    ...{ from: '"matka:prompts:send"', to: '"matka:inputs:reply"' },
+  },
 ];
 
 const only = process.argv.slice(2);
@@ -217,6 +252,10 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.exitCode = 1;
   });
 const postgres = await startPostgres("sensitivity");
+const redis = await startRedis("sensitivity").catch((error: unknown) => {
+  postgres.remove();
+  throw error;
+});
 const scratch = mkdtempSync(join(tmpdir(), "matka-gate-run-"));
 const results: object[] = [];
 try {
@@ -242,6 +281,7 @@ try {
             ...{ PATH: process.env["PATH"], HOME: process.env["HOME"] },
             ...{ TMPDIR: temporary, NODE_NO_WARNINGS: "1" },
             MATKA_TEST_DATABASE_URL: postgres.url,
+            MATKA_TEST_REDIS_URL: redis.url,
             // The first failure is enough here.
             GATE_NO_SHRINK: "1",
           },
@@ -277,6 +317,7 @@ try {
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
+  redis.remove();
   postgres.remove();
 }
 if (!only.length && !stopping.signal.aborted)

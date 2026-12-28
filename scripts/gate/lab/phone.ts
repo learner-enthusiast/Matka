@@ -199,13 +199,21 @@ export class Phone {
       ...[x, String(Math.round(height * to)), "300"],
     );
   }
-  /** Scrolls down until it is there, and fully above the bottom bar. */
+  /**
+   * Scrolls down until it is there, and fully above the bottom bar. At the end
+   * it turns around, because words can appear above after they were passed.
+   */
   async reach(match: Match): Promise<Node> {
-    for (let i = 0; i < 25; i++) {
+    let isDown = true;
+    let before = "";
+    for (let i = 0; i < 40; i++) {
       const found = await this.find(match);
       if (found && found.box.bottom < this.size().height * 0.915) return found;
-      this.swipe(true);
+      this.swipe(isDown);
       await sleep(500);
+      const now = JSON.stringify((await this.screen()).map(({ box }) => box));
+      if (now === before) isDown = !isDown;
+      before = now;
     }
     throw new Error("Not reached by scrolling: " + String(match));
   }
