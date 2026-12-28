@@ -145,7 +145,8 @@ export function sanitize(value: unknown): unknown {
     .replaceAll(resolve(import.meta.dirname, "../../.."), "/repo")
     .replaceAll(process.execPath, "/node")
     .replace(/\/lab\/work\/x\w{6}/gu, "/synthetic")
-    .replace(/-home-lab-work-x\w{6}-project/gu, "-synthetic-project")
+    .replace(/home-lab-work-x\w{6}-project/gu, "synthetic-project")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu, "person@example.com")
     .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, "2000-01-01T00:00:00.000Z")
     .replace(/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d/gu, "2000-01-01T00-00-00")
     .replace(/\/20\d\d\/\d\d\/\d\d\//gu, "/2000/01/01/");
@@ -158,6 +159,8 @@ type Experiment = () => Promise<Json>;
 export async function runLab(
   experiments: Record<string, Experiment>,
   payloads: () => unknown,
+  /** As the program says in here, where it may not be the one outside. */
+  version?: string,
 ) {
   const names = process.argv.slice(2);
   const direct = process.env["LAB_DIRECT"] === "1";
@@ -181,7 +184,7 @@ export async function runLab(
     }
   writeFileSync(
     join(labRoot, "out/report.json"),
-    JSON.stringify(sanitize({ results, payloads: payloads() })),
+    JSON.stringify(sanitize({ results, payloads: payloads(), version })),
   );
   // Agents killed mid-turn may leave children; the namespace ends with us.
   process.exit(0);

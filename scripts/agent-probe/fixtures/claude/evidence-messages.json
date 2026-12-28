@@ -1,0 +1,25 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "steerAfterTool": {
+      "reachedModel": true,
+      "framing": "d\":\"echo synthetic\",\"description\":\"Lab step\"}}]},{\"role\":\"user\",\"content\":[{\"tool_use_id\":\"toolu_lab_1\",\"type\":\"tool_result\",\"content\":\"synthetic\",\"is_error\":false}]},{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"PostToolUse:Bash hook additional context: STEER-TOOL use the other file\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"system\"",
+      "sequence": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop"
+      ]
+    },
+    "steerAtStop": {
+      "reachedModel": true,
+      "framing": "g changes on the current branch\\n\\nToday's date is 2026-12-28.\",\"output_config\":{\"effort\":\"medium\"}},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nStop hook additional context: STEER-STOP also check the tests\\n</system-reminder>\",\"cache_control\":{\"type\":\"ep",
+      "stopActiveFlags": [false, true],
+      "resultsForOnePrompt": 1
+    }
+  }
+}

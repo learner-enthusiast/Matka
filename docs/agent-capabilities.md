@@ -1,6 +1,6 @@
 # Agent capabilities
 
-What Matka can rely on in Claude Code and Codex. Tested on 2026-12-25 with Claude Code 2.1.358 and codex-cli 0.180.0, on Linux x64 (Ubuntu 24.04). Repeat the lab after upgrading either agent.
+What Matka can rely on in Claude Code and Codex, and since 2026-12-28 in [four more agents](#other-agents). Claude Code and Codex were tested on 2026-12-25 with Claude Code 2.1.358 and codex-cli 0.180.0, on Linux x64 (Ubuntu 24.04). Repeat the lab after upgrading either agent.
 
 ## How to read this
 
@@ -31,6 +31,47 @@ Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](ht
 | Message to an idle session                   | Live, but framed as not from the user               | Live, only through a shared app-server | Codex only                          |
 
 Monitoring depends on none of the last three. They stay off until chosen for one session.
+
+## Other agents
+
+Matka finds, starts, resumes and tracks these five, and shares them with your account. It cannot answer them or send them anything. Checked on 2026-12-28, on Linux x64 only, in their own interfaces.
+
+| Agent           | Matka calls it | Version tested     | Status  | Model in the tests                   |
+| --------------- | -------------- | ------------------ | ------- | ------------------------------------ |
+| Grok Build      | `grok`         | 2.0.25             | Partial | Real, with the owner's sign-in       |
+| Cursor CLI      | `cursor`       | 2026.12.15-99da7c2 | Partial | Real, with the owner's sign-in       |
+| Antigravity CLI | `agy`          | 1.6.4              | Partial | Real, with the owner's sign-in       |
+| Copilot CLI     | `copilot`      | 1.0.114            | Partial | Scripted. No GitHub account was used |
+| Gemini CLI      | `gemini`       | 0.41.2             | Partial | Scripted. No Google account was used |
+
+"Partial" means that everything marked Yes below was seen with the real program, and that remote control is missing.
+
+| What                                     | Grok Build | Cursor CLI            | Copilot CLI       | Antigravity CLI   | Gemini CLI |
+| ---------------------------------------- | ---------- | --------------------- | ----------------- | ----------------- | ---------- |
+| Found when you start it yourself         | Yes        | Yes                   | With first prompt | With first prompt | Yes        |
+| Started by Matka, left and opened again  | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Resume by exact ID, never tracked before | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Resume keeps the same run and row        | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Prompts, tools and ends of turns         | Yes        | Yes, not in `--print` | Yes               | Yes               | Yes        |
+| Waiting for your permission is shown     | Yes        | No                    | Yes               | No                | Yes        |
+| Your interruption is shown               | Not tried  | Not tried             | Not tried         | No                | Not tried  |
+| Failed tools are told apart              | No         | Yes                   | No                | No                | No         |
+| The end of a session                     | Yes        | Yes                   | Yes               | Seen from outside | Yes        |
+| Output kept on this computer             | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Output sent to the server                | No         | No                    | No                | No                | No         |
+| Answers and messages from the dashboard  | No         | No                    | No                | No                | No         |
+| Earlier conversation imported            | No         | No                    | No                | No                | No         |
+
+- **Why no answers.** No hook was found that waits for exactly the question on the screen. Copilot's `permissionRequest` also runs for what Copilot allows by itself, and an answer would come before its own rules. Cursor's `beforeShellExecution` runs before every command.
+- **Why output stays here.** One terminal of these agents can show several sessions, also some that you never shared.
+- **What each one does not say** is printed by `matka doctor`, from the `limitations` of its adapter.
+- **Grok Build and Cursor CLI are separate programs here**, with separate histories, although their makers present them as one product family. A session of one is unknown to the other.
+- **Gemini CLI is an older program.** Google's newer one is Antigravity CLI. Whether your Google account may still use Gemini CLI was not tested. Matka never mixes their sessions.
+- **Antigravity CLI says little.** It has no hook for the end of a session, for a question, a refusal or an interruption. The hook tells Matka which program runs it, and Matka closes the session a few seconds after that program is gone. A subagent that reports back looks like another prompt.
+- **Antigravity's hooks file is shared** with Google's desktop app and editor. Matka ignores what those two and subagents report. One entry of the wrong shape would turn off every hook in that file, so setup writes each one in the shape that was seen to work, and a test checks it.
+- **Names are not proof.** `agent` could be any program, so it counts as Cursor only if it leads to Cursor's own file.
+- **Hooks of others.** Copilot, Cursor and Grok Build can read hooks that were written for Claude Code, and Copilot's payloads even look the same. Matka's hook ignores a call that carries the mark of another agent.
+- **The record** is [`capabilities.json`](../scripts/agent-probe/fixtures/capabilities.json). Matka may offer only what is `native` there, and tests compare the two. The evidence is next to it, in the folder of each agent.
 
 ## Identity
 

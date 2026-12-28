@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
+import type { HookFile } from "@matka/adapters";
+import { agentKindSchema } from "@matka/protocol";
 import { z } from "zod";
 import { StorageError } from "../local/files.ts";
 import type { InstalledHook } from "./agents.ts";
@@ -12,9 +14,33 @@ const groupSchema = z.custom<Group>(
     z.looseObject({ hooks: z.array(z.unknown()) }).safeParse(value).success,
 );
 
-/** Parses a settings file far enough to edit its hooks, or refuses. */
-export function parseSettings(text: string | undefined, path: string) {
-  if (text === undefined || !text.trim()) return { root: {}, hooks: {} };
+type Layout = HookFile["layout"];
+/** What Claude Code and Codex use. */
+const usual: Layout = { key: "hooks", events: "groups" };
+
+const hasGroups = ({ events, grouped = [] }: Layout, event: string) =>
+  events === "groups" || grouped.includes(event);
+/** By reference, so that the person's entries stay as they are. */
+const grouped = (entries: unknown) =>
+  Array.isArray(entries)
+    ? entries.map((entry: unknown) =>
+        object.safeParse(entry).success ? { hooks: [entry] } : entry,
+      )
+    : entries;
+
+/**
+ * Parses a settings file far enough to edit its hooks, or refuses. Handlers
+ * that are listed without groups are each put into one of their own here, and
+ * taken out again by `listed`.
+ */
+export function parseSettings(
+  text: string | undefined,
+  path: string,
+  layout: Layout = usual,
+) {
+  const { key, beside = [] } = layout;
+  if (text === undefined || !text.trim())
+    return { root: {}, hooks: {}, isOff: false };
   const refuse = (problem: string) =>
     new StorageError(`${path} ${problem}. Fix it and try again.`);
   let json: unknown;
@@ -25,12 +51,35 @@ export function parseSettings(text: string | undefined, path: string) {
   }
   const root = object.safeParse(json);
   if (!root.success) throw refuse("is not a JSON object");
+  const listedThere = object.safeParse(root.data[key] ?? {});
   const hooks = z
     .record(z.string(), z.array(groupSchema))
-    .safeParse(root.data["hooks"] ?? {});
-  if (!hooks.success) throw refuse("has hooks in an unknown format");
-  return { root: root.data, hooks: hooks.data };
+    .safeParse(
+      Object.fromEntries(
+        Object.entries(listedThere.data ?? {}).flatMap(([event, entries]) =>
+          beside.includes(event)
+            ? []
+            : [[event, hasGroups(layout, event) ? entries : grouped(entries)]],
+        ),
+      ),
+    );
+  if (!listedThere.success || !hooks.success)
+    throw refuse("has hooks in an unknown format");
+  return {
+    root: root.data,
+    hooks: hooks.data,
+    isOff: beside.includes("enabled") && listedThere.data["enabled"] === false,
+  };
 }
+const listed = (hooks: Hooks, layout: Layout): Json =>
+  Object.fromEntries(
+    Object.entries(hooks).map(([event, groups]) => [
+      event,
+      hasGroups(layout, event)
+        ? groups
+        : groups.flatMap(({ hooks: handlers }) => handlers),
+    ]),
+  );
 type Hooks = ReturnType<typeof parseSettings>["hooks"];
 
 const handlersOf = (hooks: Hooks, event: string) =>
@@ -52,7 +101,7 @@ function isEdited(item: unknown, { event, handler }: InstalledHook) {
     !isDeepStrictEqual(item, handler) &&
     (words(item) === words(handler) ||
       new RegExp(
-        `/(?:main\\.js|matka)(?:'|\\\\?"|,|\\s)+hook(?:'|\\\\?"|,|\\s)+(?:claude_code|codex)(?:'|\\\\?"|,|\\s)+${event}\\b`,
+        `/(?:main\\.js|matka)(?:'|\\\\?"|,|\\s)+hook(?:'|\\\\?"|,|\\s)+(?:${agentKindSchema.options.join("|")})(?:'|\\\\?"|,|\\s)+${event}\\b`,
         "u",
       ).test(words(item)))
   );
@@ -60,7 +109,7 @@ function isEdited(item: unknown, { event, handler }: InstalledHook) {
 
 /** Removes exactly these entries, and containers that this leaves empty. */
 function without(hooks: Hooks, remove: readonly InstalledHook[]) {
-  const result: Json = {};
+  const result: Hooks = {};
   let removed = 0;
   for (const [event, groups] of Object.entries(hooks)) {
     const ours = remove.filter((item) => item.event === event);
@@ -82,6 +131,14 @@ const render = (root: Json, original: string | undefined) => {
   return JSON.stringify(root, null, indent) + "\n";
 };
 
+/** What the person chose for all of these hooks stays. */
+const chosen = (root: Json, { key, beside = [] }: Layout) =>
+  Object.fromEntries(
+    Object.entries(object.safeParse(root[key]).data ?? {}).filter(([name]) =>
+      beside.includes(name),
+    ),
+  );
+
 export type Edit = {
   /** Undefined when nothing but Matka's entries was in a file Matka made. */
   text: string | undefined;
@@ -98,8 +155,9 @@ export function editHooks(
   remove: readonly InstalledHook[],
   add: readonly InstalledHook[],
   deleteIfEmpty = false,
+  { layout = usual, base = {} }: Partial<HookFile> = {},
 ): Edit {
-  const { root, hooks } = parseSettings(text, path);
+  const { root, hooks } = parseSettings(text, path, layout);
   const missing = add.filter(
     ({ event, handler }) =>
       !handlersOf(hooks, event).some((item) =>
@@ -122,22 +180,36 @@ export function editHooks(
     if (changed) edited++;
     if (changed || !missing.includes(item)) continue;
     const { event, matcher, handler } = item;
-    const groups = Object.hasOwn(next, event) ? next[event] : [];
+    const groups = Object.hasOwn(next, event) ? next[event] : undefined;
     next[event] = [
-      ...(Array.isArray(groups) ? (groups as unknown[]) : []),
+      ...(groups ?? []),
       { ...(matcher ? { matcher } : {}), hooks: [handler] },
     ];
     added++;
   }
   if (!added && !removed) return { text, added, removed, edited };
-  // Assigning keeps the position of an existing `hooks` key.
-  const result: Json = { ...root, hooks: next };
-  if (!Object.keys(next).length) delete result["hooks"];
+  // Assigning keeps the position of an existing key. What the person wrote
+  // there counts more than what a new file would need.
+  const kept = chosen(root, layout);
+  const result: Json = {
+    ...Object.fromEntries(
+      Object.entries(added ? base : {}).filter(
+        ([key]) => !Object.hasOwn(root, key),
+      ),
+    ),
+    ...root,
+    [layout.key]: { ...kept, ...listed(next, layout) },
+  };
+  // A switch for nothing but Matka's own hooks goes with them.
+  const isOurs = layout.key === "matka" || !Object.keys(kept).length;
+  if (!Object.keys(next).length && isOurs)
+    Reflect.deleteProperty(result, layout.key);
+  const isEmpty = Object.entries(result).every(
+    ([key, value]) =>
+      Object.hasOwn(base, key) && isDeepStrictEqual(value, base[key]),
+  );
   return {
-    text:
-      deleteIfEmpty && !Object.keys(result).length
-        ? undefined
-        : render(result, text),
+    text: deleteIfEmpty && isEmpty ? undefined : render(result, text),
     ...{ added, removed, edited },
   };
 }

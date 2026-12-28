@@ -339,6 +339,25 @@ test("hooks stay silent and neutral whatever goes wrong", async () => {
   expect(await open.done).toEqual(neutral);
 });
 
+test("a hook that another agent runs says and does nothing", async () => {
+  const home = temporaryHome();
+  const start = payload("codex", "UserPromptSubmit", A, {
+    prompt: "$matka start",
+  });
+  const run = (env: NodeJS.ProcessEnv, body: object = start) =>
+    hook(home, "codex", "UserPromptSubmit", body, env);
+  // The same command answers when the agent itself runs it.
+  expect((await run({ COPILOT_CLI: "1" })).stdout).not.toBe("");
+  const neutral = { code: 0, stdout: "", stderr: "" };
+  expect(
+    await Promise.all([
+      run({ COPILOT_HOOK_DEPTH: "1" }),
+      run({ GROK_HOOK_EVENT: "UserPromptSubmit" }),
+      run({}, { ...start, cursor_version: "2026.12.15" }),
+    ]),
+  ).toEqual([neutral, neutral, neutral]);
+});
+
 test("a control command without a daemon says so instead of failing silently", async () => {
   const home = temporaryHome();
   const result = await hook(

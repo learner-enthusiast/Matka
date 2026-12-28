@@ -1,0 +1,78 @@
+{
+  "platform": "linux-x64",
+  "environment": "isolated, without network, sign-in or model",
+  "agents": {
+    "cursor": {
+      "program": "cursor-agent",
+      "version": "2026.12.15-99da7c2",
+      "resume": true,
+      "blocked": "It asks its server about the key before it runs any hook."
+    },
+    "copilot": {
+      "program": "copilot",
+      "version": "1.0.112",
+      "resume": true,
+      "oneSession": true,
+      "events": {
+        "sessionStart": {
+          "sessionId": "00000000-0000-4000-8000-000000000001",
+          "timestamp": 1798455886699,
+          "cwd": "/synthetic/project",
+          "source": "new",
+          "initialPrompt": "hello"
+        },
+        "userPromptSubmitted": {
+          "sessionId": "00000000-0000-4000-8000-000000000001",
+          "timestamp": 1798455886706,
+          "cwd": "/synthetic/project",
+          "prompt": "hello"
+        },
+        "SessionStart": {
+          "hook_event_name": "SessionStart",
+          "session_id": "00000000-0000-4000-8000-000000000001",
+          "timestamp": "2000-01-01T00:00:00.000Z",
+          "cwd": "/synthetic/project",
+          "source": "new",
+          "initial_prompt": "hello"
+        },
+        "UserPromptSubmit": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "00000000-0000-4000-8000-000000000001",
+          "timestamp": "2000-01-01T00:00:00.000Z",
+          "cwd": "/synthetic/project",
+          "prompt": "hello"
+        }
+      }
+    },
+    "antigravity": {
+      "program": "agy",
+      "version": "1.6.4",
+      "resume": true,
+      "blocked": "It wants a sign-in in the browser before it runs any hook."
+    },
+    "gemini": {
+      "program": "gemini",
+      "version": "0.41.2",
+      "resume": true,
+      "oneSession": true,
+      "events": {
+        "SessionStart": {
+          "session_id": "00000000-0000-4000-8000-000000000001",
+          "transcript_path": "/lab/.gemini/tmp/project/chats/session-2026-12-28T11-04-fbd5bb02.jsonl",
+          "cwd": "/synthetic/project",
+          "hook_event_name": "SessionStart",
+          "timestamp": "2000-01-01T00:00:00.000Z",
+          "source": "startup"
+        },
+        "BeforeAgent": {
+          "session_id": "00000000-0000-4000-8000-000000000001",
+          "transcript_path": "/lab/.gemini/tmp/project/chats/session-2026-12-28T11-04-fbd5bb02.jsonl",
+          "cwd": "/synthetic/project",
+          "hook_event_name": "BeforeAgent",
+          "timestamp": "2000-01-01T00:00:00.000Z",
+          "prompt": "hello"
+        }
+      }
+    }
+  }
+}

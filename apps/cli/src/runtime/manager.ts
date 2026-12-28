@@ -11,7 +11,8 @@ import {
   StorageError,
 } from "../local/files.ts";
 import { endpoint } from "../local/transport.ts";
-import { findBinary, type SetupEnvironment } from "../setup/agents.ts";
+import type { SetupEnvironment } from "../setup/agents.ts";
+import { programFor } from "../setup/programs.ts";
 import { Runs, type Run } from "./runs.ts";
 import { LogStore, logsPath } from "../logs/store.ts";
 import {
@@ -33,10 +34,6 @@ const START_MS = 10_000;
 const LAUNCH_MS = 10_000;
 const SETTLE_MS = 800;
 const DAEMON = "daemon";
-export const programs: Record<AgentKind, string> = {
-  claude_code: "claude",
-  codex: "codex",
-};
 
 export type Outcome = { code: number; message: string };
 
@@ -173,11 +170,7 @@ export async function startRun(
 ): Promise<{ run: Run; isLive: boolean }> {
   const { matkaHome: home, env, node } = environment;
   const tmux = await obtainTmux(env);
-  const program = await findBinary(programs[agent], env["PATH"]);
-  if (!program)
-    throw new StorageError(
-      `${adapters[agent].name} was not found on your PATH.`,
-    );
+  const program = await programFor(adapters[agent], environment);
   const entry = builtEntry(environment);
   await privateSockets(home);
   return withRuns(home, async (runs) => {

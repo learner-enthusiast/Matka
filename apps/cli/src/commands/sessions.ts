@@ -2,7 +2,6 @@ import { adapters } from "@matka/adapters";
 import {
   MAX_LISTED_EVENTS,
   sessionSelectorSchema,
-  type AgentKind,
   type LifecycleEvent,
   type SessionSelector,
   type SessionView,
@@ -17,10 +16,8 @@ import { StorageError } from "../local/files.ts";
 import { sessionLabel, shortId, statusWords } from "../local/labels.ts";
 import type { Context, Result } from "./registry.ts";
 
-const prefixes: Record<AgentKind, string> = {
-  claude_code: "claude",
-  codex: "codex",
-};
+const all = Object.values(adapters);
+const words = all.map(({ launch }) => launch.word);
 export const daemonClient = (context: Context): DaemonClient =>
   context.daemon ?? createDaemonClient();
 
@@ -36,7 +33,9 @@ const failures: Record<ClientFailure, string> = {
   not_found:
     "No such session. Run sessions to list them. If it was resumed since, choose it again.",
   ambiguous:
-    "Several sessions match, so nothing was changed. Use the full ID, or put claude: or codex: in front.",
+    "Several sessions match, so nothing was changed. Use the full ID, or put " +
+    words.map((word) => `${word}:`).join(" or ") +
+    " in front.",
   not_live:
     "That session ended or has been silent for a while, so nothing was changed. Send it a prompt first.",
   not_tracked: "That session is not tracked.",
@@ -72,16 +71,16 @@ export async function guarded(action: () => Promise<Result>): Promise<Result> {
 }
 
 export function parseSelector(text: string): SessionSelector | undefined {
-  const [, prefix, id] = /^(?:(claude|codex):)?(.+)$/u.exec(text) ?? [];
-  const agent =
-    prefix && (prefix === "codex" ? "codex" : ("claude_code" as const));
+  const pattern = new RegExp(`^(?:(${words.join("|")}):)?(.+)$`, "u");
+  const [, prefix, id] = pattern.exec(text) ?? [];
+  const agent = all.find(({ launch }) => launch.word === prefix)?.agent;
   return sessionSelectorSchema.safeParse({ id, ...(agent ? { agent } : {}) })
     .data;
 }
 
 /** A full selector for a session shown to the person choosing it. */
 const exactly = ({ agent, sessionId, instanceId }: SessionView) =>
-  `${prefixes[agent]}:${sessionId}@${instanceId}`;
+  `${adapters[agent].launch.word}:${sessionId}@${instanceId}`;
 export function parseChoice(text: string): SessionSelector | undefined {
   const [, id, instanceId] = /^(.+)@([\da-f-]{36})$/u.exec(text) ?? [];
   const selector = parseSelector(id ?? text);
@@ -110,7 +109,7 @@ const sharingWords = ({ sharing, remote, prompts }: SessionView) =>
 
 const row = (session: SessionView) =>
   [
-    `${prefixes[session.agent]}:${shortId(session.sessionId)}`,
+    `${adapters[session.agent].launch.word}:${shortId(session.sessionId)}`,
     ...(session.project ? [session.project] : []),
     statusWords(session),
     trackingWords(session),
@@ -217,16 +216,15 @@ const titles: Record<Kind, string> = {
   unremote: "Turn off remote answers for which session?",
 };
 
-/** Agents set these in the shells that their models use. */
 const insideAgent = (env: NodeJS.ProcessEnv) =>
-  Boolean(env["CLAUDECODE"] || env["CODEX_THREAD_ID"]);
+  all.some(({ launch }) => env[launch.shellMark]);
 
 /** A model must not opt a person in. This stops accidents, not attackers. */
 export const refuseInsideAgent = (context: Context): Result | undefined =>
   insideAgent(context.env ?? process.env)
     ? {
         code: 1,
-        message: `Run this in your own terminal. To track a session locally, you can also type ${adapters.claude_code.command} start or ${adapters.codex.command} start in it.`,
+        message: `Run this in your own terminal. To track a session locally, you can also type ${all.map(({ command }) => `${command} start`).join(" or ")} in it.`,
       }
     : undefined;
 

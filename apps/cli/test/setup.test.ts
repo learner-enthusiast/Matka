@@ -307,6 +307,23 @@ test("doctor explains what is set up and what is not", async () => {
   expect(result.message).toContain("disableAllHooks");
 });
 
+test("doctor names a second installation, which stays unused", async () => {
+  const other = join(home, "other/claude");
+  mkdirSync(dirname(other));
+  writeFileSync(other, '#!/bin/sh\necho "1.0.0"\n');
+  chmodSync(other, 0o755);
+  const { env } = environment();
+  const both = { ...env, PATH: `${env["PATH"] ?? ""}:${dirname(other)}` };
+  context = { ...context, setup: { ...environment(), env: both } };
+  const { message } = await run("doctor");
+  expect(message).toContain(`Also installed as ${other}`);
+  expect(message).toContain("2.1.358");
+  // Unless the person says that this is the one.
+  const chosen = { ...both, MATKA_CLAUDE_PATH: other };
+  context = { ...context, setup: { ...environment(), env: chosen } };
+  expect((await run("setup")).message).toContain("Claude Code 1.0.0: skipped");
+});
+
 test("the installed commands run as written, even from an awkward path", async () => {
   await run("setup");
   const session = "00000000-0000-4000-8000-00000000000a";

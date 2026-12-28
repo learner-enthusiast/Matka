@@ -11,14 +11,13 @@ export class Matka {
   readonly env: NodeJS.ProcessEnv;
   private readonly bench: Bench;
   private stop: (() => Promise<number | null>) | undefined;
-  constructor(bench: Bench, agent: "claude" | "codex") {
+  constructor(bench: Bench, agent?: string) {
     this.bench = bench;
     this.home = join(bench.root, "home");
     mkdirSync(this.home, { recursive: true });
     this.env = { ...process.env, HOME: this.home };
-    execFileSync(process.execPath, [cli, "setup", "--agent", agent], {
-      env: this.env,
-    });
+    const only = agent ? ["--agent", agent] : [];
+    execFileSync(process.execPath, [cli, "setup", ...only], { env: this.env });
   }
   run(...args: string[]) {
     const { status, stdout, stderr } = spawnSync(

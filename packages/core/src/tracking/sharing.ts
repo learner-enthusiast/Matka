@@ -7,7 +7,7 @@ import type {
   ToolCategory,
 } from "@matka/protocol";
 
-/** Tools of Claude Code and Codex. A name that is not here becomes `other`. */
+/** Tools of all agents. A name that is not here becomes `other`. */
 const categories = new Map<string, ToolCategory>(
   Object.entries({
     ...{ Bash: "shell", BashOutput: "shell", KillShell: "shell" },
@@ -18,6 +18,30 @@ const categories = new Map<string, ToolCategory>(
     ...{ WebFetch: "web", WebSearch: "web" },
     ...{ Agent: "agent", Task: "agent", spawn_agent: "agent" },
     ...{ mcp: "mcp" },
+    // Several of the others use the same names.
+    ...{ grep: "search", glob: "search", list_dir: "search" },
+    ...{ grep_search: "search", read_file: "read", web_fetch: "web" },
+    // Grok
+    ...{ run_terminal_command: "shell", search_replace: "edit" },
+    ...{ hashline_edit: "edit", write: "edit", web_search: "web" },
+    spawn_subagent: "agent",
+    // Cursor
+    ...{ Shell: "shell", Delete: "edit", StrReplace: "edit" },
+    ...{ EditNotebook: "edit", SemanticSearch: "search" },
+    // Copilot
+    ...{ bash: "shell", read_bash: "shell", write_bash: "shell" },
+    ...{ stop_bash: "shell", view: "read", create: "edit", edit: "edit" },
+    ...{ rg: "search", task: "agent" },
+    // Gemini
+    ...{ run_shell_command: "shell", read_many_files: "read" },
+    ...{ replace: "edit", write_file: "edit", list_directory: "search" },
+    ...{ google_web_search: "web", invoke_agent: "agent" },
+    // Antigravity
+    ...{ run_command: "shell", send_command_input: "shell" },
+    ...{ command_status: "shell", view_file: "read", write_to_file: "edit" },
+    ...{ replace_file_content: "edit", multi_replace_file_content: "edit" },
+    ...{ find_by_name: "search", search_web: "web", read_url_content: "web" },
+    invoke_subagent: "agent",
   } as const),
 );
 

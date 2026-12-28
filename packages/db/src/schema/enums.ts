@@ -9,7 +9,16 @@ export const deviceAuthStatusEnum = pgEnum("device_auth_status", [
   "cancelled",
 ]);
 
-export const agentEnum = pgEnum("agent", ["claude_code", "codex"]);
+/** Keep it equal to `sessionAgentSchema`. Values can only be added. */
+export const agentEnum = pgEnum("agent", [
+  "claude_code",
+  "codex",
+  "grok",
+  "cursor",
+  "copilot",
+  "antigravity",
+  "gemini",
+]);
 
 export const sessionStatusEnum = pgEnum("session_status", [
   "working",

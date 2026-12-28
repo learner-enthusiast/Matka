@@ -15,6 +15,13 @@
       "when": 1798216866429,
       "tag": "0001_mcp_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798455537964,
+      "tag": "0002_more_agents",
+      "breakpoints": true
     }
   ]
 }

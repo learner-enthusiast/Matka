@@ -1,8 +1,8 @@
 # Local monitoring
 
-Matka can follow single Claude Code and Codex sessions on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Matka can also [start agents itself](managed-runs.md), which then go on without a terminal. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. Answering an agent from the browser is a [third choice](remote-answers.md).
+Matka can follow single sessions of Claude Code, Codex, Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI on your machine. You choose each session yourself. Everything stays in the memory of a program that you start and stop. Matka can also [start agents itself](managed-runs.md), which then go on without a terminal. Nothing leaves the machine unless you also [share a session](event-ingestion.md) with your account. Answering an agent from the browser is a [third choice](remote-answers.md).
 
-Tested on Linux with Claude Code 2.1.358 and codex-cli 0.180.0. macOS is untested, and Windows is not supported yet. See [agent capabilities](agent-capabilities.md) for the evidence.
+Tested on Linux with Claude Code 2.1.358, codex-cli 0.180.0 and [the versions of the others](agent-capabilities.md#other-agents). macOS is untested, and Windows is not supported yet. See [agent capabilities](agent-capabilities.md) for the evidence.
 
 ## Try it
 
@@ -17,20 +17,22 @@ Below, `matka` stands for `node apps/cli/dist/main.js`. Setup refuses to run thr
 
 **Codex only:** open `/hooks` in Codex, review the ten Matka hooks and trust them. Until then Codex skips them. Matka cannot do this for you or see whether you did.
 
-**Claude Code only:** hooks run in interactive sessions once you have trusted the folder.
+**Claude Code, Grok Build, Cursor CLI, Antigravity CLI and Gemini CLI:** hooks run once you have trusted the folder.
+
+**Agents that are already open** may not see new hooks. Close and open them again after setup.
 
 ## Track a session
 
 | Where               | Command                                                                     |
 | ------------------- | --------------------------------------------------------------------------- |
 | Inside Claude Code  | `/matka start`, `/matka stop`, `/matka status`                              |
-| Inside Codex        | `$matka start`, `$matka stop`, `$matka status`                              |
+| Inside the others   | `$matka start`, `$matka stop`, `$matka status`                              |
 | Any terminal        | `matka sessions`, then `matka track <session>` or `matka untrack <session>` |
 | Interactive `matka` | `/track`, `/untrack` and `/events` open a list to choose from               |
 
 Inside a session, the command must be the whole prompt. Matka answers it without a model call. Quotations, pasted text and requests in your own words do nothing. If you select the skill through `/skills` in Codex, add `start` yourself. How that looks on screen is untested.
 
-`<session>` is the full session ID or the eight characters that `matka sessions` shows, with `claude:` or `codex:` in front if needed. If several sessions match, nothing changes. Matka never picks one by folder or by recent use, and there is no option to track everything.
+`<session>` is the full session ID or the eight characters that `matka sessions` shows, with the agent in front if needed, such as `claude:`, `grok:` or `agy:`. Matka calls Antigravity CLI `agy`, like its program. If several sessions match, nothing changes. Matka never picks one by folder or by recent use, and there is no option to track everything.
 
 `matka events <session>` prints up to 200 of the latest events, one per line: sequence number, time, event. `matka status` shows your pairing and the daemon separately, so either can fail without hiding the other.
 
@@ -47,25 +49,32 @@ For other sessions, the daemon knows the agent, the session ID, a status and the
 
 ### Status
 
-| Status             | Based on                                                                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| idle               | The session started, or a turn completed                                                                                      |
-| working            | A prompt was sent or a tool started                                                                                           |
-| waiting for you    | The agent asked for permission. Lasts until its next event, so it also covers a long approved command                         |
-| interrupted        | You stopped the turn                                                                                                          |
-| turn failed        | The model request failed. Claude Code only                                                                                    |
-| ended              | The agent said so. A killed agent cannot, unless Matka started it                                                             |
-| unknown            | Matka has only seen the session, not a change                                                                                 |
-| no recent activity | Added after 30 minutes of silence. The session may still be open. From outside, it can be tracked again after its next prompt |
+| Status             | Based on                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| idle               | The session started, or a turn completed                                                                                                     |
+| working            | A prompt was sent or a tool started                                                                                                          |
+| waiting for you    | The agent asked for permission. Lasts until its next event, so it also covers a long approved command                                        |
+| interrupted        | You stopped the turn                                                                                                                         |
+| turn failed        | The model request failed. Claude Code only                                                                                                   |
+| ended              | The agent said so. A killed agent cannot, unless Matka started it. Antigravity CLI never says it, so Matka looks whether its program is gone |
+| unknown            | Matka has only seen the session, not a change                                                                                                |
+| no recent activity | Added after 30 minutes of silence. The session may still be open. From outside, it can be tracked again after its next prompt                |
 
 ## What setup changes
 
-| Agent       | Hooks                                | Skill                             |
-| ----------- | ------------------------------------ | --------------------------------- |
-| Claude Code | `hooks` in `~/.claude/settings.json` | `~/.claude/skills/matka/SKILL.md` |
-| Codex       | `~/.codex/hooks.json`                | `~/.agents/skills/matka/`         |
+| Agent       | Hooks                                    | Skill                             |
+| ----------- | ---------------------------------------- | --------------------------------- |
+| Claude Code | `hooks` in `~/.claude/settings.json`     | `~/.claude/skills/matka/SKILL.md` |
+| Codex       | `~/.codex/hooks.json`                    | `~/.agents/skills/matka/`         |
+| Grok Build  | `~/.grok/hooks/matka.json`               | None                              |
+| Cursor CLI  | `~/.cursor/hooks.json`                   | None                              |
+| Copilot CLI | `~/.copilot/hooks/matka.json`            | None                              |
+| Antigravity | `matka` in `~/.gemini/config/hooks.json` | None                              |
+| Gemini CLI  | `hooks` in `~/.gemini/settings.json`     | None                              |
 
-`CLAUDE_CONFIG_DIR` and `CODEX_HOME` are respected. Use `--agent claude` or `--agent codex` for one of them. Agents older than the tested version are skipped.
+`CLAUDE_CONFIG_DIR` and `CODEX_HOME` are respected. Use `--agent claude`, or another name, for one of them. Agents older than the tested version are skipped.
+
+Matka uses the first `claude` and `codex` on your PATH, like your shell. `MATKA_CLAUDE_PATH` or `MATKA_CODEX_PATH` names another one, as an absolute path. `matka doctor` lists the ones that it does not use.
 
 The hooks are installed for all sessions, but only report to a running daemon, and tracking stays off until you start it. Each hook call takes about 0.1 seconds. Codex shows its approval prompt only after the hook has finished, so that delay applies there too. Matka's hooks never allow or deny anything.
 

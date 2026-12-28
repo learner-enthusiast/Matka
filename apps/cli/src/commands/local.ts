@@ -1,9 +1,11 @@
+import { adapters } from "@matka/adapters";
 import type { AgentKind, DaemonMode } from "@matka/protocol";
 import { defaultDirectory } from "../local/files.ts";
 import { startDaemon } from "../local/daemon.ts";
 import { systemEnvironment } from "../setup/agents.ts";
 import { diagnose } from "../setup/doctor.ts";
 import { applyPlan, planSetup, planUninstall } from "../setup/setup.ts";
+import { agents } from "./agents.ts";
 import type { Context } from "./registry.ts";
 import { daemonClient, guarded } from "./sessions.ts";
 
@@ -40,26 +42,17 @@ export type SetupOptions = { agent?: AgentKind; dryRun?: boolean };
 export function parseSetup(args: readonly string[], allowDryRun: boolean) {
   const options: SetupOptions = {};
   for (let index = 0; index < args.length; index++) {
-    const value = args[index + 1];
+    const value = args[index + 1] ?? "";
+    const agent = Object.hasOwn(agents, value) ? agents[value] : undefined;
     if (args[index] === "--dry-run" && allowDryRun && !options.dryRun)
       options.dryRun = true;
-    else if (
-      args[index] === "--agent" &&
-      !options.agent &&
-      (value === "claude" || value === "codex")
-    ) {
-      options.agent = value === "claude" ? "claude_code" : "codex";
+    else if (args[index] === "--agent" && !options.agent && agent) {
+      options.agent = agent;
       index++;
     } else return undefined;
   }
   return options;
 }
-
-const nextSteps: Record<AgentKind, string> = {
-  claude_code: "Claude Code: open a session and type /matka start to track it.",
-  codex:
-    "Codex: open /hooks, review the Matka hooks and trust them. Then type $matka start in a session.",
-};
 
 const backupLine = (backups: string[]) =>
   backups.length ? [`Previous versions: ${backups.join(", ")}`] : [];
@@ -90,7 +83,7 @@ export const setup = (options: SetupOptions, context: Context) =>
         ...plan.lines,
         ...backupLine(backups),
         "Tracking stays off until you start it for a session.",
-        ...plan.agents.map((agent) => nextSteps[agent]),
+        ...plan.agents.map((agent) => adapters[agent].nextStep),
         "Keep matka daemon running in a terminal, or run matka --detach.",
       ].join("\n"),
     };

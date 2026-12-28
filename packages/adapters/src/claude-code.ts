@@ -1,13 +1,10 @@
-import {
-  controlActionSchema,
-  remoteSupport,
-  startSourceSchema,
-} from "@matka/protocol";
+import { controlActionSchema, remoteSupport } from "@matka/protocol";
 import { z } from "zod";
 import {
   blockPrompt,
   createNormalizer,
   read,
+  startMeaning,
   toolEvent,
   type Adapter,
   type Payload,
@@ -22,6 +19,32 @@ const isClaude = (payload: Payload) => {
 export const claudeCode: Adapter = {
   agent: "claude_code",
   name: "Claude Code",
+  launch: {
+    ...{ word: "claude", programs: [{ name: "claude" }], firstWins: true },
+    directory: { folder: ".claude", variable: "CLAUDE_CONFIG_DIR" },
+    resume: (sessionId) => ["--resume", sessionId],
+    shellMark: "CLAUDECODE",
+    ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
+    oneAtATime: true,
+  },
+  hookFile: {
+    file: "settings.json",
+    layout: { key: "hooks", events: "groups" },
+    // Claude Code starts this directly, without a shell.
+    handler: ([command, ...args], timeout) => ({
+      ...{ type: "command", command, args, timeout },
+    }),
+  },
+  skill: {
+    ...{ within: "settings", folder: "skills/matka" },
+    front: [
+      'argument-hint: "start | stop | status"',
+      // Keeps the model and scheduled prompts from using the command.
+      "disable-model-invocation: true",
+    ],
+    files: {},
+  },
+  nextStep: "Claude Code: open a session and type /matka start to track it.",
   command: "/matka",
   verifiedVersion: "2.1.358",
   capabilities: {
@@ -75,8 +98,7 @@ export const claudeCode: Adapter = {
   normalize: createNormalizer("claude_code", {
     SessionStart: (payload) => {
       isClaude(payload);
-      const source = read(startSourceSchema, payload["source"]);
-      return { event: { type: "session.started", source } };
+      return startMeaning(payload);
     },
     UserPromptSubmit: (payload) => {
       isClaude(payload);

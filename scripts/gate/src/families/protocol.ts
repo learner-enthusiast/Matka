@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { adapters, makeVisible, redact } from "@matka/adapters";
 import {
+  agentKindSchema,
   decideInputSchema,
   deviceFrameSchema,
   ingestRequestSchema,
@@ -32,9 +33,16 @@ const captured = (agent: string) =>
       ),
     ) as { events: Record<string, Payload> }
   ).events;
-const fixtures = { claude_code: captured("claude"), codex: captured("codex") };
+const fixtures: Record<AgentKind, Record<string, Payload>> = {
+  ...{ claude_code: captured("claude"), codex: captured("codex") },
+  ...{ grok: captured("grok"), cursor: captured("cursor") },
+  ...{ copilot: captured("copilot"), gemini: captured("gemini") },
+  antigravity: captured("agy"),
+};
 const CANARY = "canary-7f3a-private";
 const agent = fc.constantFrom<AgentKind>("claude_code", "codex");
+/** Those that can only be followed speak the same to the hook. */
+const anyAgent = fc.constantFrom(...agentKindSchema.options);
 const words = fc.string({ unit: "grapheme", maxLength: 40 });
 const secretText = fc.string({
   unit: fc.constantFrom(
@@ -43,7 +51,7 @@ const secretText = fc.string({
   ...{ minLength: 20, maxLength: 36 },
 });
 
-const hook = agent.chain((of) =>
+const hook = anyAgent.chain((of) =>
   fc.record({
     kind: fc.constant("hook"),
     agent: fc.constant(of),
@@ -267,15 +275,29 @@ const oracles: Record<string, (input: never) => void> = {
     drop,
     mislabel,
   }: Record<string, string>) {
+    const sent = fixtures[of as AgentKind][String(event)];
     const payload: Payload = {
-      ...fixtures[of as AgentKind][String(event)],
+      ...sent,
       session_id: session ?? "",
+      // Grok and Copilot have a second name for it.
+      ...(sent?.["sessionId"] ? { sessionId: session ?? "" } : {}),
+      ...(sent?.["conversationId"]
+        ? {
+            conversationId: session ?? "",
+            rootConversationId: session ?? "",
+            hookEventName: event,
+          }
+        : {}),
     };
     if (leakIn === "cwd") payload["cwd"] = `/home/x/${CANARY}/project`;
     else if (leakIn === "tool_input")
       payload["tool_input"] = { command: CANARY };
     else if (leakIn) payload[leakIn] = CANARY;
     if (drop) payload[drop] = undefined as unknown as Json;
+    if (drop === "session_id") {
+      delete payload["sessionId"];
+      delete payload["conversationId"];
+    }
     const label = mislabel ? "SomethingElse" : String(event);
     const outcome = adapters[of as AgentKind].normalize(label, payload);
     check(

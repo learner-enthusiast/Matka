@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { adapters } from "@matka/adapters";
 import {
   agentKindSchema,
   type AgentKind,
@@ -39,7 +40,7 @@ const SCHEMA = `
  */
 const nameOf = (sessionId: string, profile = "") =>
   profile ? `${sessionId}#${profile}` : sessionId;
-type Conversation = Pick<Observation, "agent" | "sessionId" | "profile">;
+export type Conversation = Pick<Observation, "agent" | "sessionId" | "profile">;
 
 const rowSchema = z
   .object({
@@ -190,7 +191,8 @@ export class Runs {
     const { sessionId, profile } = observation;
     return transaction(this.db, () => {
       const starts = event?.type === "session.started";
-      const own = agent === "codex" ? this.withSession(observation) : undefined;
+      const { hooksInherit, endsReplaced } = adapters[agent].launch;
+      const own = hooksInherit ? undefined : this.withSession(observation);
       const run = own ?? (managedRun ? this.get(managedRun) : undefined);
       if (run?.state !== "running" || run.agent !== agent) return "refused";
       const isSame = run.session === sessionId && run.profile === profile;
@@ -211,7 +213,7 @@ export class Runs {
         return "known";
       }
       const replaces =
-        agent === "codex" && event?.type === "session.started"
+        !endsReplaced && event?.type === "session.started"
           ? ["clear", "resume"].includes(event.source)
           : false;
       if (!starts || (run.sessionOpen && !replaces)) return "refused";

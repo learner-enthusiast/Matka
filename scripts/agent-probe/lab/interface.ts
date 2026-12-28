@@ -2,7 +2,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { sleep, until, type Bench, type Json } from "./bench.ts";
+import { REAL, sleep, until, type Bench, type Json } from "./bench.ts";
 import type { Matka } from "./matka.ts";
 
 /** The person's own terminal, played by a tmux that Matka knows nothing of. */
@@ -30,7 +30,7 @@ export class Terminal {
   type = (text: string) => this.tmux("send-keys", "-l", text);
   /** As when a window is closed or an SSH connection is lost. */
   vanish = () => this.tmux("kill-server");
-  async shows(text: string | RegExp, timeoutMs = 20_000) {
+  async shows(text: string | RegExp, timeoutMs = REAL ? 60_000 : 20_000) {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const screen = this.screen();

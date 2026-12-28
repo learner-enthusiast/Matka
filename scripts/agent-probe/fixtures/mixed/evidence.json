@@ -1,0 +1,50 @@
+{
+  "agent": "mixed",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "oneDaemon": {
+      "tracked": {
+        "claude": 3,
+        "codex": 3,
+        "copilot": 3,
+        "gemini": 3,
+        "cursor": 1,
+        "grok": 1,
+        "agy": 1
+      },
+      "byHand": {
+        "claude": 1,
+        "codex": 1,
+        "copilot": 1,
+        "gemini": 1,
+        "cursor": 1,
+        "grok": 1,
+        "agy": 1
+      },
+      "events": {
+        "claude": [
+          "prompt.submitted, tool.started Bash, tool.finished Bash, turn.completed, session.ended"
+        ],
+        "codex": [
+          "prompt.submitted, tool.started Bash, tool.finished Bash, turn.completed, session.ended"
+        ],
+        "copilot": [
+          "prompt.submitted, tool.started Bash, tool.finished Bash, turn.completed, session.ended"
+        ],
+        "gemini": [
+          "prompt.submitted, tool.started run_shell_command, tool.finished run_shell_command, turn.completed, session.ended"
+        ],
+        "cursor": ["tool.started Shell, tool.finished Shell, session.ended"],
+        "grok": [
+          "prompt.submitted, tool.started run_terminal_command, tool.finished run_terminal_command, turn.completed, session.ended"
+        ],
+        "agy": [
+          "prompt.submitted, tool.started run_command, tool.finished run_command, turn.completed, session.ended"
+        ]
+      },
+      "daemon": 0
+    }
+  }
+}

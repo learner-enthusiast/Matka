@@ -26,7 +26,42 @@ const ingestion = "packages/services/dist/ingestion.service.js";
 const models = "packages/db/dist/models/";
 const connections = "packages/services/dist/mcp-connection.service.js";
 const mailbox = models + "message.model.js";
+const localDaemon = "apps/cli/dist/local/daemon.js";
 const defects: readonly Defect[] = [
+  {
+    ...{ family: "agent-payloads", what: "an MCP server's name is kept" },
+    file: "packages/adapters/dist/adapter.js",
+    ...{ from: "/^(?:mcp_|MCP:)|__/u", to: "/^mcp__/u" },
+  },
+  {
+    ...{ family: "agent-payloads", what: "a subagent counts as a session" },
+    file: "packages/adapters/dist/antigravity.js",
+    ...{
+      from: 'payload["rootConversationId"] === payload.session_id',
+      to: "true",
+    },
+  },
+  {
+    ...{ family: "agent-life", what: "a prompt before its start is lost" },
+    ...{ file: localDaemon, from: 'named === "first_prompt"', to: "false" },
+  },
+  {
+    ...{ family: "agent-life", what: "nobody sees that a program is gone" },
+    ...{ file: localDaemon, from: "if (isAlive(pid))", to: "if (true)" },
+  },
+  {
+    ...{ family: "agent-setup", what: "a hook has the shape of others" },
+    file: "packages/adapters/dist/antigravity.js",
+    ...{ from: 'grouped: ["PreToolUse", "PostToolUse"]', to: "grouped: []" },
+  },
+  {
+    ...{ family: "agent-history", what: "the start of an ID is enough" },
+    file: "apps/cli/dist/runtime/history.js",
+    ...{
+      from: 'head.includes(`"sessionId":"${sessionId}"`)',
+      to: "head.length > 0",
+    },
+  },
   {
     ...{ family: "api", what: "what started a session is lost" },
     ...{ file: ingestion, from: "startSource: source", to: "" },

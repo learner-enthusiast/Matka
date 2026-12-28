@@ -86,6 +86,18 @@ it("turns every local event into a valid one without the tool's name", () => {
   });
   expect(category("apply_patch")).toMatchObject({ category: "edit" });
   expect(category("mcp")).toMatchObject({ category: "mcp" });
+  // One command and one change of a file, in the words of each agent.
+  for (const [shell, edit] of [
+    ["Bash", "Edit"],
+    ["run_terminal_command", "search_replace"],
+    ["Shell", "Write"],
+    ["bash", "create"],
+    ["run_shell_command", "replace"],
+    ["run_command", "replace_file_content"],
+  ] as const) {
+    expect(category(shell), shell).toMatchObject({ category: "shell" });
+    expect(category(edit), edit).toMatchObject({ category: "edit" });
+  }
   for (const name of ["AcmePayroll", "constructor", "__proto__", "toString"])
     expect(category(name)).toMatchObject({ category: "other" });
   const plain: LifecycleEvent[] = [

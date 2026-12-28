@@ -168,6 +168,49 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
     }
   });
 
+  it("adds agents without touching a session or an older one's name", async () => {
+    const old = await createDisposablePostgres(baseUrl ?? "");
+    const client = new pg.Pool({ connectionString: old.connectionString });
+    const apply = (name: string) =>
+      client.query(
+        readFileSync(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
+      );
+    const insert = (device: string, agent: string) =>
+      client.query(
+        `INSERT INTO sessions (id, device_id, agent_session_id, agent, status, started_at, last_event_at)
+         VALUES ($1, $2, 'same-id', $3, 'working', now(), now())`,
+        [randomUUID(), device, agent],
+      );
+    const newAgents = ["grok", "cursor", "copilot", "antigravity", "gemini"];
+    const all = () => client.query("SELECT * FROM sessions ORDER BY id");
+    try {
+      await apply("0000_lush_zombie.sql");
+      await apply("0001_mcp_connections.sql");
+      const device = await insertDevice(
+        client,
+        await insertUser(client, "clerk_before_agents"),
+      );
+      await insertSession(client, device);
+      await insert(device, "claude_code");
+      await expectPgError(insert(device, "copilot"), "22P02");
+      const before = await all();
+      await apply("0002_more_agents.sql");
+      expect((await all()).rows).toEqual(before.rows);
+      // One ID in different agents is not one conversation.
+      for (const agent of newAgents) await insert(device, agent);
+      const { rows } = await client.query<{ name: string }>(
+        "SELECT unnest(enum_range(NULL::agent))::text AS name",
+      );
+      expect(rows.map(({ name }) => name)).toEqual([
+        ...["claude_code", "codex"],
+        ...newAgents,
+      ]);
+    } finally {
+      await client.end();
+      await old.cleanup();
+    }
+  });
+
   it("keeps connections, assignments and messages within one owner", async () => {
     const [a, b] = [
       await insertUser(pool, `clerk_mcp_${randomUUID()}`),

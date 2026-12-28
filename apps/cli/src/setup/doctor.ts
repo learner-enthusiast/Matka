@@ -10,6 +10,7 @@ import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { endpoint } from "../local/transport.ts";
 import { detect, type SetupEnvironment, type Support } from "./agents.ts";
 import { readCurrent } from "./changes.ts";
+import { chooseWords } from "./programs.ts";
 import { countInstalled, parseSettings } from "./settings.ts";
 import { readManifest } from "./setup.ts";
 
@@ -21,6 +22,8 @@ const versionNote = (support: Support, verified: string) => {
   switch (support.state) {
     case "missing":
       return "not found on PATH";
+    case "ambiguous":
+      return "several versions, so none is used";
     case "unsupported":
       return `${support.version ?? "unknown version"}, too old. ${verified} or later is needed`;
     case "newer":
@@ -77,6 +80,13 @@ export async function diagnose(
     checks.push(
       good(`${adapter.name}: ${versionNote(support, adapter.verifiedVersion)}`),
     );
+    if (support.state === "ambiguous")
+      checks.push(bad(`  ${chooseWords(adapter, support.candidates)}`));
+    if ("others" in support)
+      for (const { path } of support.others)
+        checks.push(
+          good(`  Also installed as ${path}, which Matka does not use.`),
+        );
     const record = manifest.agents[agent];
     if (!record) {
       if (support.state !== "missing")
@@ -84,7 +94,9 @@ export async function diagnose(
       continue;
     }
     const { text } = await readCurrent(record.settings);
-    const { root, hooks } = parseSettings(text, record.settings);
+    const { root, hooks, isOff } = parseSettings(
+      ...[text, record.settings, adapter.hookFile.layout],
+    );
     const installed = countInstalled(hooks, record.hooks);
     const count = `${String(installed)} of ${String(record.hooks.length)} hooks in ${record.settings}`;
     checks.push(
@@ -92,6 +104,12 @@ export async function diagnose(
         ? good(`  ${count}`)
         : bad(`  ${count}. Some were edited or removed. Run setup to repair.`),
     );
+    if (isOff) checks.push(bad(`  They are turned off in ${record.settings}.`));
+    const { success: noneRun } = z
+      .object({ hooksConfig: z.object({ enabled: z.literal(false) }) })
+      .safeParse(root);
+    if (noneRun)
+      checks.push(bad("  hooksConfig.enabled is off, so no hook runs."));
     if (z.object({ disableAllHooks: z.literal(true) }).safeParse(root).success)
       checks.push(bad("  disableAllHooks is on, so no hook runs."));
     const words = JSON.stringify(record.hooks);
@@ -109,12 +127,14 @@ export async function diagnose(
           "  The hooks use a different Node or Matka than this one. Run setup to update them.",
         ),
       );
-    const skill = await readCurrent(`${record.skill}/SKILL.md`);
-    checks.push(
-      skill.text === undefined
-        ? bad(`  Skill missing from ${record.skill}. Run setup to repair.`)
-        : good(`  Skill in ${record.skill}`),
-    );
+    if (record.skill) {
+      const skill = await readCurrent(`${record.skill}/SKILL.md`);
+      checks.push(
+        skill.text === undefined
+          ? bad(`  Skill missing from ${record.skill}. Run setup to repair.`)
+          : good(`  Skill in ${record.skill}`),
+      );
+    }
     checks.push(...adapter.limitations.map((text_) => good(`  ${text_}`)));
   }
   return {

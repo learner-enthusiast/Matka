@@ -1,5 +1,5 @@
 import { adapters } from "@matka/adapters";
-import type { AgentKind, SessionView } from "@matka/protocol";
+import type { SessionView } from "@matka/protocol";
 import { DaemonError } from "../local/client.ts";
 import { shortId } from "../local/labels.ts";
 import {
@@ -13,12 +13,12 @@ import {
 import type { Run } from "../runtime/runs.ts";
 import { systemEnvironment } from "../setup/agents.ts";
 import { daemonLine } from "../setup/doctor.ts";
+import { agents, agentWords } from "./agents.ts";
 import { captureNotice } from "./logs.ts";
 import type { Context, Result } from "./registry.ts";
 import { daemonClient, guarded, refuseInsideAgent } from "./sessions.ts";
 
-export const RUN_USAGE =
-  "run <claude|codex> [--detach] [--keep-output] [agent arguments]";
+export const RUN_USAGE = `run <${agentWords}> [--detach] [--keep-output] [agent arguments]`;
 export const ATTACH_USAGE = "attach <run>";
 export const STOP_USAGE = "stop <run> [--yes]";
 export const DAEMON_STOP_USAGE = "daemon stop [--yes]";
@@ -71,10 +71,6 @@ export const detach = (context: Context) =>
     };
   });
 
-export const agents: Record<string, AgentKind> = {
-  claude: "claude_code",
-  codex: "codex",
-};
 export function parseRun(args: readonly string[]) {
   const [name = "", ...rest] = args;
   const agent = Object.hasOwn(agents, name) ? agents[name] : undefined;

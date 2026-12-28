@@ -10,6 +10,7 @@ import {
   forgetOutput,
   keepOutput,
   readLogs,
+  runById,
 } from "../runtime/manager.ts";
 import { systemEnvironment } from "../setup/agents.ts";
 import type { Context, Result } from "./registry.ts";
@@ -260,6 +261,12 @@ async function upload(
 ): Promise<Result> {
   const id = captureId(target, context);
   if (!id) return none;
+  const run = await runById(id, environmentOf(context));
+  if (run && !adapters[run.agent].launch.oneAtATime)
+    return {
+      code: 1,
+      message: `${adapters[run.agent].name} can show several sessions in one terminal, also some that you never shared. So its output stays on this computer.`,
+    };
   const client = daemonClient(context);
   if ((await client.request("status", {})).logs.state === "absent")
     return {

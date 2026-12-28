@@ -247,7 +247,10 @@ export class SessionRegistry {
         ["resume", "clear", "fork"].includes(event.source)) ||
         // Something newer than the end shows that the conversation is open
         // again. Something older was only delivered late.
-        (session.status === "ended" && at > session.statusAt));
+        // Some agents say more than once that it ended.
+        (session.status === "ended" &&
+          event?.type !== "session.ended" &&
+          at > session.statusAt));
     if (!session || reopened) {
       // The same conversation in a new instance starts untracked.
       if (session) this.close(session, "resumed");

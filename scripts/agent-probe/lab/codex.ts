@@ -30,13 +30,17 @@ import { interfaceRun, type Terminal } from "./interface.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
-import { resumeRun } from "./resume.ts";
+import { keptFiles, resumeRun } from "./resume.ts";
 
 /** Answers what the agent asks at its first start, as a person would. */
 const codexSettlesIn = async (terminal: Terminal) => {
   await terminal.shows("Hooks need review");
-  terminal.key("2");
-  await terminal.shows(/› 2\. Trust all/u);
+  // It ignores keys while it is still starting, so a person presses again.
+  for (let tries = 0; !/› 2\. Trust all/u.test(terminal.screen()); tries++) {
+    if (tries === 40) throw new Error("Not chosen\n" + terminal.screen());
+    terminal.key("2");
+    await sleep(500);
+  }
   terminal.key("Enter");
   await terminal.shows("Use existing model");
   terminal.key("2");
@@ -293,6 +297,8 @@ await runLab(
       return resumeRun({
         ...{ bench, matka, agent: "codex", reply: /• (?:ok|title)/u },
         words: { start: "$matka start", quit: "/quit" },
+        ...{ ready: /^› /mu, own: (id) => `codex resume ${id}` },
+        kept: keptFiles(join(matka.home, ".codex")),
         settleIn: codexSettlesIn,
       });
     },

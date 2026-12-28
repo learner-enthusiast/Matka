@@ -1,6 +1,6 @@
 # Matka
 
-The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single Claude Code and Codex sessions locally, metadata only. A tracked session can also be shared with your account. The web dashboard and the phone app then show it live, and can answer what its agent asks.
+The five-app foundation runs locally. The clients explain where tracked sessions will appear after pairing. People sign in with Clerk and pair machines from the CLI. The CLI can follow single sessions of Claude Code, Codex, Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI locally, metadata only. A tracked session can also be shared with your account. The web dashboard and the phone app then show it live, and can answer what its agent asks.
 
 ## Start here
 

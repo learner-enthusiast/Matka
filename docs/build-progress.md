@@ -258,3 +258,34 @@ Asked for in `plan/Matka-Session-Resume-Extension.md`, built on 2026-12-28 on to
 - **Tests:** 241 of the command line, 0 skipped with tmux, and 358 of the server with PostgreSQL and Redis. The agents in these are scripts. One older test of the server expected a receipt within 60 ms and failed once on a busy computer. It now checks only that nothing is sent after the report.
 - No paid model was called. The large campaigns of E19 were not repeated. Only the families that this touches were run again: state and storage, runs, messages and delivery over MCP, with about 1,500 scenarios and 0 failures.
 - Unverified: `matka resume` on macOS.
+
+## MA01–MA03 · Common contract for more agents
+
+Asked for in `plan/Matka-Multi-Agent-06-Codex-Prompts.md`, prompt 1, built on 2026-12-28 on top of session resume. No new agent is supported yet.
+
+- **MA01, what is installed:** Claude Code 2.1.358, codex-cli 0.180.0, Cursor CLI, two copies of Copilot CLI, Antigravity CLI and Gemini CLI. Grok Build is not. `lab/inventory.ts` asks each one in an empty home without network, and records what hooks send. See [other agents](agent-capabilities.md#other-agents) and the [record](../scripts/agent-probe/fixtures/capabilities.json).
+- Copilot CLI and Gemini CLI ran real hooks for the start and the prompt. Cursor CLI and Antigravity CLI run none without a sign-in. No tool, end of a turn or resumption was seen in any of them.
+- **MA02, one description per agent:** each adapter now says how its agent is found, started and resumed, where its hooks and skill belong, and how its hooks behave. The command line no longer asks "is it Codex" for these. Commands, texts and installed files stay the same for Claude Code and Codex.
+- `sessionAgentSchema` names seven agents that the server can store and show. `agentKindSchema` still has the two that work. Remote answers are refused for the other five.
+- **MA03, setup and hooks:** settings with one entry per hook, with another key or with a version can be merged, repeated and removed, as documented for the new agents. A program counts by its real file, not only by its name. Different versions of a new agent are left to the person. `MATKA_CLAUDE_PATH` and `MATKA_CODEX_PATH` choose one.
+- **A hook that another agent runs is ignored.** Copilot, Cursor and Grok Build can read hooks written for Claude Code, and Copilot's payloads look the same. Without this, their sessions could have appeared as Claude Code's.
+- Resume is unchanged: the same run, history and row. Nothing in the local files changed.
+- **Migration `0002_more_agents.sql`:** five `ALTER TYPE "agent" ADD VALUE`. It changes no row, column or older value. A test applies it to a database with sessions and compares them. **It ran only on disposable databases, not on the owner's.** PostgreSQL cannot remove a value again, but an unused one does no harm, and older servers keep working. Apply it before a new agent is shared: database, server, pages and apps, then the command line.
+- **Real agents, scripted model:** `slowResume` and `slowManagedRun` passed for both. Codex's `slowResume` failed once while the Claude Code lab ran next to it: a key press did not reach the hook review. It passed alone. Codex ignores keys while it starts, and the lab now presses again. Messages to a working agent had no recorded evidence until now, so `steerAfterTool` and `secondClientSteersRunningTurn` were recorded.
+- **Cloud lab, both agents, with PostgreSQL:** two resumptions stay one session, with 25 and 27 rows as before, and none of the other session.
+- **Tests:** 260 of the command line and 359 of the server, with PostgreSQL, Redis and tmux. Build, lint and types: 59 of 59 tasks. The agents in these are scripts.
+- No paid model was called, nothing was installed, and no real settings were changed. The browser, phone and MCP labs and the large campaigns were not repeated.
+- **Blocked for the next stages:** Grok Build has to be installed, and Cursor CLI and Antigravity CLI need a sign-in or a stand-in for their server. macOS and Windows are Unverified.
+
+## MA04–MA16 · Five more agents
+
+Prompts 2 to 5 of the same plan, built on 2026-12-28. The full report is in [more agents](verification/more-agents.md).
+
+- **Partial, and usable on Linux:** Grok Build 2.0.25, Cursor CLI 2026.12.15, Antigravity CLI 1.6.4, Copilot CLI 1.0.114 and Gemini CLI 0.41.2. Matka finds, starts, resumes, tracks and shares them. Nothing can be answered or sent from elsewhere, because no safe way was found, and their output stays on the computer.
+- **Antigravity CLI** was blocked until its owner completed the first page themselves. It has no hook for the end of a session, so the hook names the program that runs it, and the daemon looks whether that is gone.
+- Grok Build was installed and signed in at the owner's request. Cursor CLI, Grok Build and Antigravity CLI ran with the owner's sign-in and real models, with a few tiny prompts. Copilot CLI and Gemini CLI ran with a scripted model and no account.
+- Claude Code and Codex keep their commands, texts and remote control.
+- **Tests and labs** are listed in the report, with what was not tried, such as macOS and Windows. All five went through a real server and database.
+- **Migration `0002_more_agents.sql` has still not run on the owner's database.** The new agents can be shared only after that.
+- A campaign of its own covers all seven agents, and thousands of real processes of Copilot CLI and Gemini CLI ran with a scripted model. What broke is in the [journal](testing/failure-journal.md#five-more-agents-used-like-a-person-would-2026-12-28).
+- The large campaigns of E19 were not repeated. Nothing was committed, pushed, published or deployed.

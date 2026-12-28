@@ -135,20 +135,21 @@ These are single measurements on one machine, not guarantees.
 
 ## Tests
 
-| Suite                                                | Real                                                                   | Simulated                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------ |
-| `apps/cli/test/outbox.test.ts`                       | SQLite files, a killed process                                         | Events                                     |
-| `apps/cli/test/uploader.test.ts`                     | SQLite, HTTP for the server's answers                                  | Server answers                             |
-| `apps/cli/test/sharing.test.tsx`                     | Daemon, socket, SQLite, commands                                       | Server, observations                       |
-| `apps/server/test/ingestion.integration.test.ts`     | PostgreSQL, services, routes                                           | Clerk identity                             |
-| `apps/server/test/ingestion-cli.integration.test.ts` | Compiled CLI, hook and daemon processes, SQLite, WebSocket, PostgreSQL | Agents (captured payloads), Clerk identity |
-| `apps/server/test/live/cloud-lab.ts`                 | All of that, and the installed Claude Code or Codex                    | The model's answers, Clerk identity        |
+| Suite                                                | Real                                                                   | Simulated                                                                    |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `apps/cli/test/outbox.test.ts`                       | SQLite files, a killed process                                         | Events                                                                       |
+| `apps/cli/test/uploader.test.ts`                     | SQLite, HTTP for the server's answers                                  | Server answers                                                               |
+| `apps/cli/test/sharing.test.tsx`                     | Daemon, socket, SQLite, commands                                       | Server, observations                                                         |
+| `apps/server/test/ingestion.integration.test.ts`     | PostgreSQL, services, routes                                           | Clerk identity                                                               |
+| `apps/server/test/ingestion-cli.integration.test.ts` | Compiled CLI, hook and daemon processes, SQLite, WebSocket, PostgreSQL | Agents (captured payloads), Clerk identity                                   |
+| `apps/server/test/live/cloud-lab.ts`                 | All of that, and any of the installed agents                           | Clerk identity. The model's answers, except for Grok, Cursor and Antigravity |
 
 The PostgreSQL suites are skipped if the database cannot be reached. The live lab is not part of `pnpm check`. After `pnpm db:up` and a build, run:
 
 ```sh
 node --env-file=.env apps/server/test/live/cloud-lab.ts claude
-node --env-file=.env apps/server/test/live/cloud-lab.ts codex
+node --env-file=.env apps/server/test/live/cloud-lab.ts codex      # also copilot and gemini
+node --env-file=.env apps/server/test/live/cloud-lab.ts grok --sign-in FILE      # also cursor and agy. Uses that account
 ```
 
 Two sessions read, write and test in the same directory at the same time, and one is shared. The script compares the hooks that the lab saw, the local journal, the requests and the rows. It also cuts the network once, and resumes the session twice, the second time with a new daemon. `--record` replaces the evidence for [Claude Code](../scripts/agent-probe/fixtures/claude/evidence-cloud.json) and [Codex](../scripts/agent-probe/fixtures/codex/evidence-cloud.json).

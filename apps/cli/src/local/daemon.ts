@@ -3,6 +3,7 @@ import { chmodSync, lstatSync, type Stats } from "node:fs";
 import { lstat, open, readFile, rm } from "node:fs/promises";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import { adapters } from "@matka/adapters";
 import {
   SessionRegistry,
   TrackingError,
@@ -32,7 +33,7 @@ import { linkApi } from "../link/api.ts";
 import { DeviceLink, type LinkTimings } from "../link/connection.ts";
 import { RemoteAnswers, type RemoteOptions } from "../remote/answers.ts";
 import { TerminalLogs, type LogOptions } from "../logs/service.ts";
-import { Runs } from "../runtime/runs.ts";
+import { Runs, type Conversation } from "../runtime/runs.ts";
 import { logAccount } from "../logs/store.ts";
 import { Sharing, type SharingOptions } from "../sync/sharing.ts";
 import { ActivityFeed } from "./activity.ts";
@@ -50,6 +51,8 @@ const FLUSH_MS = 2_000;
 const FAREWELL_MS = 20;
 /** How long an announced conversation is awaited, unless it is repeated. */
 const EXPECT_MS = 10_000;
+/** How far apart two hooks can report that an agent ran at the same time. */
+const SAME_MOMENT_MS = 5_000;
 
 export type DaemonOptions = {
   home: string;
@@ -144,8 +147,8 @@ function handler(parts: Parts) {
     return { tracked };
   };
   /**
-   * Whether this is the very conversation that was announced. Codex runs its
-   * hooks in one server for all terminals, so they cannot know the claim.
+   * Whether this is the very conversation that was announced. Where one server
+   * runs the hooks of all terminals, they cannot know the claim.
    */
   const isExpected = ({ event, managedRun, ...one }: Observation) => {
     const found = expected.get(expectedKey(one));
@@ -154,16 +157,14 @@ function handler(parts: Parts) {
       found.until < Date.now() ||
       event?.type !== "session.started" ||
       event.source !== "resume" ||
-      (one.agent === "claude_code" && managedRun !== found.claim)
+      (adapters[one.agent].launch.hooksInherit && managedRun !== found.claim)
     )
       return false;
     found.tracked = true;
     return true;
   };
   /** For a session that is known to be over without having said so. */
-  const close = (
-    session: Pick<Observation, "agent" | "sessionId" | "profile">,
-  ) => {
+  const close = (session: Conversation) => {
     const isOpen = registry
       .list()
       .some(
@@ -178,8 +179,71 @@ function handler(parts: Parts) {
     const event = { type: "session.ended" } as const;
     observe(randomUUID(), { ...session, occurredAt, event });
   };
+  /**
+   * Some agents report the start of a session together with its first prompt.
+   * These are two processes, so on a busy computer the prompt can be here
+   * first. Others never say that they resume a conversation.
+   */
+  const isNamedLate = (agent: AgentKind) => {
+    const { hooksInherit, named } = adapters[agent].launch;
+    return hooksInherit && named === "first_prompt";
+  };
+  /** What such a prompt proves about a run, or a resumption that Matka began. */
+  const startOf = ({ event, managedRun, ...one }: Observation) => {
+    if (event?.type !== "prompt.submitted" || !managedRun) return undefined;
+    const isLate = isNamedLate(one.agent);
+    if (!isLate && !adapters[one.agent].launch.resumesSilently)
+      return undefined;
+    const found = expected.get(expectedKey(one));
+    if (found?.claim === managedRun && !found.tracked)
+      return found.until >= Date.now() ? "resume" : undefined;
+    const run = runs?.get(managedRun);
+    if (run?.state !== "running" || run.agent !== one.agent) return undefined;
+    // Only the agent of the run itself can say something before all others.
+    if (!run.session) return isLate ? "startup" : undefined;
+    const isSame = run.session === one.sessionId && run.profile === one.profile;
+    return run.expected && isSame ? "resume" : undefined;
+  };
+  /** When each session of such an agent, still open, had its last prompt. */
+  const prompted = new Map<string, number>();
+  const notePrompt = (observation: Observation) => {
+    if (!isNamedLate(observation.agent)) return;
+    const at = Date.parse(observation.occurredAt);
+    for (const [old, time] of prompted)
+      if (at - time > SAME_MOMENT_MS) prompted.delete(old);
+    prompted.set(expectedKey(observation), at);
+  };
+  /** Whether the start of the same moment comes only now. It says no more. */
+  const isLateStart = (observation: Observation) => {
+    const { agent, event, occurredAt } = observation;
+    if (!isNamedLate(agent)) return false;
+    const key = expectedKey(observation);
+    const at = Date.parse(occurredAt);
+    if (event?.type === "session.ended") prompted.delete(key);
+    if (event?.type !== "session.started") return false;
+    const before = prompted.get(key);
+    prompted.delete(key);
+    return before !== undefined && Math.abs(at - before) <= SAME_MOMENT_MS;
+  };
+  /** Whether this comes from a subagent that looks like a session. */
+  const isUnopened = (one: Observation) =>
+    adapters[one.agent].launch.unmarkedSubagents === true &&
+    !["session.started", "prompt.submitted"].includes(one.event?.type ?? "") &&
+    !registry.selectorOf(one).instanceId;
   /** Everything that follows from one report of a hook. */
   const observe = (id: string, observation: Observation) => {
+    if (isUnopened(observation) || isLateStart(observation)) return;
+    const source = startOf(observation);
+    if (source) {
+      // An earlier prompt has nothing to do with this start.
+      prompted.delete(expectedKey(observation));
+      observe(randomUUID(), {
+        ...observation,
+        hook: "SessionStart",
+        event: { type: "session.started", source },
+      });
+    }
+    if (observation.event?.type === "prompt.submitted") notePrompt(observation);
     registry.observe(id, observation);
     const { agent, profile } = observation;
     const selector = registry.selectorOf(observation);
@@ -212,13 +276,30 @@ function handler(parts: Parts) {
       }
     }
   };
+  /** The programs of sessions that will not say when they end. */
+  const processes = new Map<string, { pid: number; one: Conversation }>();
+  const remember = (observation: Observation, pid: number | undefined) => {
+    if (pid === undefined) return;
+    const { agent, sessionId, profile } = observation;
+    const one = { agent, sessionId, ...(profile ? { profile } : {}) };
+    processes.set(expectedKey(one), { pid, one });
+  };
   const decorated = (change: Change) => ({
     ...change,
     session: decorate(change.session),
   });
+  /** One that never says it ends when its program does. */
+  const closeGone = () => {
+    for (const [key, { pid, one }] of processes) {
+      if (isAlive(pid)) continue;
+      processes.delete(key);
+      close(one);
+    }
+  };
   /** An agent that was killed says nothing, but its launcher saw it end. */
   const closeAbandoned = () => {
     for (const session of runs?.takeAbandoned() ?? []) close(session);
+    closeGone();
   };
   const handle = async (
     request: LocalRequest,
@@ -226,17 +307,21 @@ function handler(parts: Parts) {
   ): Promise<LocalResult<LocalRequestType>> => {
     switch (request.type) {
       case "observe":
+        remember(request.observation, request.process);
         observe(request.id, request.observation);
         return request.accepts
           ? { prompt: remote.next(registry, request.observation) }
           : {};
       case "control":
+        remember(request.observation, request.process);
+        notePrompt(request.observation);
         return decorated(
           follow(
             registry.control(request.id, request.action, request.observation),
           ),
         );
       case "sessions":
+        closeGone();
         return {
           sessions: registry.list().map(decorate),
         };
@@ -259,11 +344,16 @@ function handler(parts: Parts) {
         if (shared) logs.withdraw(shared);
         return sharing.unshare(registry, request.selector);
       }
-      case "remote":
+      case "remote": {
+        const { agent } = registry.get(request.selector);
+        const { permission, question } = adapters[agent].capabilities.remote;
+        // Nothing could ever be answered, so nobody shall wait for it.
+        if (!permission && !question) throw new TrackingError("unavailable");
         return remote.enable(
           ...([registry, request.selector, request.destination] as const),
           request.prompts,
         );
+      }
       case "unremote":
         return remote.disable(registry, request.selector);
       case "ask":
@@ -304,6 +394,9 @@ function handler(parts: Parts) {
       case "upload": {
         if (!logs.canSend) throw new TrackingError("unavailable");
         const run = runs?.get(request.run);
+        // Its terminal could show a session that nobody shared.
+        if (run && !adapters[run.agent].launch.oneAtATime)
+          throw new TrackingError("unavailable");
         if (!run?.session || !run.sessionOpen)
           throw new TrackingError("not_found");
         const selector = registry.selectorOf({

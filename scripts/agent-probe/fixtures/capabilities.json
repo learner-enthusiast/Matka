@@ -1,0 +1,478 @@
+{
+  "platform": "linux-x64",
+  "checked": "2026-12-28",
+  "agents": {
+    "claude_code": {
+      "program": "claude",
+      "version": "2.1.358",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence.json#matkaTracksOnlyA"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-managed.json#slowInterface"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-managed.json#slowManagedRun"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-resume.json#slowResume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-resume.json#slowResume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-resume.json#slowResume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence.json#lifecycle"
+        },
+        "subagents": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence.json#subagentIdentity"
+        },
+        "tool.failure": {
+          "state": "native",
+          "evidence": "fixtures/claude/events.json",
+          "note": "PostToolUseFailure"
+        },
+        "answer.permission": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence.json#permissionAllow"
+        },
+        "answer.question": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence.json#questionAnsweredByHook"
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "An idle session cannot be woken through hooks."
+        },
+        "answer.prompt": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-messages.json#steerAfterTool",
+          "note": "Waits for a tool or the end of the turn."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-managed.json#slowKeptOutput"
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface."
+        }
+      }
+    },
+    "codex": {
+      "program": "codex",
+      "version": "0.180.0",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#matkaTracksOnlyA"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-managed.json#slowInterface"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-managed.json#slowManagedRun"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-resume.json#slowResume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-resume.json#slowResume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-resume.json#slowResume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#lifecycle"
+        },
+        "subagents": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#subagentIdentity"
+        },
+        "tool.failure": {
+          "state": "unsupported",
+          "note": "A failed tool is reported like any other."
+        },
+        "answer.permission": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#permissionAllow"
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "No hook can answer a question."
+        },
+        "answer.reply": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#secondClientWakesIdleThread"
+        },
+        "answer.prompt": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-messages.json#secondClientSteersRunningTurn"
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-managed.json#slowKeptOutput"
+        },
+        "history.import": {
+          "state": "documented",
+          "note": "thread/read of its app server. Not used."
+        }
+      }
+    },
+    "grok": {
+      "program": "grok",
+      "version": "2.0.25",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#tracking"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#managed"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#managed"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#resume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#resume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#resume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#payloads"
+        },
+        "subagents": {
+          "state": "unsupported",
+          "note": "They report under session IDs of their own. Matka ignores them by their type."
+        },
+        "tool.failure": {
+          "state": "unsupported",
+          "note": "A command that fails is reported as finished."
+        },
+        "answer.permission": {
+          "state": "unsupported",
+          "note": "No hook was seen that waits for exactly the question on the screen, so nothing can answer it."
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "Not told apart from a permission."
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "No way to wake an idle session was proved."
+        },
+        "answer.prompt": {
+          "state": "unsupported",
+          "note": "Matka never types into a terminal, and no other way was proved."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence.json#managed",
+          "note": "Kept on this computer only. Its terminal can show other sessions, so it is never sent."
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface. Matka reads only the ID and the folder."
+        }
+      }
+    },
+    "cursor": {
+      "program": "cursor-agent, agent",
+      "version": "2026.12.15-99da7c2",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#tracking"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#managed"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#managed"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#resume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#resume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#resume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#payloads"
+        },
+        "subagents": {
+          "state": "unsupported",
+          "note": "They report tools under IDs of their own, without a mark. Matka ignores sessions that nobody started or prompted."
+        },
+        "tool.failure": {
+          "state": "native",
+          "evidence": "fixtures/cursor/events.json",
+          "note": "postToolUseFailure"
+        },
+        "answer.permission": {
+          "state": "unsupported",
+          "note": "beforeShellExecution runs before every command, also before those that need no approval."
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "Not reported."
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "No way to wake an idle session was proved."
+        },
+        "answer.prompt": {
+          "state": "unsupported",
+          "note": "Matka never types into a terminal, and no other way was proved."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence.json#managed",
+          "note": "Kept on this computer only. Its terminal can show other sessions, so it is never sent."
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface. Matka reads only the ID and the folder."
+        }
+      }
+    },
+    "copilot": {
+      "program": "copilot",
+      "version": "1.0.114",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#tracking"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#managed"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#managed"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#resume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#resume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#resume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#payloads"
+        },
+        "subagents": {
+          "state": "native",
+          "evidence": "fixtures/copilot/events.json",
+          "note": "Only that one ended. Its tools are ignored."
+        },
+        "tool.failure": {
+          "state": "unsupported",
+          "note": "A command that fails is reported as finished."
+        },
+        "answer.permission": {
+          "state": "unsupported",
+          "note": "permissionRequest also runs for what Copilot allows by itself, and an answer would come before its own rules."
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "Not told apart from a permission."
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "No way to wake an idle session was proved."
+        },
+        "answer.prompt": {
+          "state": "unsupported",
+          "note": "Matka never types into a terminal, and no other way was proved."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence.json#managed",
+          "note": "Kept on this computer only. Its terminal can show other sessions, so it is never sent."
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface. Matka reads only the ID and the folder."
+        }
+      }
+    },
+    "antigravity": {
+      "program": "agy",
+      "version": "1.6.4",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#tracking"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#managed"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#managed"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#resume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#resume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#resume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#payloads",
+          "note": "No event for the end of a session, a permission or a question. Matka sees that the program is gone."
+        },
+        "subagents": {
+          "state": "unsupported",
+          "note": "They have a conversation of their own, which names the one that it works for. Matka ignores it."
+        },
+        "tool.failure": {
+          "state": "documented",
+          "note": "The field error of PostToolUse. A command that fails is reported as finished."
+        },
+        "answer.permission": {
+          "state": "unsupported",
+          "note": "It does not say that it asks, and an answer of PreToolUse would come before its own rules."
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "It does not say that it asks."
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "No way to wake an idle session was proved."
+        },
+        "answer.prompt": {
+          "state": "unsupported",
+          "note": "Matka never types into a terminal, and no other way was proved."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence.json#managed",
+          "note": "Kept on this computer only. Its terminal can show other sessions, so it is never sent."
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface. Matka reads only the ID and the folder."
+        }
+      }
+    },
+    "gemini": {
+      "program": "gemini",
+      "version": "0.41.2",
+      "can": {
+        "start.manual": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#tracking"
+        },
+        "start.attached": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#managed"
+        },
+        "start.detached": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#managed"
+        },
+        "resume.manual": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#resume"
+        },
+        "resume.attached": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#resume"
+        },
+        "resume.detached": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#resume"
+        },
+        "hooks": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#payloads"
+        },
+        "subagents": {
+          "state": "unsupported",
+          "note": "Their tools look like those of the session."
+        },
+        "tool.failure": {
+          "state": "unsupported",
+          "note": "A command that fails is reported as finished."
+        },
+        "answer.permission": {
+          "state": "unsupported",
+          "note": "No hook was seen that waits for exactly the question on the screen, so nothing can answer it."
+        },
+        "answer.question": {
+          "state": "unsupported",
+          "note": "Not told apart from a permission."
+        },
+        "answer.reply": {
+          "state": "unsupported",
+          "note": "No way to wake an idle session was proved."
+        },
+        "answer.prompt": {
+          "state": "unsupported",
+          "note": "Matka never types into a terminal, and no other way was proved."
+        },
+        "output": {
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence.json#managed",
+          "note": "Kept on this computer only. Its terminal can show other sessions, so it is never sent."
+        },
+        "history.import": {
+          "state": "unsupported",
+          "note": "Its files are not a stable interface. Matka reads only the ID and the folder."
+        }
+      }
+    }
+  }
+}

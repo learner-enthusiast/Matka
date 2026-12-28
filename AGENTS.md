@@ -24,6 +24,13 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 
+## Adding an agent
+
+- `sessionAgentSchema` names what the server can store and show. `agentKindSchema` names what this CLI can set up, start and track. An agent joins the second list only when the lab has proved it, and TypeScript then points to every place that needs it.
+- Describe the agent in its adapter in packages/adapters: how it is found, started and resumed, where its hooks and skill belong, and what its events mean. Never test for one agent's name elsewhere if the adapter can say it.
+- Record what was seen in `scripts/agent-probe/fixtures/capabilities.json`, with its evidence. `documented` and `seen` are not enough to offer anything.
+- Never take a program for an agent because of its name alone. If there are different versions, let the person choose.
+
 ## Managed runs
 
 - Read [managed runs](docs/managed-runs.md) before you change `apps/cli/src/runtime`. Only `tmux.ts` there may start tmux.

@@ -10,30 +10,62 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { deepStrictEqual, ok } from "node:assert/strict";
 import { eq, schema } from "@matka/db/testing";
-import { ingestRequestSchema, paths } from "@matka/protocol";
+import { ingestRequestSchema, paths, type AgentKind } from "@matka/protocol";
 import { WebSocket } from "ws";
 import { buildHarness, disposableDatabase } from "../helpers/harness.ts";
 
 /**
  * Real agent binaries → real hooks → daemon → SQLite → WebSocket → PostgreSQL.
  *
- *   node --env-file=.env apps/server/test/live/cloud-lab.ts claude|codex [--record]
+ *   node --env-file=.env apps/server/test/live/cloud-lab.ts claude|codex|copilot|gemini|grok|cursor|agy [--sign-in FILE] [--record]
  *
  * The agents run without network in the namespace of scripts/agent-probe. A
  * Unix socket in a shared directory is their only way to this server. Two
  * things are simulated: the model's answers and the Clerk identity that
  * approves the pairing.
  */
-const [agent, record] = process.argv.slice(2);
-if (agent !== "claude" && agent !== "codex")
-  throw new Error("Usage: cloud-lab.ts claude|codex [--record]");
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    record: { type: "boolean", default: false },
+    "sign-in": { type: "string" },
+  },
+});
+const [agent] = positionals;
+const signIn = values["sign-in"];
+const kinds: Record<string, AgentKind> = {
+  ...{ claude: "claude_code", codex: "codex" },
+  ...{ copilot: "copilot", gemini: "gemini" },
+  // With --sign-in FILE and real models. The lab gives them few prompts.
+  ...{ grok: "grok", cursor: "cursor", agy: "antigravity" },
+};
+const kind = kinds[agent ?? ""];
+if (!agent || !kind)
+  throw new Error(
+    "Usage: cloud-lab.ts claude|codex|copilot|gemini|grok|cursor|agy [--sign-in FILE] [--record]",
+  );
 const probe = resolve(import.meta.dirname, "../../../../scripts/agent-probe");
 /** The hooks that Matka installs. The lab itself listens to more. */
 const { adapters } = await import("../../../../packages/adapters/src/index.ts");
-const adapter = adapters[agent === "claude" ? "claude_code" : "codex"];
-const installed = new Set<string>(adapter.hooks.map(({ event }) => event));
+const adapter = adapters[kind];
+/** Gemini's own names for hooks that Matka stores under one name. */
+const stored: Record<string, string> = {
+  ...{ BeforeAgent: "UserPromptSubmit", AfterAgent: "Stop" },
+  ...{ BeforeTool: "PreToolUse", AfterTool: "PostToolUse" },
+  ...{ sessionStart: "SessionStart", sessionEnd: "SessionEnd" },
+  ...{ beforeSubmitPrompt: "UserPromptSubmit", stop: "Stop" },
+  ...{ preToolUse: "PreToolUse", postToolUse: "PostToolUse" },
+  ...{ postToolUseFailure: "PostToolUseFailure" },
+  PreInvocation: "UserPromptSubmit",
+};
+const installed = new Set<string>([
+  ...adapter.hooks.map(({ event }) => event),
+  // The lab's own mark for the end of a session that has no hook for it.
+  "matka",
+]);
 
 type Observed = {
   idA: string;
@@ -75,6 +107,7 @@ try {
     [
       ...[join(probe, "lab/launch.ts"), agent, "slowCloudSharesOnlyA"],
       ...["--shards", "1", "--out", join(bridge, "out")],
+      ...(signIn ? ["--sign-in", `${agent}=${resolve(signIn)}`] : []),
     ],
     { env: { ...process.env, LAB_BRIDGE: bridge }, stdio: "inherit" },
   );
@@ -123,8 +156,10 @@ try {
   // From each choice until the agent said that the session ended.
   const stretches = [seen.sharedAt, ...seen.chosenAt].map((from) => {
     const later = hooks.filter(({ at }) => at >= from);
-    const end = later.findIndex(({ label }) => label === "SessionEnd");
-    return later.slice(0, end + 1).map(({ label }) => label);
+    const end = later.findIndex(({ label }) =>
+      ["SessionEnd", "matka"].includes(stored[label] ?? label),
+    );
+    return later.slice(0, end + 1).map(({ label }) => stored[label] ?? label);
   });
   const [beforeResume = []] = stretches;
   const sources = events.map(({ payload }) => payload.data["source"]);
@@ -185,8 +220,8 @@ try {
   const evidence = {
     agent,
     version: report.version,
-    real: "agent binary, hooks, CLI, daemon, SQLite, WebSocket, PostgreSQL",
-    simulated: "model answers, Clerk identity",
+    real: `agent binary, hooks, CLI, daemon, SQLite, WebSocket, PostgreSQL${signIn ? ", model" : ""}`,
+    simulated: signIn ? "Clerk identity" : "model answers, Clerk identity",
     ...report.results["slowCloudSharesOnlyA"],
     rowsOfA: rows.map(({ events: { seq, type, payload } }) =>
       [
@@ -202,7 +237,7 @@ try {
     endReason: sessions[0]?.endReason,
   };
   console.log(JSON.stringify(evidence, null, 2));
-  if (record === "--record") {
+  if (values.record) {
     const directory = join(probe, "fixtures", agent);
     mkdirSync(directory, { recursive: true });
     writeFileSync(

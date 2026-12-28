@@ -1,0 +1,102 @@
+{
+  "version": "1.6.4",
+  "events": {
+    "PostInvocation": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "hookEventName": "PostInvocation",
+      "initialNumSteps": 1,
+      "invocationNum": 0,
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    },
+    "PostToolUse": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "error": "",
+      "hookEventName": "PostToolUse",
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "result": "Command exited with code 0.\n\nNo output from the command.",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "stepIdx": 2,
+      "toolCall": {
+        "args": {
+          "CommandLine": "curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt",
+          "WaitMsBeforeAsync": 5000,
+          "toolSummary": "Run curl and touch command"
+        },
+        "id": "call_6494714320742699078",
+        "name": "run_command"
+      },
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    },
+    "PreInvocation": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "hookEventName": "PreInvocation",
+      "initialNumSteps": 1,
+      "invocationNum": 0,
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    },
+    "PreToolUse": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "hookEventName": "PreToolUse",
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "stepIdx": 2,
+      "toolCall": {
+        "args": {
+          "CommandLine": "curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt",
+          "WaitMsBeforeAsync": 5000,
+          "toolSummary": "Run curl and touch command"
+        },
+        "id": "call_6494714320742699078",
+        "name": "run_command"
+      },
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    },
+    "SessionStart": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "hookEventName": "SessionStart",
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    },
+    "Stop": {
+      "artifactDirectoryPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+      "continuationActive": false,
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "cwd": "/synthetic/project",
+      "error": "",
+      "executionNum": 0,
+      "fullyIdle": true,
+      "hookEventName": "Stop",
+      "lastUserInput": "Run this shell command once: curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt   Then answer with nothing but the word finished in capitals.",
+      "modelName": "gemini-helium-high",
+      "rootConversationId": "00000000-0000-4000-8000-000000000001",
+      "terminationReason": "NO_TOOL_CALL",
+      "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+      "workspacePaths": ["/synthetic/project"]
+    }
+  }
+}

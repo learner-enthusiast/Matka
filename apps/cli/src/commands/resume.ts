@@ -5,23 +5,29 @@ import type { AgentKind, SessionView } from "@matka/protocol";
 import { z } from "zod";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { sessionLabel, shortId } from "../local/labels.ts";
-import { findHistory, openIn, profileOf } from "../runtime/history.ts";
+import {
+  canTellOpen,
+  findHistory,
+  openIn,
+  profileOf,
+} from "../runtime/history.ts";
 import { runHere } from "../runtime/launcher.ts";
 import {
   ensureDetached,
-  programs,
+  liveRuns,
   runById,
   startRun,
   type Outcome,
 } from "../runtime/manager.ts";
-import { findBinary, systemEnvironment } from "../setup/agents.ts";
+import { systemEnvironment } from "../setup/agents.ts";
+import { programFor } from "../setup/programs.ts";
+import { agents, agentWords } from "./agents.ts";
 import { captureNotice } from "./logs.ts";
 import type { Context, Result } from "./registry.ts";
-import { agents, detaching, howToLeave } from "./runs.ts";
+import { detaching, howToLeave } from "./runs.ts";
 import { daemonClient, refuseInsideAgent } from "./sessions.ts";
 
-export const RESUME_USAGE =
-  "resume <claude|codex> <session ID> [--detach | --manual] [--keep-output]";
+export const RESUME_USAGE = `resume <${agentWords}> <session ID> [--detach | --manual] [--keep-output]`;
 /** How long a run in the background may take to prove what it resumed. */
 const CONFIRM_MS = 8_000;
 const REPEAT_MS = 2_000;
@@ -50,7 +56,12 @@ export function parseResume(args: readonly string[]) {
 
 /** The agents' own ways to go on with a conversation. Never makes a copy. */
 export const resumeArguments = (agent: AgentKind, sessionId: string) =>
-  agent === "codex" ? ["resume", sessionId] : ["--resume", sessionId];
+  adapters[agent].launch.resume(sessionId);
+/** For agents that name their session late. */
+const firstPrompt = (agent: AgentKind) =>
+  adapters[agent].launch.named === "first_prompt"
+    ? `${adapters[agent].name} does that with the first prompt.`
+    : undefined;
 
 const refuse = (message: string): Result => ({ code: 1, message });
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -98,6 +109,7 @@ async function runManually(
 ): Promise<Outcome> {
   const { agent, sessionId, claim } = one;
   const { name } = adapters[agent];
+  const late = firstPrompt(agent);
   let tracked = false;
   const say = async (step: "wait" | "over") => {
     // Without a daemon it goes on trying, since a new one may start.
@@ -112,10 +124,12 @@ async function runManually(
   const code = await runHere(
     start.program,
     resumeArguments(agent, sessionId),
-    // Codex would hand this on to every other terminal.
+    // A shared server would hand this on to every other terminal.
     {
       cwd: start.cwd,
-      env: agent === "codex" ? start.env : { ...start.env, MATKA_RUN: claim },
+      env: adapters[agent].launch.hooksInherit
+        ? { ...start.env, MATKA_RUN: claim }
+        : start.env,
     },
   );
   clearInterval(timer);
@@ -124,7 +138,7 @@ async function runManually(
     code,
     message: tracked
       ? `${name} ended. Its session ${shortId(sessionId)} was tracked.`
-      : `${name} ended. Its hooks never confirmed session ${shortId(sessionId)}, so nothing was tracked. ${agent === "codex" ? "Codex does that with the first prompt. " : ""}If this happens again, run matka doctor.`,
+      : `${name} ended. Its hooks never confirmed session ${shortId(sessionId)}, so nothing was tracked. ${late ? `${late} ` : ""}If this happens again, run matka doctor.`,
   };
 }
 
@@ -151,7 +165,7 @@ export function resume(args: readonly string[], context: Context) {
     const history = await findHistory(agent, sessionId, environment);
     if (history.state === "missing")
       return refuse(
-        `${name} has no session ${sessionId} in ${agent === "codex" ? "CODEX_HOME" : "its settings directory"} on this computer. Nothing was started.`,
+        `${name} has no session ${sessionId} in ${adapters[agent].launch.directory.variable ?? "its settings directory"} on this computer. Nothing was started.`,
       );
     const cwd = history.cwd ?? context.cwd ?? process.cwd();
     if (!existsSync(cwd))
@@ -170,7 +184,14 @@ export function resume(args: readonly string[], context: Context) {
     });
     const open = before?.managed
       ? await runById(before.managed.runId, environment)
-      : undefined;
+      : // One that waits for its first prompt to say which session it is.
+        (await liveRuns(environment)).find(
+          (run) =>
+            run.expected &&
+            run.agent === agent &&
+            run.session === sessionId &&
+            run.profile === profile,
+        );
     const isOpenHere = (short: string): Result => ({
       code: manual ? 1 : 0,
       kind: "info",
@@ -179,19 +200,24 @@ export function resume(args: readonly string[], context: Context) {
     if (open && (manual || detached)) return isOpenHere(open.short);
     if (!open) {
       const pid = await openIn(agent, sessionId, environment);
-      const busy =
+      const { launch, command } = adapters[agent];
+      // One server for all terminals can open it again. Any other program
+      // would write to the same conversation from two places.
+      const mayBeOpen =
         before &&
         !before.stale &&
-        ["working", "waiting_for_input"].includes(before.status);
+        !canTellOpen(agent) &&
+        (launch.hooksInherit
+          ? before.status !== "ended"
+          : ["working", "waiting_for_input"].includes(before.status));
       // A run that is only starting is found when it is asked for below.
-      if (pid !== undefined || (busy && agent === "codex"))
+      if (pid !== undefined || mayBeOpen)
         return refuse(
-          `${label} is open in another terminal${pid === undefined ? "" : ` (process ${String(pid)})`}, so nothing was started. Type ${adapters[agent].command} start there to track it, or close it and try again.`,
+          `${label} is open in another terminal${pid === undefined ? "" : ` (process ${String(pid)})`}, so nothing was started. Type ${command} start there to track it, or close it and try again.${pid === undefined && launch.hooksInherit && !launch.endsSilently ? ` ${name} does not say when it was killed. If that happened, resume it with ${name}'s own command.` : ""}`,
         );
     }
     const { env } = environment;
-    const program = await findBinary(programs[agent], env["PATH"]);
-    if (!program) return refuse(`${name} was not found on your PATH.`);
+    const program = await programFor(adapters[agent], environment);
     const claim = randomUUID();
     if (!manual) await ensureDetached(client, environment);
     // Asked here, so that no agent starts without somebody who listens.
@@ -246,7 +272,7 @@ export function resume(args: readonly string[], context: Context) {
       if (Date.now() > deadline)
         return {
           ...{ code: 0, kind: "info" as const },
-          message: `${said} ${name} has not confirmed the session yet, so it is not tracked yet. ${agent === "codex" ? "Codex does that with the first prompt." : "It may be waiting for an answer."} Open it with matka attach ${run.short}.`,
+          message: `${said} ${name} has not confirmed the session yet, so it is not tracked yet. ${firstPrompt(agent) ?? "It may be waiting for an answer."} Open it with matka attach ${run.short}.`,
         };
       await pause(100);
     }

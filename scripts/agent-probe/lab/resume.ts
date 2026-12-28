@@ -1,21 +1,44 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { sleep, until, type Bench, type Json } from "./bench.ts";
+import { REAL, sleep, until, type Bench, type Json } from "./bench.ts";
 import { Terminal } from "./interface.ts";
 import type { Matka } from "./matka.ts";
 
 type Options = {
   bench: Bench;
   matka: Matka;
-  agent: "claude" | "codex";
+  /** The word for it in Matka's commands. */
+  agent: string;
   /** Answers what the agent asks at its first start, as a person would. */
   settleIn: (terminal: Terminal) => Promise<void>;
   /** How the agent shows the reply of the scripted model. */
   reply: RegExp;
   words: { start: string; quit: string };
+  /** When it can take a prompt. */
+  ready: RegExp;
+  /** Its own command to go on with a conversation. */
+  own: (id: string) => string;
+  /** The IDs of all conversations that it has kept. */
+  kept: () => string[];
+  /** What a person types to start it, if not its name. */
+  command?: string;
+  /** A prompt that needs no tool. */
+  plain?: string;
+  /** Leaves it in another way than with its command. */
+  leave?: (terminal: Terminal) => Promise<void>;
+  /** A question about something else, which covers the prompt. 0 skips it. */
+  survey?: RegExp;
+  /** What it asks after it was refused a prompt. */
+  dismiss?: (terminal: Terminal) => Promise<void>;
 };
 const cli = resolve(import.meta.dirname, "../../../apps/cli/dist/main.js");
 const UNKNOWN = "0199a213-81c0-7800-8aa1-bbab2a035a53";
+const shortOf = (id: string) => id.slice(-8);
+/** Conversations that are kept as files with the ID at the end. */
+export const keptFiles = (directory: string) => () =>
+  readdirSync(directory, { recursive: true }).flatMap(
+    (name) => /[\da-f-]{36}(?=\.jsonl$)/u.exec(String(name))?.[0] ?? [],
+  );
 
 /**
  * One conversation of the real agent, resumed in each way that Matka knows.
@@ -23,6 +46,7 @@ const UNKNOWN = "0199a213-81c0-7800-8aa1-bbab2a035a53";
  */
 export async function resumeRun(options: Options): Promise<Json> {
   const { bench, matka, agent, settleIn, reply, words } = options;
+  const { own: ownCommand, kept, plain = "LAB:plain" } = options;
   // Not where the conversation belongs, so its own folder has to be found.
   const elsewhere = join(bench.root, "elsewhere");
   mkdirSync(elsewhere);
@@ -58,27 +82,35 @@ export async function resumeRun(options: Options): Promise<Json> {
       .map((line) => Number(line.split("  ")[0]));
   const inOrder = (numbers: number[]) =>
     numbers.every((number, index) => number === index + 1);
-  const histories = () =>
-    readdirSync(
-      join(matka.home, agent === "claude" ? ".claude/projects" : ".codex"),
-      { recursive: true },
-    )
-      .map(String)
-      .filter((name) => /[\da-f-]{36}\.jsonl$/u.test(name));
-  const ready = (terminal: Terminal) =>
-    terminal.shows(agent === "claude" ? /^❯/mu : /^› /mu);
+  const ready = async (terminal: Terminal) => {
+    if (options.survey)
+      await until("ready", () => {
+        const screen = terminal.screen();
+        if (options.survey?.test(screen)) terminal.key("0");
+        return options.ready.test(screen);
+      });
+    await terminal.shows(options.ready, 60_000);
+  };
   /** One more turn. Its answer is told from those that are shown already. */
   const turn = async (terminal: Terminal, id: string) => {
     await ready(terminal);
     await sleep(1_000);
-    await enter(terminal, "LAB:plain");
-    await sleep(500);
-    await until("turn", () => row(id).includes("  idle  "));
+    // Its question can come a moment after the answer.
+    if (options.survey) await ready(terminal);
+    await enter(terminal, plain);
+    await sleep(REAL ? 3_000 : 500);
+    await until("turn", () => row(id).includes("  idle  ")).catch(
+      (error: unknown) => {
+        const text = `window ${String(windows)}: ${row(id)}`;
+        throw new Error(`${String(error)}\n${text}\n${terminal.screen()}`);
+      },
+    );
     await terminal.shows(reply);
   };
   const quit = async (terminal: Terminal, id: string) => {
     await sleep(1_000);
-    await enter(terminal, words.quit);
+    if (options.leave) await options.leave(terminal);
+    else await enter(terminal, words.quit);
     const screen = await terminal.shows(/EXIT=\d+/u);
     terminal.vanish();
     // Codex only leaves its local server, which keeps the conversation for a
@@ -98,19 +130,19 @@ export async function resumeRun(options: Options): Promise<Json> {
 
   // A daemon in somebody's terminal, and an agent that Matka did not start.
   await matka.startDaemon();
-  const first = open(bench.project, agent);
+  const first = open(bench.project, options.command ?? agent);
   await settleIn(first);
-  await enter(first, "LAB:plain");
-  await first.shows(reply);
-  const [history = ""] = await until("history", () => {
-    const found = histories();
+  await enter(first, plain);
+  await first.shows(reply, 60_000);
+  const [id = ""] = await until("history", () => {
+    const found = kept();
     return found.length > 0 && found;
   });
-  const id = /[\da-f-]{36}(?=\.jsonl$)/u.exec(history)?.[0] ?? "";
   await until("idle", () => row(id).includes("  idle  "));
   await sleep(1_000);
   await enter(first, words.start);
   await until("tracked", () => isTracked(id));
+  await options.dismiss?.(first);
   await turn(first, id);
   const [whileOpen, daemonBusy] = [
     resume(id, "--detach"),
@@ -120,15 +152,13 @@ export async function resumeRun(options: Options): Promise<Json> {
   const before = sequence(id).length;
 
   // Resumed with the agent's own command. It has to be chosen again.
-  const own = open(
-    bench.project,
-    agent === "claude" ? `claude --resume ${id}` : `codex resume ${id}`,
-  );
+  const own = open(bench.project, ownCommand(id));
   await turn(own, id);
   const untracked = !isTracked(id);
   await sleep(1_000);
   await enter(own, words.start);
   await until("tracked again", () => isTracked(id));
+  await options.dismiss?.(own);
   await turn(own, id);
   const afterOwn = sequence(id);
   await quit(own, id);
@@ -179,7 +209,10 @@ export async function resumeRun(options: Options): Promise<Json> {
   await matka.stopDaemon();
   const daemon = matka.run("daemon", "stop", "--yes").code;
   const result = {
-    whileOpen: [whileOpen.code, whileOpen.text.replaceAll(/\d{2,}/gu, "N")],
+    whileOpen: [
+      whileOpen.code,
+      whileOpen.text.replace(shortOf(id), "ID").replaceAll(/\d{2,}/gu, "N"),
+    ],
     daemonBusy: daemonBusy?.replace(/, .*/u, ""),
     ownCommand: { untracked, goesOn: afterOwn.length > before },
     refused,
@@ -198,7 +231,7 @@ export async function resumeRun(options: Options): Promise<Json> {
     },
     inOrder: [afterOwn, afterManual, afterManaged].map(inOrder),
     // The agent has kept one conversation and made no copy of it.
-    conversations: histories().length,
+    conversations: kept().length,
     daemon,
   };
   writeFileSync(join(bench.root, "resume.json"), JSON.stringify(result));

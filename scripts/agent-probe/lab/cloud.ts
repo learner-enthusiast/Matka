@@ -47,6 +47,10 @@ export async function cloudJourney(
     b: Session;
     start: string;
     resume: (id: string) => Promise<Session>;
+    /** With one kind of work instead of three. */
+    isShort?: boolean;
+    /** It has no hook for the end, so Matka sees that its program is gone. */
+    endsSilently?: boolean;
   },
 ): Promise<Json> {
   const { a, b, start } = agent;
@@ -75,7 +79,7 @@ export async function cloudJourney(
     `LAB:write ${join(project, "made.txt")}`,
     "LAB:test",
   ];
-  for (const text of work) await both(text);
+  for (const text of agent.isShort ? work.slice(0, 1) : work) await both(text);
   const settled = () =>
     until("delivery", () =>
       / 0 events waiting/u.test(matka.run("status").text),
@@ -91,7 +95,17 @@ export async function cloudJourney(
   network = connectOutside();
   await settled();
 
+  const ends: { label: string; at: number; payload: Json }[] = [];
+  const closed = () => {
+    if (agent.endsSilently)
+      ends.push({
+        label: "matka",
+        at: Date.now(),
+        payload: { sessionId: idA },
+      });
+  };
   await a.close();
+  closed();
   await b.close();
   await until("end", () => matka.run("status").text.includes("Sharing: off"));
   const journal = matka.run("events", idA).text.split("\n");
@@ -107,6 +121,7 @@ export async function cloudJourney(
     matka.run("track", idA);
     await again.turn("LAB:plain");
     await again.close();
+    closed();
     await until("end", () => matka.run("status").text.includes("Sharing: off"));
     return listed;
   };
@@ -122,9 +137,22 @@ export async function cloudJourney(
     join(bridge, "observed.json"),
     JSON.stringify({
       ...{ idA, idB, sharedAt, chosenAt, journal, project },
-      hooks: bench.hooks().map(({ label, at, payload }) => ({
-        ...{ label, at, session: payload?.["session_id"] },
-      })),
+      hooks: [...bench.hooks(), ...ends]
+        .sort((one, other) => one.at - other.at)
+        .filter(
+          ({ label, payload }) =>
+            // Grok says once more that it stops when it is closed.
+            (label !== "Stop" || payload?.["reason"] !== "shutdown") &&
+            // Antigravity asks its model several times for one prompt.
+            (label !== "PreInvocation" || payload?.["invocationNum"] === 0),
+        )
+        .map(({ label, at, payload }) => ({
+          ...{ label, at },
+          session:
+            payload?.["session_id"] ??
+            payload?.["sessionId"] ??
+            payload?.["conversationId"],
+        })),
     }),
   );
   return {

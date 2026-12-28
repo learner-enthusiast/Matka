@@ -7,6 +7,7 @@ import {
   type ReportRequest,
   type RunEvent,
   type ServerFrame,
+  type SessionAgent,
 } from "@matka/protocol";
 import { WebSocket } from "ws";
 import type { buildHarness } from "./harness.ts";
@@ -55,7 +56,7 @@ export async function device(harness: Harness, owner: string) {
   };
   const remote = (enabled: boolean) => call(paths.remote, { v: 1, enabled });
   const runs = new Map<string, IngestRequest["run"]>();
-  async function run(agent: "claude_code" | "codex" = "claude_code") {
+  async function run(agent: SessionAgent = "claude_code") {
     const id = randomUUID();
     const at = new Date().toISOString();
     const identity = { id, agent, agentSessionId: randomUUID(), startedAt: at };

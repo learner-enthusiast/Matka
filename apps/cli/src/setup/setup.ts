@@ -21,6 +21,7 @@ import {
   type Change,
   type Write,
 } from "./changes.ts";
+import { chooseWords } from "./programs.ts";
 import { editHooks } from "./settings.ts";
 
 const recordSchema = z.strictObject({
@@ -34,7 +35,8 @@ const recordSchema = z.strictObject({
       handler: z.record(z.string(), z.unknown()),
     }),
   ),
-  skill: z.string(),
+  /** Not every agent has one. */
+  skill: z.string().optional(),
   /** SHA-256 of every skill file as Matka wrote it. */
   files: z.record(z.string(), z.string()),
 });
@@ -135,7 +137,10 @@ async function planAgent(
     );
   const hooks = hooksFor(agent, environment);
   const file = await readCurrent(place.settings);
-  const edit = editHooks(file.text, place.settings, record?.hooks ?? [], hooks);
+  const edit = editHooks(
+    ...([file.text, place.settings, record?.hooks ?? [], hooks] as const),
+    ...([false, adapters[agent].hookFile] as const),
+  );
   if (edit.text !== undefined && edit.text !== file.text) {
     result.changes.push({
       ...{ path: file.path, before: file.text, after: edit.text },
@@ -147,9 +152,12 @@ async function planAgent(
   }
   if (edit.edited)
     result.lines.push(`  keep ${String(edit.edited)} hooks that were edited`);
-  const files = await planSkill(agent, place.skill, record, result);
+  const files = place.skill
+    ? await planSkill(agent, place.skill, record, result)
+    : {};
   return {
-    ...place,
+    settings: place.settings,
+    ...(place.skill ? { skill: place.skill } : {}),
     created: record?.created ?? file.text === undefined,
     hooks,
     files,
@@ -180,6 +188,12 @@ export async function planSetup(
     const support = await detect(adapter, environment);
     if (support.state === "missing") {
       result.lines.push(`${adapter.name}: not found on PATH, skipped`);
+      continue;
+    }
+    if (support.state === "ambiguous") {
+      result.lines.push(
+        `${adapter.name}: skipped. ${chooseWords(adapter, support.candidates)}`,
+      );
       continue;
     }
     if (support.state === "unsupported") {
@@ -230,7 +244,8 @@ export async function planUninstall(
     const start = result.lines.length;
     const settings = await readCurrent(place.settings);
     const edit = editHooks(
-      ...[settings.text, place.settings, hooks, [], known?.created ?? false],
+      ...([settings.text, place.settings, hooks, []] as const),
+      ...([known?.created ?? false, adapters[agent].hookFile] as const),
     );
     if (edit.text !== settings.text) {
       result.changes.push({
@@ -245,8 +260,9 @@ export async function planUninstall(
       result.lines.push(
         `  keep ${String(edit.edited)} edited hooks in ${settings.path}. Remove them by hand`,
       );
-    for (const [name, text] of Object.entries(skillFor(agent))) {
-      const skill = await readCurrent(join(place.skill, name));
+    const { skill: folder } = place;
+    for (const [name, text] of Object.entries(folder ? skillFor(agent) : {})) {
+      const skill = await readCurrent(join(folder ?? "", name));
       if (skill.text === undefined) continue;
       if (hash(skill.text) !== (known?.files[name] ?? hash(text))) {
         if (known) result.lines.push(`  keep ${skill.path}, which was edited`);
@@ -259,7 +275,10 @@ export async function planUninstall(
       result.lines.push(`  delete ${skill.path}`);
       result.cleanup.push(dirname(skill.path));
     }
-    result.cleanup.push(place.skill);
+    if (folder) result.cleanup.push(folder);
+    // A folder for hooks alone, which was made with the file.
+    if (known?.created && adapters[agent].hookFile.file.includes("/"))
+      result.cleanup.push(dirname(place.settings));
     if (result.lines.length > start)
       result.lines.splice(start, 0, adapters[agent].name);
   }

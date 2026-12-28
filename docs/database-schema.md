@@ -23,7 +23,7 @@ This document describes the data model only. [Authentication and device pairing]
 | Enum                     | Values                                                                                                                            |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `device_auth_status`     | `pending`, `approved`, `denied`, `expired`, `consumed`, `cancelled`                                                               |
-| `agent`                  | `claude_code`, `codex`                                                                                                            |
+| `agent`                  | `claude_code`, `codex`, `grok`, `cursor`, `copilot`, `antigravity`, `gemini`. The last five since `0002_more_agents.sql`          |
 | `session_status`         | `working`, `waiting_for_input`, `idle`, `ended`                                                                                   |
 | `transcript_role`        | `user`, `assistant`, `tool`, `system`                                                                                             |
 | `transcript_entry_type`  | `text`, `message`, `tool_call`, `tool_result`, `error`, `other`                                                                   |

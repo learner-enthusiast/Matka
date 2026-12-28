@@ -1,0 +1,95 @@
+{
+  "agent": "cursor",
+  "version": "2026.12.15-99da7c2",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "managed": {
+      "begun": 0,
+      "tracked": "idle, tracked, 2 events",
+      "survives": true,
+      "stopped": 0,
+      "nowhere": [1, 1, 0],
+      "keptOutput": true,
+      "upload": [
+        1,
+        "Cursor CLI can show several sessions in one terminal, also some that you never shared. So its output stays on this computer."
+      ],
+      "conversations": 1,
+      "daemon": 0
+    },
+    "payloads": {
+      "events": [
+        "afterShellExecution",
+        "beforeShellExecution",
+        "beforeSubmitPrompt",
+        "postToolUse",
+        "postToolUseFailure",
+        "preToolUse",
+        "sessionEnd",
+        "sessionStart",
+        "stop"
+      ]
+    },
+    "resume": {
+      "whileOpen": [
+        1,
+        "Cursor CLI ID is open in another terminal, so nothing was started. Type $matka start there to track it, or close it and try again. Cursor CLI does not say when it was killed. If that happened, resume it with Cursor CLI's own command."
+      ],
+      "daemonBusy": "Daemon: running",
+      "ownCommand": {
+        "untracked": true,
+        "goesOn": true
+      },
+      "refused": [1, 1],
+      "manual": {
+        "tracked": true,
+        "hasRun": false,
+        "goesOn": true,
+        "second": "1",
+        "saysTracked": true
+      },
+      "managed": {
+        "lingers": false,
+        "givesWay": 0,
+        "started": 0,
+        "again": [0, true],
+        "tracked": true,
+        "sameRun": true,
+        "survives": true,
+        "stopped": 0
+      },
+      "inOrder": [true, true, true],
+      "conversations": 1,
+      "daemon": 0
+    },
+    "switching": {
+      "first": "idle, tracked, 2 events",
+      "second": "idle, not tracked",
+      "secondInRun": false,
+      "added": [],
+      "stopped": 0,
+      "stillOpen": ["idle, not tracked"],
+      "daemon": 0
+    },
+    "tracking": {
+      "discovered": "idle, not tracked",
+      "said": "not shown",
+      "asked": "working, tracked, N events",
+      "events": [
+        "prompt.submitted",
+        "tool.started Shell",
+        "tool.finished Shell",
+        "turn.completed"
+      ],
+      "second": "idle, not tracked",
+      "survivor": "idle, not tracked",
+      "end": "ended, was tracked, 5 events"
+    },
+    "uninstall": {
+      "installed": true,
+      "gone": true,
+      "worksOn": true
+    }
+  }
+}

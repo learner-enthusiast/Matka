@@ -1,0 +1,108 @@
+{
+  "version": "GitHub Copilot CLI 1.0.114.",
+  "events": {
+    "Notification": {
+      "sessionId": "00000000-0000-4000-8000-000000000001",
+      "timestamp": 1798468939288,
+      "cwd": "/synthetic/project",
+      "message": "Run command: touch made.txt",
+      "title": "Permission needed",
+      "hook_event_name": "Notification",
+      "notification_type": "permission_prompt"
+    },
+    "PermissionRequest": {
+      "hookName": "permissionRequest",
+      "sessionId": "00000000-0000-4000-8000-000000000001",
+      "timestamp": 1798468939220,
+      "cwd": "/synthetic/project",
+      "toolName": "bash",
+      "toolInput": {
+        "command": "touch made.txt"
+      },
+      "permissionSuggestions": []
+    },
+    "PostToolUse": {
+      "hook_event_name": "PostToolUse",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "tool_use_id": "toolu_lab_1",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "touch made.txt",
+        "description": "Lab step"
+      },
+      "tool_result": {
+        "result_type": "success",
+        "text_result_for_llm": "\n<shellId: 0 completed with exit code 0>"
+      }
+    },
+    "PreToolUse": {
+      "hook_event_name": "PreToolUse",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "tool_use_id": "toolu_lab_1",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "touch made.txt",
+        "description": "Lab step"
+      }
+    },
+    "SessionEnd": {
+      "hook_event_name": "SessionEnd",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "reason": "user_exit"
+    },
+    "SessionStart": {
+      "hook_event_name": "SessionStart",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "source": "new",
+      "initial_prompt": "LAB:touch"
+    },
+    "Stop": {
+      "hook_event_name": "Stop",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "transcript_path": "/synthetic/home/.copilot/session-state/00000000-0000-4000-8000-000000000001/events.jsonl",
+      "stop_reason": "end_turn",
+      "stop_hook_active": false
+    },
+    "SubagentStart": {
+      "sessionId": "00000000-0000-4000-8000-000000000001",
+      "timestamp": 1798468952871,
+      "cwd": "/synthetic/project",
+      "transcriptPath": "/synthetic/home/.copilot/session-state/00000000-0000-4000-8000-000000000001/events.jsonl",
+      "agentName": "general-purpose",
+      "agent_id": "00000000-0000-4000-8000-000000000002",
+      "agent_type": "general-purpose",
+      "parent_agent_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "SubagentStop": {
+      "hook_event_name": "SubagentStop",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "agent_id": "00000000-0000-4000-8000-000000000002",
+      "agent_type": "general-purpose",
+      "parent_agent_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.copilot/session-state/00000000-0000-4000-8000-000000000001/events.jsonl",
+      "agent_name": "general-purpose",
+      "last_assistant_message": "ok",
+      "stop_reason": "end_turn",
+      "stop_hook_active": false
+    },
+    "UserPromptSubmit": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "cwd": "/synthetic/project",
+      "prompt": "LAB:touch"
+    }
+  }
+}

@@ -228,6 +228,19 @@ it("does not let a late event change the status or reopen a session", () => {
   expect(failure(() => registry.track({ id: A }))).toBe("not_live");
 });
 
+it("ends once, however often the agent says so", () => {
+  send(A, started);
+  registry.track({ id: A });
+  for (let time = 0; time < 3; time++) send(A, end);
+  expect(view(A)).toMatchObject({
+    ...{ status: "ended", tracking: { active: false } },
+  });
+  expect(types(A)).toEqual(["session.ended"]);
+  // A prompt still shows that it was opened again.
+  send(A, prompt);
+  expect(view(A)).toMatchObject({ status: "working", tracking: null });
+});
+
 it("starts a resumed conversation untracked, with or without its end", () => {
   for (const ended of [true, false]) {
     send(A, started);

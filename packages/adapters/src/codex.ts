@@ -1,14 +1,12 @@
-import {
-  controlActionSchema,
-  remoteSupport,
-  startSourceSchema,
-  type LifecycleEvent,
-} from "@matka/protocol";
+import { remoteSupport, type LifecycleEvent } from "@matka/protocol";
 import { z } from "zod";
 import {
   blockPrompt,
   createNormalizer,
+  promptMeaning,
   read,
+  shellLine,
+  startMeaning,
   toolEvent,
   type Adapter,
   type Payload,
@@ -26,6 +24,32 @@ const inTurn = (toEvent: (payload: Payload) => LifecycleEvent) => {
 export const codex: Adapter = {
   agent: "codex",
   name: "Codex",
+  launch: {
+    ...{ word: "codex", programs: [{ name: "codex" }], firstWins: true },
+    directory: { folder: ".codex", variable: "CODEX_HOME" },
+    resume: (sessionId) => ["resume", sessionId],
+    shellMark: "CODEX_THREAD_ID",
+    // One local server runs the hooks of all terminals, with what the first
+    // of them left there.
+    ...{ hooksInherit: false, endsReplaced: false, named: "first_prompt" },
+    oneAtATime: true,
+  },
+  hookFile: {
+    file: "hooks.json",
+    layout: { key: "hooks", events: "groups" },
+    handler: (argv, timeout) => ({
+      ...{ type: "command", command: shellLine(argv), timeout },
+    }),
+  },
+  skill: {
+    // Codex reads personal skills from the home directory only.
+    ...{ within: "home", folder: ".agents/skills/matka", front: [] },
+    files: {
+      "agents/openai.yaml": "policy:\n  allow_implicit_invocation: false\n",
+    },
+  },
+  nextStep:
+    "Codex: open /hooks, review the Matka hooks and trust them. Then type $matka start in a session.",
   command: "$matka",
   verifiedVersion: "0.180.0",
   capabilities: {
@@ -61,22 +85,10 @@ export const codex: Adapter = {
   passOn: () => undefined,
   controlReply: blockPrompt,
   normalize: createNormalizer("codex", {
-    SessionStart: (payload) => ({
-      event: {
-        type: "session.started",
-        source: read(startSourceSchema, payload["source"]),
-      },
-    }),
+    SessionStart: (payload) => startMeaning(payload),
     UserPromptSubmit: (payload) => {
       read(z.string().min(1), payload["turn_id"]);
-      const prompt = read(z.string(), payload["prompt"]);
-      // The entire prompt has to be the command. Anything around it, such as
-      // a quotation or pasted text, makes it an ordinary prompt.
-      const word = /^\$matka (\S+)\s*$/u.exec(prompt)?.[1];
-      const action = controlActionSchema.safeParse(word);
-      return action.success
-        ? { control: action.data }
-        : { event: { type: "prompt.submitted" } };
+      return promptMeaning(payload);
     },
     PreToolUse: inTurn((payload) => toolEvent("tool.started", payload)),
     PostToolUse: inTurn((payload) => toolEvent("tool.finished", payload)),

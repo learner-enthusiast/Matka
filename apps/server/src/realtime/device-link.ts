@@ -80,6 +80,8 @@ export function speakLink(
   const [requests, deliveries] = [line(peer), line(peer)];
   const queued = new Set<string>();
   const sent = new Map<string, { attempts: number; timer: NodeJS.Timeout }>();
+  /** The command that is read right now, until its receipt overtakes that. */
+  let reading: string | undefined;
   let waiting = 0;
   const ingress = batches.connect(principal, send);
   const v = LINK_VERSION;
@@ -94,7 +96,10 @@ export function speakLink(
     queued.add(id);
     deliveries(async () => {
       queued.delete(id);
+      reading = id;
       const delivery = await interventions.deliver(principal, id);
+      const isReceived = reading !== id;
+      reading = undefined;
       if (!delivery || !peer.isCurrent()) {
         settle(id);
         return;
@@ -104,6 +109,8 @@ export function speakLink(
         send({ v, ...delivery });
         return;
       }
+      // What was read is older than the receipt.
+      if (isReceived) return;
       // Another notice came first, while this one waited for its turn.
       if (isNews && sent.has(id)) return;
       const attempts = (sent.get(id)?.attempts ?? 0) + 1;
@@ -136,6 +143,8 @@ export function speakLink(
       case "report": {
         const result = await interventions.report(principal, body);
         settle(body.id);
+        if (reading === body.id && result.status !== "unknown")
+          reading = undefined;
         logger.info("intervention reported", {
           interventionId: body.id,
           outcome: result.status === "unknown" ? "unknown" : body.outcome,

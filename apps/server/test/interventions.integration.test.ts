@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseHandle } from "@matka/db";
 import { eq, schema } from "@matka/db/testing";
-import { paths, socketCloseCodes, type Signal } from "@matka/protocol";
+import {
+  paths,
+  remoteSupport,
+  sessionAgentSchema,
+  socketCloseCodes,
+  type Signal,
+} from "@matka/protocol";
 import { errorCode } from "@matka/trpc/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -209,6 +215,24 @@ describe.runIf(ready)("remote answers with PostgreSQL", () => {
     for (const path of [paths.interventions, paths.report, paths.remote])
       expect((await machine.call(path, {}, human)).http).toBe(401);
     expect(await row(id)).toMatchObject({ status: "waiting" });
+  });
+
+  it("shows sessions of every agent, but asks only for the proven ones", async () => {
+    const { machine, api } = await setup();
+    // The database and the contract have to name the same agents.
+    expect(schema.agentEnum.enumValues).toEqual(sessionAgentSchema.options);
+    for (const agent of sessionAgentSchema.options) {
+      const runId = await machine.run(agent);
+      const { items } = await api.sessions.list.query({});
+      expect(items.find(({ id }) => id === runId)).toMatchObject({ agent });
+      expect(await api.sessions.get.query({ sessionId: runId })).toMatchObject({
+        agent,
+      });
+      const { http, body } = await machine.register(runId);
+      if (remoteSupport[agent].permission) expect(http).toBe(200);
+      else expect([http, body["reason"]]).toEqual([409, "conflict"]);
+    }
+    await expect(machine.run("invented" as "codex")).rejects.toThrow();
   });
 
   it("registers only for a live run of this machine that allows it", async () => {

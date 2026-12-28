@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
+  agentFamilies,
   extensionFamilies,
   families as core,
   mcpFamilies,
@@ -54,6 +55,7 @@ const gates: Record<
   core: { families: core, report: "campaign" },
   mcp: { families: mcpFamilies, report: "mcp-campaign" },
   extension: { families: extensionFamilies, report: "extension-campaign" },
+  agents: { families: agentFamilies, report: "agents-campaign" },
 };
 const gate = gates[values.gate];
 if (!gate)

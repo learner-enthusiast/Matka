@@ -1,6 +1,6 @@
 # Managed runs
 
-`matka run` starts Claude Code or Codex so that it goes on when you close the terminal or lose an SSH connection. It is optional. Agents that you start yourself work with Matka as before, and need none of this.
+`matka run` starts Claude Code, Codex, Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI or Gemini CLI so that it goes on when you close the terminal or lose an SSH connection. It is optional. Agents that you start yourself work with Matka as before, and need none of this.
 
 It needs [tmux](https://github.com/tmux/tmux/wiki) 3.2 or later, which `npm install` [takes care of](#tmux). Tested with tmux 3.4 and 3.8a on Ubuntu, x64. macOS is untested, and Windows is not supported.
 
@@ -10,9 +10,9 @@ It needs [tmux](https://github.com/tmux/tmux/wiki) 3.2 or later, which `npm inst
 | -------------------------------------- | ----------------------------------------------------------------- |
 | `matka`                                | The interface. Runs a daemon until you close it, if none runs yet |
 | `matka --detach`                       | Keeps the daemon running in the background                        |
-| `matka run claude`, `matka run codex`  | Starts an agent in this folder and opens it                       |
+| `matka run claude`                     | Starts an agent in this folder and opens it                       |
 | `matka run claude --detach "a prompt"` | Starts it without opening it                                      |
-| `matka resume claude <session ID>`     | [Goes on](#resume) with an earlier session, also with `codex`     |
+| `matka resume claude <session ID>`     | [Goes on](#resume) with an earlier session, with any agent        |
 | `matka sessions`                       | Lists sessions, with the run they belong to                       |
 | `matka attach <run>`                   | Opens a run again, from any terminal                              |
 | `matka stop <run> --yes`               | Ends that agent and nothing else                                  |
@@ -20,6 +20,7 @@ It needs [tmux](https://github.com/tmux/tmux/wiki) 3.2 or later, which `npm inst
 | `matka daemon stop`                    | Ends the daemon. Agents go on, unmonitored                        |
 
 - Leave an agent with **Ctrl+B, then D**. If you use tmux yourself, press Ctrl+B twice, then D. Ctrl+B, then `[` scrolls. No other tmux key works.
+- The names are `claude`, `codex`, `grok`, `cursor`, `copilot`, `agy` (Antigravity CLI) and `gemini`.
 - Everything after the agent's name goes to the agent, except `--detach` directly after it. Put `--` in front if the agent itself needs `--detach`.
 - `<run>` is the ID of a run or of its session, whole or its last eight characters.
 - When the agent ends, so does its terminal. `matka attach` and `matka run` then exit with the agent's code.
@@ -50,6 +51,10 @@ The session is tracked once the agent's own `SessionStart` hook has named the ru
 - You can also resume in the agent itself, then type `/matka start` or `$matka start`. The result is the same.
 
 Nothing is started if the ID is unknown, belongs to the other agent or to another settings directory (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), or if its folder is gone. If the session is open in a managed run, that one is opened instead of a second one. If Claude Code has it open elsewhere, Matka names the process.
+
+Grok Build, Cursor CLI, Copilot CLI and Gemini CLI are resumed the same way, with their own `--resume` and the full ID. For all of them but Copilot CLI, Matka cannot see whether the session is still open in another terminal. It therefore refuses while the session has not ended. If you killed that terminal, the agent never said so, and the message tells you the agent's own command to use.
+
+Antigravity CLI is resumed with its own `--conversation` and the full ID. It says neither that it opened a conversation again nor that it ended. Matka knows the session from its next prompt, and sees within a few seconds when the program is gone, also when you killed it. `/clear` and `/resume` inside it change to another conversation without a word, so that one stays untracked until you choose it. In Grok Build, Cursor CLI and Copilot CLI, another session in the same window is not tracked either, and the first one stays as it was. In Gemini CLI, `/clear` ends the first, and the next one goes on in the same run.
 
 Known limits:
 

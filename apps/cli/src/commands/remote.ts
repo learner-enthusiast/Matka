@@ -1,5 +1,5 @@
 import { adapters } from "@matka/adapters";
-import type { RemoteStatus, SessionView } from "@matka/protocol";
+import type { AgentKind, RemoteStatus, SessionView } from "@matka/protocol";
 import { Store } from "../auth/store.ts";
 import { sessionLabel } from "../local/labels.ts";
 import type { Context, Result } from "./registry.ts";
@@ -11,6 +11,8 @@ import {
   usages,
 } from "./sessions.ts";
 
+const canAnswer = (agent: AgentKind) =>
+  Object.values(adapters[agent].capabilities.remote).includes(true);
 /** What the person agrees to. Keep it equal to docs/remote-answers.md. */
 function terms({ agent }: SessionView, server: string, prompts: boolean) {
   const { name, capabilities, waitMs } = adapters[agent];
@@ -68,6 +70,11 @@ export const remote = (args: readonly string[], context: Context) =>
           code: 1,
           message:
             "No single shared session matches, so nothing was changed. Run sessions to list them.",
+        };
+      if (!canAnswer(session.agent))
+        return {
+          code: 1,
+          message: `Matka can follow ${sessionLabel(session)}, but it cannot answer ${adapters[session.agent].name} from elsewhere. Nothing was changed.`,
         };
       const detail = terms(session, server, prompts);
       if (context.mode === "direct")

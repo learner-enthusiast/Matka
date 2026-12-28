@@ -1,0 +1,24 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "secondClientSteersRunningTurn": {
+      "waiting": {
+        "type": "active",
+        "activeFlags": ["waitingOnApproval"]
+      },
+      "idMatches": true,
+      "turnStatus": "inProgress",
+      "whileAsked": "accepted",
+      "ranBeforeApproval": false,
+      "reachedBeforeApproval": false,
+      "reachedModel": true,
+      "framing": "l token count: 0\\nOutput:\\n\"},{\"type\":\"message\",\"id\":\"msg_00000000-0000-4000-8000-000000000001\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"LAB:plain STEER-ASK approve\"}]}],\"tools\":[{\"type\":",
+      "turns": 1,
+      "hookSawPrompt": ["LAB:touch", "LAB:plain STEER-ASK approve"],
+      "afterwards": "Error: turn/steer: no active turn to steer"
+    }
+  }
+}

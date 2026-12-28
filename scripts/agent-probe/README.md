@@ -1,14 +1,15 @@
 # Agent probe
 
-Development-only tools that establish what Claude Code and Codex hooks really do. Nothing here is part of the shipped CLI. Results are in [agent capabilities](../../docs/agent-capabilities.md).
+Development-only tools that establish what the hooks of Claude Code, Codex and the other agents really do. Nothing here is part of the shipped CLI. Results are in [agent capabilities](../../docs/agent-capabilities.md).
 
-| Path                        | What it is                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `src/`                      | The probe, a neutral hook that writes a report without any payload content   |
-| `lab/`                      | Experiments that run the installed agent binaries                            |
-| `fixtures/*/events.json`    | Sanitized payloads captured from those binaries, used by the unit tests      |
-| `fixtures/*/evidence*.json` | Results of the latest recorded lab run                                       |
-| `test/`                     | Tests of the probe alone. They start no agent and prove nothing about agents |
+| Path                         | What it is                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `src/`                       | The probe, a neutral hook that writes a report without any payload content      |
+| `lab/`                       | Experiments that run the installed agent binaries                               |
+| `fixtures/*/events.json`     | Sanitized payloads captured from those binaries, used by the unit tests         |
+| `fixtures/*/evidence*.json`  | Results of the latest recorded lab run                                          |
+| `fixtures/capabilities.json` | What is known about each agent, and how. Its schema is in `src/capabilities.ts` |
+| `test/`                      | Tests of the probe alone. They start no agent and prove nothing about agents    |
 
 ## The probe
 
@@ -31,6 +32,32 @@ pnpm --filter @matka/agent-probe lab claude slowScheduledPrompt slowScheduledPro
 ```
 
 `slowCloudSharesOnlyA` needs a server and is started by the [cloud lab](../../docs/event-ingestion.md#tests), not directly.
+
+The agents that Matka can only follow run in their own interfaces, in a terminal that the lab types into:
+
+```sh
+node lab/launch.ts copilot        # payloads, tracking, managed, switching, uninstall, resume. Also gemini
+node lab/launch.ts grok --sign-in grok=FILE      # also cursor and agy. A real model, with a few tiny prompts
+node lab/launch.ts mixed          # all of them at once with one daemon
+LAB_MANY=60,4,101 node lab/launch.ts copilot slowMany --shards 1      # also gemini. Minutes, agents at a time, seed
+```
+
+Cursor CLI and Grok Build cannot use a scripted model. They need network and the sign-in in FILE, which is copied into the empty home and deleted with it. This uses that account.
+
+Antigravity CLI keeps its sign-in in the keyring of the computer. FILE is `~/.gemini/antigravity-cli/cache/onboarding.json`, which only says that its owner has completed the first page. Complete that page yourself: the lab never does. `LAB_BUS` is a socket that leads to the keyring and to nothing else:
+
+```sh
+xdg-dbus-proxy "$DBUS_SESSION_BUS_ADDRESS" /path/lab.bus --filter --talk=org.freedesktop.secrets &
+LAB_BUS=/path/lab.bus node lab/launch.ts agy --sign-in agy=FILE
+```
+
+`slowMany` starts as many real processes as fit, each with one prompt, some of them with `matka run` and some by hand or resumed. It compares what the lab's own hooks heard with what Matka kept.
+
+What installed agents say and send without a sign-in or a model:
+
+```sh
+node lab/inventory.ts            # --record replaces fixtures/newcomers.json
+```
 
 Results go to the ignored `lab/.out`. Add `--record` to replace the committed evidence.
 

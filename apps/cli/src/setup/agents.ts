@@ -1,12 +1,9 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
-import { promisify } from "node:util";
+import { isAbsolute, join, resolve } from "node:path";
 import { adapters, type Adapter } from "@matka/adapters";
 import type { AgentKind } from "@matka/protocol";
 import { defaultDirectory, StorageError } from "../local/files.ts";
+import { findProgram, versionOf, type Installation } from "./programs.ts";
 
 export type SetupEnvironment = {
   env: NodeJS.ProcessEnv;
@@ -28,7 +25,6 @@ export function systemEnvironment(env = process.env): SetupEnvironment {
   };
 }
 
-const VERSION = /\d+\.\d+\.\d+/u;
 export function compareVersions(a: string, b: string) {
   const [left, right] = [a, b].map((text) => text.split(".").map(Number));
   for (let index = 0; index < 3; index++) {
@@ -38,78 +34,52 @@ export function compareVersions(a: string, b: string) {
   return 0;
 }
 
-export async function findBinary(name: string, path: string | undefined) {
-  for (const directory of (path ?? "").split(delimiter)) {
-    if (!isAbsolute(directory)) continue;
-    const file = join(directory, name);
-    try {
-      await access(file, constants.X_OK);
-      if ((await stat(file)).isFile()) return file;
-    } catch {
-      // Not in this directory.
-    }
-  }
-  return undefined;
-}
-
 export type Support =
   | { state: "missing" }
   /** Older than what the lab verified, or unreadable. Not installed. */
   | { state: "unsupported"; version: string | undefined }
-  | { state: "newer" | "verified"; version: string };
+  /** Several versions, of which the person has to choose one. */
+  | { state: "ambiguous"; version: undefined; candidates: Installation[] }
+  | {
+      state: "newer" | "verified";
+      version: string;
+      /** Further installations, which Matka does not use. */
+      others: Installation[];
+    };
 
 export async function detect(
-  { agent, verifiedVersion }: Adapter,
-  { env }: SetupEnvironment,
+  adapter: Adapter,
+  environment: SetupEnvironment,
 ): Promise<Support> {
-  const name = agent === "codex" ? "codex" : "claude";
-  const binary = await findBinary(name, env["PATH"]);
-  if (!binary) return { state: "missing" };
-  let version: string | undefined;
-  try {
-    const { stdout } = await promisify(execFile)(binary, ["--version"], {
-      env,
-      timeout: 10_000,
-      maxBuffer: 64 * 1024,
-    });
-    version = VERSION.exec(stdout)?.[0];
-  } catch {
-    // Reported as unsupported.
-  }
-  const order = version ? compareVersions(version, verifiedVersion) : -1;
+  const found = await findProgram(adapter, environment);
+  if (found.state === "missing") return found;
+  if (found.state === "ambiguous") return { ...found, version: undefined };
+  const version = await versionOf(found.program.path, environment);
+  const order = version
+    ? compareVersions(version, adapter.verifiedVersion)
+    : -1;
   if (!version || order < 0) return { state: "unsupported", version };
-  return { state: order > 0 ? "newer" : "verified", version };
-}
-
-function configured(value: string | undefined, fallback: string, name: string) {
-  if (!value) return fallback;
-  if (!isAbsolute(value))
-    throw new StorageError(`${name} must be an absolute path.`);
-  return value;
+  const { others } = found;
+  return { state: order > 0 ? "newer" : "verified", version, others };
 }
 
 /** User-scope locations, from docs/agent-capabilities.md. */
 export function locations(agent: AgentKind, { env, home }: SetupEnvironment) {
-  if (agent === "codex") {
-    const directory = configured(
-      env["CODEX_HOME"],
-      join(home, ".codex"),
-      "CODEX_HOME",
-    );
-    return {
-      settings: join(directory, "hooks.json"),
-      // Codex reads personal skills from the home directory only.
-      skill: join(home, ".agents/skills/matka"),
-    };
-  }
-  const directory = configured(
-    env["CLAUDE_CONFIG_DIR"],
-    join(home, ".claude"),
-    "CLAUDE_CONFIG_DIR",
-  );
+  const { launch, hookFile, skill } = adapters[agent];
+  const { folder, variable, movesHome } = launch.directory;
+  const moved = variable && env[variable];
+  if (moved && !isAbsolute(moved))
+    throw new StorageError(`${variable} must be an absolute path.`);
+  const directory =
+    moved && !movesHome ? moved : join(moved ? moved : home, folder);
   return {
-    settings: join(directory, "settings.json"),
-    skill: join(directory, "skills/matka"),
+    directory,
+    settings: join(directory, hookFile.file),
+    ...(skill
+      ? {
+          skill: join(skill.within === "home" ? home : directory, skill.folder),
+        }
+      : {}),
   };
 }
 
@@ -119,8 +89,6 @@ export type InstalledHook = {
   handler: Record<string, unknown>;
 };
 
-const quote = (text: string) => `'${text.replaceAll("'", String.raw`'\''`)}'`;
-
 /** The exact hook entries for one agent. */
 export function hooksFor(
   agent: AgentKind,
@@ -129,28 +97,22 @@ export function hooksFor(
   for (const path of [node, entry, matkaHome])
     if (!isAbsolute(path) || /\p{Cc}|\$\{/u.test(path))
       throw new StorageError("Matka is installed at a path it cannot use.");
-  return adapters[agent].hooks.map(({ event, matcher, timeoutSeconds }) => {
-    const args = [
-      ...[entry, "hook", agent, event],
+  const { hooks, hookFile } = adapters[agent];
+  return hooks.map(({ event, matcher, timeoutSeconds }) => {
+    const argv = [
+      ...[node, entry, "hook", agent, event],
       // An agent may be started without this variable.
       ...(env["MATKA_HOME"] ? ["--home", matkaHome] : []),
     ];
-    const handler =
-      agent === "claude_code"
-        ? // Claude Code starts this directly, without a shell.
-          { type: "command", command: node, args, timeout: timeoutSeconds }
-        : {
-            type: "command",
-            command: [node, ...args].map(quote).join(" "),
-            timeout: timeoutSeconds,
-          };
+    const handler = hookFile.handler(argv, timeoutSeconds);
     return { event, ...(matcher ? { matcher } : {}), handler };
   });
 }
 
 /** Skills only make the command discoverable. The hook does the work. */
 export function skillFor(agent: AgentKind): Record<string, string> {
-  const { command } = adapters[agent];
+  const { command, skill } = adapters[agent];
+  if (!skill) return {};
   const body = `
 Matka handles \`${command} start\`, \`${command} stop\` and \`${command} status\` in a hook, before they reach you. If you can read this, the hook did not run.
 
@@ -159,19 +121,10 @@ Tell the user that Matka did not handle the command, and that they can run \`mat
   const front = [
     "name: matka",
     "description: Start, stop or check Matka tracking for this session.",
+    ...skill.front,
   ];
-  return agent === "claude_code"
-    ? {
-        "SKILL.md": [
-          ...["---", ...front],
-          'argument-hint: "start | stop | status"',
-          // Keeps the model and scheduled prompts from using the command.
-          "disable-model-invocation: true",
-          ...["---", body],
-        ].join("\n"),
-      }
-    : {
-        "SKILL.md": ["---", ...front, "---", body].join("\n"),
-        "agents/openai.yaml": "policy:\n  allow_implicit_invocation: false\n",
-      };
+  return {
+    "SKILL.md": ["---", ...front, "---", body].join("\n"),
+    ...skill.files,
+  };
 }

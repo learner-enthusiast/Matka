@@ -5,6 +5,7 @@ import type { AuthService, Pairing } from "../auth/service.ts";
 import type { Store } from "../auth/store.ts";
 import type { DaemonClient } from "../local/client.ts";
 import type { SetupEnvironment } from "../setup/agents.ts";
+import { agentWords } from "./agents.ts";
 
 export type Mode = "direct" | "interactive";
 export interface Context {
@@ -128,8 +129,8 @@ const pairingChanged = async (context: Context) => {
 
 const DAEMON_USAGE = "daemon [--project-names | status | stop [--yes]]";
 const MESSAGES_USAGE = "messages <session>";
-const SETUP_USAGE = "setup [--agent claude|codex] [--dry-run]";
-const UNINSTALL_USAGE = "uninstall [--agent claude|codex]";
+const SETUP_USAGE = `setup [--agent ${agentWords}] [--dry-run]`;
+const UNINSTALL_USAGE = `uninstall [--agent ${agentWords}]`;
 
 const commands: readonly Command[] = [
   {
@@ -269,15 +270,14 @@ const commands: readonly Command[] = [
   {
     name: "run",
     description: "Start an agent that goes on without this terminal",
-    usage: "run <claude|codex> [--detach] [--keep-output] [agent arguments]",
+    usage: `run <${agentWords}> [--detach] [--keep-output] [agent arguments]`,
     execute: async (args, context) =>
       (await import("./runs.ts")).run(args, context),
   },
   {
     name: "resume",
     description: "Go on with an agent's earlier session, in the same history",
-    usage:
-      "resume <claude|codex> <session ID> [--detach | --manual] [--keep-output]",
+    usage: `resume <${agentWords}> <session ID> [--detach | --manual] [--keep-output]`,
     execute: async (args, context) =>
       (await import("./resume.ts")).resume(args, context),
   },

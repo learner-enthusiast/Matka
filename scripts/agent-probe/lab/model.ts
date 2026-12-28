@@ -10,7 +10,7 @@ export type Step =
   | { error: true };
 export type ModelRequest = {
   at: number;
-  api: "messages" | "responses";
+  api: "messages" | "responses" | "contents";
   tools: string[];
   /** The newest `LAB:name` marker and how many tool results follow it. */
   marker: string | undefined;
@@ -22,6 +22,31 @@ export type ModelRequest = {
 type Json = Record<string, unknown>;
 const list = (value: unknown): Json[] =>
   Array.isArray(value) ? (value as Json[]) : [];
+/** What Google's API calls a tool result. */
+const isAnswer = (part: Json) => part["functionResponse"] !== undefined;
+/** A step as Google's API sends it, whole or as the only event of a stream. */
+function answerAsGoogle(response: ServerResponse, step: Step, stream: boolean) {
+  const part =
+    "tool" in step
+      ? { functionCall: { name: step.tool, args: step.input } }
+      : { text: "text" in step ? step.text : "working" };
+  const body = JSON.stringify({
+    candidates: [
+      {
+        ...{ index: 0, content: { role: "model", parts: [part] } },
+        ...("hang" in step ? {} : { finishReason: "STOP" }),
+      },
+    ],
+    usageMetadata: {
+      ...{ promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+    },
+  });
+  response.writeHead(200, {
+    "content-type": stream ? "text/event-stream" : "application/json",
+  });
+  response.write(stream ? `data: ${body}\n\n` : body);
+  if (!("hang" in step)) response.end();
+}
 function sse(response: ServerResponse, events: Json[]) {
   for (const event of events)
     response.write(
@@ -41,7 +66,9 @@ export async function startModel(script: (request: ModelRequest) => Step) {
         ? "messages"
         : path.endsWith("/responses")
           ? "responses"
-          : undefined;
+          : /:(?:streamG|g)enerateContent$/u.test(path)
+            ? "contents"
+            : undefined;
       if (!api || request.method !== "POST") {
         response.writeHead(path.endsWith("/count_tokens") ? 200 : 404, {
           "content-type": "application/json",
@@ -52,13 +79,21 @@ export async function startModel(script: (request: ModelRequest) => Step) {
         return;
       }
       const body = JSON.parse(raw) as Json;
-      const items = list(api === "messages" ? body["messages"] : body["input"]);
+      const items = list(
+        body[
+          { messages: "messages", responses: "input", contents: "contents" }[
+            api
+          ]
+        ],
+      );
       const find = (item: Json) =>
         [...JSON.stringify(item).matchAll(/LAB:(\w+)/gu)].at(-1)?.[1];
       const isResult = (item: Json) =>
         api === "messages"
           ? list(item["content"]).some((part) => part["type"] === "tool_result")
-          : String(item["type"]).endsWith("_output");
+          : api === "contents"
+            ? list(item["parts"]).some(isAnswer)
+            : String(item["type"]).endsWith("_output");
       const prompts = items.map((item) =>
         item["role"] === "user" && !isResult(item) ? find(item) : undefined,
       );
@@ -69,8 +104,10 @@ export async function startModel(script: (request: ModelRequest) => Step) {
       const seen: ModelRequest = {
         at: Date.now(),
         api,
-        tools: list(body["tools"]).map((tool) =>
-          String(tool["name"] ?? tool["type"]),
+        tools: list(body["tools"]).flatMap((tool) =>
+          api === "contents"
+            ? list(tool["functionDeclarations"]).map(({ name }) => String(name))
+            : [String(tool["name"] ?? tool["type"])],
         ),
         marker: prompts[position],
         prompt: JSON.stringify(items[position] ?? ""),
@@ -84,6 +121,10 @@ export async function startModel(script: (request: ModelRequest) => Step) {
         response.end(
           '{"type":"error","error":{"type":"invalid_request_error","message":"lab"}}',
         );
+        return;
+      }
+      if (api === "contents") {
+        answerAsGoogle(response, step, path.includes(":stream"));
         return;
       }
       const id = `lab_${String(++serial)}`;

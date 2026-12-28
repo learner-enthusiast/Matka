@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentKind } from "./local.ts";
+import type { SessionAgent } from "./local.ts";
 import { toolCategorySchema } from "./tools.ts";
 
 /**
@@ -32,13 +32,16 @@ export const interventionKindSchema = z.enum([
 ]);
 export type InterventionKind = z.infer<typeof interventionKindSchema>;
 
+type RemoteSupport = Readonly<Record<InterventionKind, boolean>>;
+const nothing: RemoteSupport = {
+  ...{ permission: false, question: false, reply: false, prompt: false },
+};
 /** What the live lab proved for each agent. Everything else is refused. */
-export const remoteSupport: Record<
-  AgentKind,
-  Readonly<Record<InterventionKind, boolean>>
-> = {
+export const remoteSupport: Record<SessionAgent, RemoteSupport> = {
   claude_code: { permission: true, question: true, reply: false, prompt: true },
   codex: { permission: true, question: false, reply: true, prompt: true },
+  ...{ grok: nothing, cursor: nothing, copilot: nothing },
+  ...{ antigravity: nothing, gemini: nothing },
 };
 
 /** Text that shows what it is: no control or invisible formatting. */

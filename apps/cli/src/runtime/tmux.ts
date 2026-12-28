@@ -5,7 +5,7 @@ import {
   ensurePrivateDirectory,
   StorageError,
 } from "../local/files.ts";
-import { findBinary } from "../setup/agents.ts";
+import { findBinary } from "../setup/programs.ts";
 import {
   installedIn,
   installTmux,

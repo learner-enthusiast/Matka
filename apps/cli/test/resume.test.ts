@@ -16,7 +16,7 @@ import { createDaemonClient } from "../src/local/client.ts";
 import { LogStore } from "../src/logs/store.ts";
 import { findHistory, openIn, profileOf } from "../src/runtime/history.ts";
 import { Runs } from "../src/runtime/runs.ts";
-import { findBinary } from "../src/setup/agents.ts";
+import { findBinary } from "../src/setup/programs.ts";
 import {
   daemonProcess,
   hook,
@@ -67,7 +67,8 @@ test("only a full ID and known marks are accepted", () => {
   for (const args of [
     [],
     ["claude"],
-    ["gemini", A],
+    ["antigravity", A],
+    ["agy", A.slice(0, 8)],
     ["claude", "0000000a"],
     ["claude", "--last"],
     ["codex", `${A};x`],
@@ -79,6 +80,15 @@ test("only a full ID and known marks are accepted", () => {
     expect([args, parseResume(args)]).toEqual([args, undefined]);
   expect(resumeArguments("claude_code", A)).toEqual(["--resume", A]);
   expect(resumeArguments("codex", A)).toEqual(["resume", A]);
+  expect(parseResume(["agy", A])).toMatchObject({ agent: "antigravity" });
+  expect(resumeArguments("antigravity", A)).toEqual(["--conversation", A]);
+  for (const agent of ["grok", "cursor", "copilot", "gemini"] as const) {
+    expect(parseResume([agent, A])).toMatchObject({ agent, sessionId: A });
+    expect(resumeArguments(agent, A)).toEqual(["--resume", A]);
+    // They would open the latest one, or ask, if it was not a full ID.
+    for (const id of ["latest", "1", A.slice(0, 8), ""])
+      expect(parseResume([agent, id])).toBeUndefined();
+  }
 });
 
 describe("the agents' own records", () => {
@@ -111,6 +121,83 @@ describe("the agents' own records", () => {
       ).toBeUndefined();
       expect(profileOf(agent, elsewhere)).toMatch(/^[\da-f]{16}$/u);
     }
+    // The others, as the real programs keep them.
+    const kept = {
+      grok: [
+        ".grok",
+        "GROK_HOME",
+        `agent-host/sessions/${A}/meta.json`,
+        { sessionId: A, workspacePaths: [cwd] },
+      ],
+      copilot: [
+        ".copilot",
+        "COPILOT_HOME",
+        `session-state/${A}/events.jsonl`,
+        { type: "session.start", data: { context: { cwd } } },
+      ],
+      cursor: [
+        ".cursor",
+        "CURSOR_CONFIG_DIR",
+        `chats/0123456789abcdef/${A}/meta.json`,
+        { cwd, hasConversation: true },
+      ],
+      gemini: [
+        ".gemini",
+        "GEMINI_CLI_HOME",
+        `tmp/project/chats/session-2026-12-28T10-00-${A.slice(0, 8)}.jsonl`,
+        { sessionId: A },
+      ],
+    } as const;
+    for (const [name, [folder, variable, file, content]] of Object.entries(
+      kept,
+    )) {
+      const agent = name as keyof typeof kept;
+      const place = { home, env: {} };
+      expect(await findHistory(agent, A, place)).toEqual({ state: "missing" });
+      const path = join(home, folder, file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify(content) + "\n");
+      if (agent === "gemini")
+        writeFileSync(join(home, folder, "tmp/project/.project_root"), cwd);
+      expect(await findHistory(agent, A, place)).toEqual({
+        ...{ state: "found", cwd },
+      });
+      // The first eight of B are those of A, which is all that Gemini's
+      // file names tell.
+      for (const [id, env] of [
+        [B, {}],
+        [A, { [variable]: other }],
+      ] as const)
+        expect(await findHistory(agent, id, { home, env })).toEqual({
+          state: "missing",
+        });
+    }
+    // Antigravity names the folder in one file about all of them, which has
+    // what the person wrote beside it.
+    const root = join(home, ".gemini/antigravity-cli");
+    const place = { home, env: {} };
+    mkdirSync(join(root, "conversations"), { recursive: true });
+    expect(await findHistory("antigravity", A, place)).toEqual({
+      state: "missing",
+    });
+    for (const id of [A, B])
+      writeFileSync(join(root, "conversations", `${id}.db`), "SQLite format 3");
+    expect(await findHistory("antigravity", A, place)).toEqual({
+      ...{ state: "found", cwd: undefined },
+    });
+    const lines = [
+      { display: `like ${A}`, workspace: "/wrong" },
+      { display: "x", workspace: "/wrong", conversationId: B },
+      { display: "x", workspace: cwd, conversationId: A },
+    ];
+    writeFileSync(
+      join(root, "history.jsonl"),
+      // Longer than what is read of other files.
+      "{}\n".repeat(500) + lines.map((one) => JSON.stringify(one)).join("\n"),
+    );
+    expect(await findHistory("antigravity", A, place)).toEqual({
+      ...{ state: "found", cwd },
+    });
     // An ID of one agent means nothing to the other.
     record("codex", join(home, ".codex"), B, cwd);
     expect(

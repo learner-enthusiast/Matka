@@ -39,7 +39,12 @@ const captured = (agent: string) =>
       ),
     ) as { events: Record<string, Payload> }
   ).events;
-const fixtures = { claude_code: captured("claude"), codex: captured("codex") };
+const fixtures: Record<AgentKind, Record<string, Payload>> = {
+  ...{ claude_code: captured("claude"), codex: captured("codex") },
+  ...{ grok: captured("grok"), cursor: captured("cursor") },
+  ...{ copilot: captured("copilot"), gemini: captured("gemini") },
+  antigravity: captured("agy"),
+};
 
 export type FakeThreads = CodexThreads & {
   sent: { threadId: string; text: string }[];
@@ -133,14 +138,24 @@ export async function machine(
   ) {
     const body = {
       ...fixtures[agent][event],
-      ...{ hook_event_name: event, session_id: session, ...changes },
+      ...{ hook_event_name: event, session_id: session },
+      ...(agent === "antigravity"
+        ? { conversationId: session, rootConversationId: session }
+        : {}),
+      // Grok and Copilot have a second name for it.
+      ...(fixtures[agent][event]?.["sessionId"] ? { sessionId: session } : {}),
+      ...changes,
     };
     const started = performance.now();
     return handleHook(
       ...([agent, event] as const),
       Readable.from([Buffer.from(JSON.stringify(body))]),
       client,
-      { home: "/home/person", managedRun, ageMs },
+      {
+        ...{ home: "/home/person", managedRun, ageMs },
+        // What Cursor's terminal program gives to its hooks.
+        env: { CURSOR_INVOKED_AS: "cursor-agent" },
+      },
       // As in runHook: the agent gets no answer, and never an error.
     ).catch((error: unknown) => {
       const code = error instanceof DaemonError ? error.code : String(error);

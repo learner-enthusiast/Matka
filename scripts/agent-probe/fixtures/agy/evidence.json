@@ -1,0 +1,92 @@
+{
+  "agent": "agy",
+  "version": "1.6.4",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "managed": {
+      "begun": 0,
+      "tracked": "idle, tracked, 2 events",
+      "survives": true,
+      "stopped": 0,
+      "nowhere": [1, 1, 1],
+      "keptOutput": true,
+      "upload": [
+        1,
+        "Antigravity CLI can show several sessions in one terminal, also some that you never shared. So its output stays on this computer."
+      ],
+      "conversations": 1,
+      "daemon": 0
+    },
+    "payloads": {
+      "events": [
+        "PostInvocation",
+        "PostToolUse",
+        "PreInvocation",
+        "PreToolUse",
+        "SessionStart",
+        "Stop"
+      ]
+    },
+    "resume": {
+      "whileOpen": [
+        1,
+        "Antigravity CLI ID is open in another terminal, so nothing was started. Type $matka start there to track it, or close it and try again."
+      ],
+      "daemonBusy": "Daemon: running",
+      "ownCommand": {
+        "untracked": true,
+        "goesOn": true
+      },
+      "refused": [1, 1],
+      "manual": {
+        "tracked": true,
+        "hasRun": false,
+        "goesOn": true,
+        "second": "1",
+        "saysTracked": true
+      },
+      "managed": {
+        "lingers": false,
+        "givesWay": 0,
+        "started": 0,
+        "again": [0, true],
+        "tracked": true,
+        "sameRun": true,
+        "survives": true,
+        "stopped": 0
+      },
+      "inOrder": [true, true, true],
+      "conversations": 1,
+      "daemon": 0
+    },
+    "switching": {
+      "first": "idle, tracked, 2 events",
+      "second": "idle, not tracked",
+      "secondInRun": false,
+      "added": [],
+      "stopped": 0,
+      "stillOpen": [],
+      "daemon": 0
+    },
+    "tracking": {
+      "discovered": "idle, not tracked",
+      "said": true,
+      "asked": "working, tracked, N events",
+      "events": [
+        "prompt.submitted",
+        "tool.started run_command",
+        "tool.finished run_command",
+        "turn.completed"
+      ],
+      "second": "idle, not tracked",
+      "survivor": "idle, not tracked",
+      "end": "ended, was tracked, 5 events"
+    },
+    "uninstall": {
+      "installed": true,
+      "gone": true,
+      "worksOn": true
+    }
+  }
+}

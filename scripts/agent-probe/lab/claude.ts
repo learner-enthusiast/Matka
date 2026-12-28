@@ -20,7 +20,7 @@ import { interfaceRun, type Terminal } from "./interface.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
-import { resumeRun } from "./resume.ts";
+import { keptFiles, resumeRun } from "./resume.ts";
 
 /** Answers what the agent asks at its first start, as a person would. */
 const claudeSettlesIn = async (terminal: Terminal) => {
@@ -361,6 +361,8 @@ await runLab(
       return resumeRun({
         ...{ bench, matka, agent: "claude", reply: /[●⏺] ok/u },
         words: { start: "/matka start", quit: "/exit" },
+        ...{ ready: /^❯/mu, own: (id) => `claude --resume ${id}` },
+        kept: keptFiles(join(matka.home, ".claude/projects")),
         settleIn: claudeSettlesIn,
       });
     },

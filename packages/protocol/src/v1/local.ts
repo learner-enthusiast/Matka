@@ -20,13 +20,34 @@ export const MAX_LISTED_EVENTS = 200;
 const version = z.literal(LOCAL_PROTOCOL_VERSION);
 const time = z.iso.datetime();
 
-export const agentKindSchema = z.enum(["claude_code", "codex"]);
+/**
+ * The agents that this version sets up, starts and tracks. One is added only
+ * together with its adapter, after the lab has proved it with the real agent.
+ */
+export const agentKindSchema = z.enum([
+  ...["claude_code", "codex", "grok", "cursor", "copilot", "antigravity"],
+  "gemini",
+] as const);
 export type AgentKind = z.infer<typeof agentKindSchema>;
+
+/**
+ * The agents whose sessions the server can hold and the dashboard can name.
+ * Being in this list promises nothing. It lets a server be updated before the
+ * machines are.
+ */
+export const sessionAgentSchema = z.enum([
+  ...["claude_code", "codex", "grok", "cursor", "copilot", "antigravity"],
+  "gemini",
+] as const);
+export type SessionAgent = z.infer<typeof sessionAgentSchema>;
 
 /** The agent's own conversation ID. A resumed conversation keeps it. */
 export const agentSessionIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/u);
+
+/** The program of an agent that never says when a session ends. */
+const agentProcessSchema = z.int().min(2);
 
 /** PostgreSQL bigint range, as a decimal string so JSON cannot round it. */
 const MAX_SEQUENCE = String(2n ** 63n - 1n);
@@ -47,12 +68,15 @@ export const startSourceSchema = z.enum([
   ...["startup", "resume", "clear", "compact", "fork"],
 ] as const);
 
-/** Every hook that setup installs. Not every agent has all of them. */
+/**
+ * Every hook that setup installs, by one name for all agents. Not every agent
+ * has all of them, and some call them differently.
+ */
 export const hookNameSchema = z.enum([
   ...["SessionStart", "UserPromptSubmit", "UserPromptExpansion"],
   ...["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"],
   ...["SubagentStart", "SubagentStop", "Stop", "StopFailure", "Interrupt"],
-  "SessionEnd",
+  ...["Notification", "SessionEnd"],
 ] as const);
 export type HookName = z.infer<typeof hookNameSchema>;
 
@@ -254,6 +278,7 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     observation: observationSchema,
     /** This hook can pass a message on to the agent. */
     accepts: z.literal(true).optional(),
+    process: agentProcessSchema.optional(),
   }),
   /** An exact command that a hook received inside the session itself. */
   z.strictObject({
@@ -261,6 +286,7 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("control"),
     action: controlActionSchema,
     observation: observationSchema,
+    process: agentProcessSchema.optional(),
   }),
   z.strictObject({ ...envelope, type: z.literal("sessions") }),
   z.strictObject({

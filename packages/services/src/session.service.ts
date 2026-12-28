@@ -159,8 +159,8 @@ export class SessionService {
     const rows = await models.countOwnedEvents(this.db, reader, sessionId);
     const events: Record<string, number> = {};
     const tools = new Map<string, SessionProgress["tools"][number]>();
-    // Codex reports a failed tool like any other.
-    const reportsFailures = session.agent === "claude_code";
+    // The others report a failed tool like any other.
+    const reportsFailures = ["claude_code", "cursor"].includes(session.agent);
     for (const { type, category, count, failed } of rows) {
       events[type] = (events[type] ?? 0) + count;
       if (!category || !type.startsWith("tool.")) continue;

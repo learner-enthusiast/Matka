@@ -88,6 +88,27 @@ node --expose-gc apps/server/test/live/link-load.ts   # 1 to 1,000 connected mac
 
 The other 4,500 come from families above, with inputs of their own seed: `protocol` 500, `state` 800, `storage` 500, `api` 500, `delivery` 500, `web` 400, `mcp-ownership` 600, `mcp-oauth` 400 and `mcp-browser` 300. They ran in their own campaigns too, so the totals of the three campaigns must not be added up as if all were different kinds of test.
 
+## All agents
+
+What Matka does with each of the seven agents has a fourth campaign, with the same rules. It needs no database:
+
+```sh
+pnpm test:agents:gate --seed 1 --batch-size 100 --max-scenarios 12000
+```
+
+| Family           | Least | Real                                                                    | Simulated                                                     |
+| ---------------- | ----: | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `agent-payloads` | 4,500 | The shipped adapters                                                    | Payloads: what the agents really sent, with generated changes |
+| `agent-life`     | 4,000 | Hook handler, daemon, socket and run store. Three agents with equal IDs | The agents, played with those payloads                        |
+| `agent-setup`    | 1,500 | Setup and uninstall, in files that a person already uses                | The programs, which only say a version                        |
+| `agent-history`  | 1,500 | Finding one conversation and its folder                                 | The agents' files, written in their form                      |
+
+On 2026-12-28, **12,046 distinct scenarios passed** in 123 batches, with 12,078 attempts and 0 failures: `agent-payloads` 4,696, `agent-life` 4,174, `agent-setup` 1,588 and `agent-history` 1,588. Every batch is in [agents-campaign.json](results/agents-campaign.json).
+
+What is expected is written by hand in `src/families/agents/speech.ts` and in each family. It is not taken from the adapters.
+
+These are not runs of an agent. For that, `slowMany` starts [real processes](../../scripts/agent-probe/README.md) of Copilot CLI and Gemini CLI, which are counted separately.
+
 ## Edge cases
 
 | Area        | Covered by                                                                                                                                                                                                                                                                                   |

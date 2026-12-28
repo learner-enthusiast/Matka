@@ -1,0 +1,40 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "slowResume": {
+      "whileOpen": [
+        1,
+        "A daemon in another terminal tracks sessions, which it would forget. Untrack them first, or stop it with Ctrl+C and try again. Nothing was changed."
+      ],
+      "daemonBusy": "Daemon: running",
+      "ownCommand": {
+        "untracked": true,
+        "goesOn": true
+      },
+      "refused": [1, 1],
+      "manual": {
+        "tracked": true,
+        "hasRun": false,
+        "goesOn": true,
+        "second": "1",
+        "saysTracked": true
+      },
+      "managed": {
+        "lingers": true,
+        "givesWay": 1,
+        "started": 0,
+        "again": [0, true],
+        "tracked": true,
+        "sameRun": true,
+        "survives": true,
+        "stopped": 0
+      },
+      "inOrder": [true, true, true],
+      "conversations": 1,
+      "daemon": 0
+    }
+  }
+}

@@ -21,7 +21,7 @@ import { LogStore } from "../src/logs/store.ts";
 import { Runs } from "../src/runtime/runs.ts";
 import type { InstallOptions } from "../src/runtime/tmux-install.ts";
 import { findTmux, obtainTmux } from "../src/runtime/tmux.ts";
-import { findBinary } from "../src/setup/agents.ts";
+import { findBinary } from "../src/setup/programs.ts";
 import {
   daemonProcess,
   hook,

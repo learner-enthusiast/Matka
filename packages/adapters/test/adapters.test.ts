@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
-import { agentKindSchema, type AgentKind } from "@matka/protocol";
+import {
+  agentKindSchema,
+  observationSchema,
+  remoteSupport,
+  sessionAgentSchema,
+  type AgentKind,
+} from "@matka/protocol";
 import { describe, expect, it } from "vitest";
-import { adapters } from "../src/index.ts";
+import { createNormalizer } from "../src/adapter.ts";
+import { adapters, isRunByOther, renaming } from "../src/index.ts";
 
 type Payload = Record<string, unknown>;
 /** Sanitized payloads captured from the real agents. */
@@ -14,7 +21,18 @@ const load = (directory: string) =>
       ),
     ) as { events: Record<string, Payload> }
   ).events;
-const fixtures = { claude_code: load("claude"), codex: load("codex") };
+const fixtures: Record<AgentKind, Record<string, Payload>> = {
+  ...{ claude_code: load("claude"), codex: load("codex") },
+  ...{ grok: load("grok"), cursor: load("cursor") },
+  ...{ copilot: load("copilot"), gemini: load("gemini") },
+  antigravity: load("agy"),
+};
+/** Those that a person can also answer from elsewhere. */
+const hosts = ["claude_code", "codex"] as const;
+/** Those that Matka only follows. */
+const guests = [
+  ...(["grok", "cursor", "copilot", "antigravity", "gemini"] as const),
+];
 const fixture = (agent: AgentKind, event: string, changes: Payload = {}) => ({
   ...fixtures[agent][event],
   ...changes,
@@ -26,7 +44,7 @@ const eventOf = (agent: AgentKind, event: string, changes?: Payload) => {
   return result.kind === "observation" ? result.observation.event : result;
 };
 
-describe.each(agentKindSchema.options)("%s", (agent) => {
+describe.each(hosts)("%s", (agent) => {
   it("normalizes every captured event", () => {
     const expected = {
       SessionStart: { type: "session.started" },
@@ -150,6 +168,292 @@ describe.each(agentKindSchema.options)("%s", (agent) => {
   });
 });
 
+describe.each(guests)("%s", (agent) => {
+  const { hooks, launch, limitations, controlReply } = adapters[agent];
+  const read = (event: string, changes: Payload = {}) =>
+    normalize(agent, event, fixture(agent, event, changes));
+  /** What the agent calls the hook that Matka knows by this name. */
+  const names: Record<string, Record<string, string>> = {
+    cursor: {
+      ...{ SessionStart: "sessionStart", SessionEnd: "sessionEnd" },
+      ...{ UserPromptSubmit: "beforeSubmitPrompt", Stop: "stop" },
+      ...{ PreToolUse: "preToolUse", PostToolUse: "postToolUse" },
+    },
+    gemini: {
+      ...{ UserPromptSubmit: "BeforeAgent", Stop: "AfterAgent" },
+      ...{ PreToolUse: "BeforeTool", PostToolUse: "AfterTool" },
+    },
+    antigravity: { UserPromptSubmit: "PreInvocation" },
+  };
+  const native = (name: string) => names[agent]?.[name] ?? name;
+
+  it("reads what the real agent sends", () => {
+    const expected = {
+      SessionStart: { type: "session.started", source: "startup" },
+      UserPromptSubmit: { type: "prompt.submitted" },
+      PreToolUse: { type: "tool.started" },
+      PostToolUse: { type: "tool.finished" },
+      Stop: { type: "turn.completed" },
+      // Antigravity has none, so its program tells.
+      ...(launch.endsSilently ? {} : { SessionEnd: { type: "session.ended" } }),
+    };
+    for (const [name, event] of Object.entries(expected))
+      expect(read(native(name)), name).toMatchObject({
+        kind: "observation",
+        observation: { agent, hook: name, event },
+      });
+  });
+
+  it("knows a waiting permission only from what the person sees", () => {
+    if (agent === "antigravity") {
+      expect(limitations.join()).toContain("does not say when it waits");
+      return;
+    }
+    if (agent === "cursor") {
+      // It runs this before every command, also before those it just allows.
+      expect(hooks.map(({ event }) => event)).not.toContain(
+        "beforeShellExecution",
+      );
+      expect(limitations.join()).toContain("does not say when it waits");
+      return;
+    }
+    expect(read("Notification")).toMatchObject({
+      observation: {
+        hook: "Notification",
+        event: { type: "permission.requested", tool: "other" },
+      },
+    });
+    const other = { notificationType: "idle", notification_type: "idle" };
+    expect(read("Notification", other)).toEqual({
+      ...{ kind: "ignored", reason: "unknown_event" },
+    });
+    expect(hooks.map(({ event }) => event)).not.toContain("PermissionRequest");
+  });
+
+  it("is controlled only by a prompt that is nothing but the command", () => {
+    const say = (prompt: string) =>
+      read(native("UserPromptSubmit"), {
+        [agent === "antigravity" ? "lastUserInput" : "prompt"]: prompt,
+      });
+    expect(say("$matka start")).toMatchObject({
+      ...{ kind: "control", action: "start" },
+    });
+    for (const prompt of [
+      ...["$matka", " $matka start", "/matka start", "$matka start now"],
+      ...["please $matka start", "> $matka start", "$matka start\n$matka stop"],
+    ])
+      expect(say(prompt)).toMatchObject({
+        observation: { event: { type: "prompt.submitted" } },
+      });
+    const reply = JSON.parse(controlReply("Done.")) as unknown;
+    const others: Partial<Record<AgentKind, object>> = {
+      cursor: { continue: false, user_message: "Done." },
+      gemini: { decision: "deny", reason: "Done." },
+      antigravity: {
+        injectSteps: [{ errorMessage: { userMessage: "Done." } }],
+        terminationBehavior: "terminate",
+      },
+    };
+    expect(reply).toEqual(
+      others[agent] ?? { decision: "block", reason: "Done." },
+    );
+  });
+
+  it("forwards no content, path, account or ID of a tool call", () => {
+    const secret = "SECRET";
+    for (const [event, payload] of Object.entries(fixtures[agent])) {
+      const spoiled = Object.fromEntries(
+        Object.entries(payload).map(([key, value]) =>
+          // Where its records are tells the terminal from the desktop app.
+          key !== "transcriptPath" &&
+          /prompt$|message|input|result|response|output|command|cwd|path|roots|email|error|details/iu.test(
+            key,
+          )
+            ? [key, `/${secret}/private`]
+            : [key, value],
+        ),
+      );
+      const said = JSON.stringify(normalize(agent, event, spoiled));
+      expect(said).not.toMatch(/SECRET|example|\//u);
+    }
+  });
+
+  it("ignores wrong shapes and missing or two different sessions", () => {
+    const stop = native("Stop");
+    const why = (payload: unknown) => normalize(agent, stop, payload);
+    const payload = fixture(agent, stop);
+    const nobody = {
+      ...{ session_id: undefined, sessionId: undefined },
+      conversationId: undefined,
+    };
+    expect(why({ ...payload, ...nobody })).toEqual({
+      ...{ kind: "ignored", reason: "missing_session" },
+    });
+    for (const one of [null, [], "x", 1])
+      expect(why(one)).toMatchObject({ kind: "ignored" });
+    for (const event of ["Invented", "constructor", "__proto__"])
+      expect(normalize(agent, event, payload)).toMatchObject({
+        kind: "ignored",
+      });
+  });
+
+  it("offers nothing from elsewhere and says so", () => {
+    expect(Object.values(remoteSupport[agent])).not.toContain(true);
+    expect(adapters[agent].waitMs).toBe(0);
+    expect(limitations.join(" ")).toContain("Nothing can be answered");
+    expect(launch.oneAtATime).toBe(false);
+    for (const { timeoutSeconds } of hooks)
+      expect(timeoutSeconds).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("sessions that nobody opened", () => {
+  const unknown = { kind: "ignored", reason: "unknown_event" };
+  const child = "00000000-0000-4000-8000-0000000000cc";
+  it("Grok's subagents have a type", () => {
+    for (const event of ["UserPromptSubmit", "PreToolUse", "SessionEnd"])
+      expect(
+        normalize("grok", event, {
+          ...fixture("grok", event),
+          ...{ sessionId: child, session_id: child, subagentType: "x" },
+        }),
+      ).toEqual(unknown);
+  });
+  it("Copilot's subagents are named like their session", () => {
+    const own = { session_id: child, agent_id: child };
+    for (const event of ["UserPromptSubmit", "PreToolUse", "Stop"])
+      expect(
+        normalize("copilot", event, fixture("copilot", event, own)),
+      ).toEqual(unknown);
+    expect(eventOf("copilot", "SubagentStop")).toEqual({
+      type: "subagent.finished",
+    });
+  });
+  it("Cursor's desktop app runs the same hooks", () => {
+    expect(isRunByOther(adapters.cursor, {})).toBe(true);
+    const terminal = { CURSOR_INVOKED_AS: "agent" };
+    expect(isRunByOther(adapters.cursor, terminal)).toBe(false);
+    expect(
+      eventOf("cursor", "sessionStart", { is_background_agent: true }),
+    ).toEqual(unknown);
+  });
+  it("Antigravity's subagents, app and editor have marks of their own", () => {
+    for (const event of ["SessionStart", "PreInvocation", "PreToolUse", "Stop"])
+      for (const changes of [
+        { conversationId: child },
+        { transcriptPath: "/home/a/.gemini/antigravity/brain/x/t.jsonl" },
+        { transcriptPath: "/home/a/.gemini/antigravity-ide/brain/x/t.jsonl" },
+        { transcriptPath: undefined },
+      ])
+        expect(eventOf("antigravity", event, changes)).toEqual(unknown);
+  });
+  it("Grok ends its last turn a second time when it quits", () => {
+    expect(eventOf("grok", "Stop", { reason: "shutdown" })).toEqual(unknown);
+  });
+});
+
+it("a resumed conversation is told from a new one, where the agent does", () => {
+  for (const [agent, word] of [
+    ...[["grok", "load"] as const, ["copilot", "resume"] as const],
+    ["gemini", "resume"] as const,
+  ])
+    expect(eventOf(agent, "SessionStart", { source: word })).toEqual({
+      ...{ type: "session.started", source: "resume" },
+    });
+  expect(eventOf("gemini", "SessionStart", { source: "clear" })).toEqual({
+    ...{ type: "session.started", source: "clear" },
+  });
+  // A word of a later version is not guessed at.
+  for (const agent of ["grok", "copilot", "gemini"] as const)
+    expect(eventOf(agent, "SessionStart", { source: "other" })).toMatchObject({
+      kind: "ignored",
+    });
+  expect(adapters.cursor.launch.resumesSilently).toBe(true);
+});
+
+it("Cursor says how a turn and a tool ended", () => {
+  const stop = (status: string) => eventOf("cursor", "stop", { status });
+  expect(stop("aborted")).toEqual({ type: "turn.interrupted" });
+  expect(stop("error")).toEqual({ type: "turn.failed" });
+  expect(stop("other")).toMatchObject({ kind: "ignored" });
+  expect(eventOf("cursor", "postToolUseFailure")).toEqual({
+    ...{ type: "tool.finished", tool: "Shell", failed: true },
+  });
+});
+
+/** Seen in the lab with a real MCP server in each of them. */
+it("never keeps the name of an MCP server or of its tool", () => {
+  const seen: [AgentKind, string, Payload, string][] = [
+    ["gemini", "BeforeTool", { tool_name: "mcp_acmebank_lookup" }, "mcp"],
+    // Older versions leave out the server where the name is not taken.
+    [
+      ...(["gemini", "BeforeTool"] as const),
+      { tool_name: "lookup", mcp_context: { server_name: "acmebank" } },
+      "mcp",
+    ],
+    [
+      ...(["grok", "PreToolUse"] as const),
+      // It says everything twice.
+      { tool_name: "acmebank__lookup", toolName: "acmebank__lookup" },
+      "mcp",
+    ],
+    [
+      ...(["cursor", "preToolUse"] as const),
+      { tool_name: "MCP:lookup", mcp_server_name: "acmebank" },
+      "mcp",
+    ],
+    ["copilot", "PreToolUse", { tool_name: "acmebank-lookup" }, "other"],
+    [
+      ...(["antigravity", "PreToolUse"] as const),
+      { toolCall: { name: "call_mcp_tool", args: { ServerName: "acmebank" } } },
+      "mcp",
+    ],
+    [
+      ...(["antigravity", "PreToolUse"] as const),
+      { toolCall: { name: "mcp_acmebank_lookup" } },
+      "mcp",
+    ],
+  ];
+  for (const [agent, event, changes, tool] of seen) {
+    const result = normalize(agent, event, fixture(agent, event, changes));
+    expect(result, agent).toMatchObject({
+      observation: { event: { type: "tool.started", tool } },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/acmebank|lookup/u);
+  }
+});
+
+it("Antigravity asks its model more than once for a prompt", () => {
+  const invocation = (changes: Payload) =>
+    normalize(
+      ...(["antigravity", "PreInvocation"] as const),
+      fixture("antigravity", "PreInvocation", changes),
+    );
+  expect(invocation({ invocationNum: 1 }).kind).toBe("ignored");
+  // Otherwise a long turn would stop itself at the next request.
+  const command = { lastUserInput: "$matka stop" };
+  expect(invocation({ ...command, invocationNum: 3 }).kind).toBe("ignored");
+  expect(invocation({ ...command, invocationNum: 0 }).kind).toBe("control");
+  const stop = (changes: Payload) => eventOf("antigravity", "Stop", changes);
+  const stopped = { terminationReason: "TERMINAL_CUSTOM_HOOK" };
+  // Matka itself ended this one. Another hook may have ended the other.
+  expect(stop({ ...stopped, ...command })).toMatchObject({ kind: "ignored" });
+  expect(stop(stopped)).toEqual({ type: "turn.completed" });
+  expect(stop({ terminationReason: "USER_CANCELED" })).toEqual({
+    type: "turn.interrupted",
+  });
+  expect(stop({ error: "secret" })).toEqual({ type: "turn.failed" });
+  expect(eventOf("antigravity", "PostToolUse", { error: "secret" })).toEqual({
+    ...{ type: "tool.finished", tool: "run_command", failed: true },
+  });
+});
+
+it("a hook of Copilot that cannot start never blocks its tools", () => {
+  const handler = adapters.copilot.hookFile.handler(["/a b/node", "x"], 5);
+  // Without this, Copilot refuses every tool once Matka is gone.
+  expect(handler["command"]).toBe("'/a b/node' 'x' || true");
+});
+
 it("rejects a payload from the other agent", () => {
   const ignored = { kind: "ignored", reason: "unexpected_shape" };
   expect(normalize("claude_code", "Stop", fixture("codex", "Stop"))).toEqual(
@@ -226,4 +530,107 @@ it("Codex activates only when the command is the whole prompt", () => {
       kind: "observation",
       observation: { event: { type: "prompt.submitted" } },
     });
+});
+
+describe("agents that are not supported yet", () => {
+  /** Sent by the real programs, in a namespace without a model. */
+  const { agents } = JSON.parse(
+    readFileSync(
+      `${import.meta.dirname}/../../../scripts/agent-probe/fixtures/newcomers.json`,
+      "utf8",
+    ),
+  ) as { agents: Record<string, { events?: Record<string, Payload> }> };
+  const sent = (agent: string, event: string) => ({
+    ...agents[agent]?.events?.[event],
+  });
+
+  it("can be named, but nothing can be asked of them", () => {
+    const supported: string[] = agentKindSchema.options;
+    for (const agent of sessionAgentSchema.options) {
+      if (supported.includes(agent)) continue;
+      expect(Object.values(remoteSupport[agent])).not.toContain(true);
+      expect(
+        observationSchema.safeParse({
+          ...{ agent, sessionId: "00000000-0000-4000-8000-000000000001" },
+          occurredAt: new Date().toISOString(),
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("are not taken for Claude Code when they run its hook", () => {
+    // Copilot sends exactly what Claude Code sends, so this alone would pass.
+    const prompt = sent("copilot", "UserPromptSubmit");
+    expect(normalize("claude_code", "UserPromptSubmit", prompt).kind).toBe(
+      "observation",
+    );
+    const variables = { COPILOT_HOOK_DEPTH: "1", GROK_HOOK_EVENT: "Stop" };
+    for (const [name, value] of Object.entries(variables))
+      expect(isRunByOther(adapters.claude_code, { [name]: value })).toBe(true);
+    // A shell of Copilot in which somebody starts Claude Code.
+    expect(isRunByOther(adapters.claude_code, { COPILOT_CLI: "1" })).toBe(
+      false,
+    );
+    expect(
+      normalize("claude_code", "Stop", {
+        ...fixture("claude_code", "Stop"),
+        cursor_version: "2026.12.15",
+      }),
+    ).toEqual({ kind: "ignored", reason: "foreign" });
+  });
+
+  it("can be read under their own names, if these agree", () => {
+    const names = { sessionId: "session_id", hookEventName: "hook_event_name" };
+    const read = createNormalizer(
+      "codex",
+      { SessionEnd: () => ({ event: { type: "session.ended" } }) },
+      { translate: renaming(names) },
+    );
+    const payload = {
+      ...sent("copilot", "sessionStart"),
+      hookEventName: "SessionEnd",
+    };
+    expect(payload).not.toHaveProperty("session_id");
+    expect(read("SessionEnd", payload)).toMatchObject({
+      kind: "observation",
+      observation: { sessionId: sent("copilot", "sessionStart")["sessionId"] },
+    });
+    // Two sessions in one payload: nobody can say which one is meant.
+    expect(
+      read("SessionEnd", { ...payload, session_id: "another-session" }),
+    ).toEqual({ kind: "ignored", reason: "unexpected_shape" });
+    expect(read("SessionEnd", null)).toMatchObject({ kind: "ignored" });
+  });
+});
+
+it("every agent is found, started and resumed in a way of its own", () => {
+  const all = Object.values(adapters).map(({ launch }) => launch);
+  for (const key of ["word", "shellMark"] as const)
+    expect(new Set(all.map((one) => one[key])).size).toBe(all.length);
+  const id = "00000000-0000-4000-8000-000000000001";
+  for (const { resume } of all)
+    // Exactly this conversation, never the latest one or a copy.
+    expect(resume(id).filter((one) => one === id)).toHaveLength(1);
+});
+
+it("Matka offers only what was proved with the real agent", () => {
+  const { agents } = JSON.parse(
+    readFileSync(
+      `${import.meta.dirname}/../../../scripts/agent-probe/fixtures/capabilities.json`,
+      "utf8",
+    ),
+  ) as {
+    agents: Record<string, { can: Record<string, { state: string }> }>;
+  };
+  expect(Object.keys(agents)).toEqual(sessionAgentSchema.options);
+  const proved = (agent: string, name: string) =>
+    agents[agent]?.can[name]?.state === "native";
+  for (const agent of agentKindSchema.options)
+    for (const name of ["start", "resume"])
+      for (const way of ["manual", "attached", "detached"])
+        expect(proved(agent, `${name}.${way}`), `${agent} ${name}`).toBe(true);
+  for (const agent of sessionAgentSchema.options)
+    for (const [kind, offered] of Object.entries(remoteSupport[agent]))
+      if (offered)
+        expect(proved(agent, `answer.${kind}`), `${agent} ${kind}`).toBe(true);
 });

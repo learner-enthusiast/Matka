@@ -6,10 +6,10 @@ import {
   interventionRequestSchema,
 } from "./intervention.ts";
 import {
-  agentKindSchema,
   agentStatusSchema,
   hookNameSchema,
   sequenceSchema,
+  sessionAgentSchema,
 } from "./local.ts";
 
 /** What the signed-in dashboard reads and sends. */
@@ -35,7 +35,7 @@ export const sessionListInputSchema = z.strictObject({
   cursor,
   limit,
   status: z.array(sessionStatusSchema).max(4).optional(),
-  agent: agentKindSchema.optional(),
+  agent: sessionAgentSchema.optional(),
   deviceId: z.uuid().optional(),
   /** Only sessions that still send events. */
   tracking: z.enum(["active", "all"]).default("all"),
@@ -51,7 +51,7 @@ export const machineSchema = z.object({
 });
 export const sessionSummarySchema = z.object({
   id: z.uuid(),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   agentSessionId: z.string(),
   machine: machineSchema,
   /** Without it, answers and messages wait until the machine is back. */
@@ -106,7 +106,7 @@ export const activityInputSchema = z.strictObject({
 export type ActivityInput = z.input<typeof activityInputSchema>;
 export const activityEntrySchema = timelineEventSchema.extend({
   sessionId: z.uuid(),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   agentSessionId: z.string(),
   machine: machineSchema,
 });
@@ -143,7 +143,7 @@ export type InterventionState = z.infer<typeof interventionStateSchema>;
 export const interventionViewSchema = z.object({
   id: z.uuid(),
   sessionId: z.uuid(),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   agentSessionId: z.string(),
   machine: machineSchema,
   request: interventionRequestSchema,
@@ -202,7 +202,7 @@ export const auditEntrySchema = z.object({
   interventionId: z.uuid(),
   sessionId: z.uuid(),
   kind: z.enum(["permission", "question", "reply"]),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   machine: machineSchema,
   /** For an answered permission. Text answers are not repeated here. */
   outcome: z.enum(["approve", "deny"]).nullable(),

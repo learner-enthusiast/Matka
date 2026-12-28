@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  agentKindSchema,
+  sessionAgentSchema,
   agentSessionIdSchema,
   agentStatusSchema,
   hookNameSchema,
@@ -85,7 +85,7 @@ export type RunEvent = z.infer<typeof runEventSchema>;
  */
 export const sharedRunSchema = z.strictObject({
   id: z.uuid(),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   /** The agent's own ID. Neither unique nor proof of anything. */
   agentSessionId: agentSessionIdSchema,
   startedAt: time,
@@ -174,7 +174,7 @@ export type EndRunResponse = z.infer<typeof endRunResponseSchema>;
  */
 export const continueRunRequestSchema = z.strictObject({
   v: z.literal(INGEST_VERSION),
-  agent: agentKindSchema,
+  agent: sessionAgentSchema,
   agentSessionId: agentSessionIdSchema,
   /** Chooses one of several. */
   runId: z.uuid().optional(),

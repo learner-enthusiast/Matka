@@ -6,6 +6,7 @@ import type {
   InterventionRequest,
   InterventionState,
   RunEventBody,
+  SessionAgent,
   SessionSummary,
   ToolCategory,
 } from "@matka/protocol";
@@ -13,7 +14,12 @@ import type {
 export const agentNames = {
   claude_code: "Claude Code",
   codex: "Codex",
-} as const;
+  grok: "Grok Build",
+  cursor: "Cursor CLI",
+  copilot: "Copilot CLI",
+  antigravity: "Antigravity CLI",
+  gemini: "Gemini CLI",
+} as const satisfies Record<SessionAgent, string>;
 export const shortId = (id: string) => id.slice(-8);
 export const sessionName = (session: {
   agent: keyof typeof agentNames;

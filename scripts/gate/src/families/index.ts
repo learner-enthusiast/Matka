@@ -1,4 +1,8 @@
 import type { Family } from "../family.ts";
+import { agentHistory } from "./agents/history.ts";
+import { agentLife } from "./agents/life.ts";
+import { agentPayloads } from "./agents/payloads.ts";
+import { agentSetup } from "./agents/setup.ts";
 import { api } from "./api.ts";
 import { delivery } from "./delivery.ts";
 import { lifetime } from "./extension/lifetime.ts";
@@ -48,7 +52,12 @@ export const extensionFamilies: readonly Family[] = [
   // Messages, answers and what agents do with them
   ...[prompts, share(webFamily, 400), share(mcpBrowser, 300)],
 ];
+/** Every agent that Matka knows, with the same rules for all of them. */
+export const agentFamilies: readonly Family[] = [
+  ...[agentPayloads, agentLife, agentSetup, agentHistory],
+];
 export const allFamilies: readonly Family[] = [
   ...[...families, ...mcpFamilies],
   ...[runs, output, queue, upgrade, lifetime, prompts],
+  ...agentFamilies,
 ];

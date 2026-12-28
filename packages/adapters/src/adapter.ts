@@ -1,18 +1,26 @@
 import {
   agentSessionIdSchema,
+  controlActionSchema,
   observationSchema,
+  startSourceSchema,
   type AgentKind,
   type HookName,
   type InterventionKind,
   type ControlAction,
   type LifecycleEvent,
   type Observation,
+  type SessionAgent,
 } from "@matka/protocol";
 import { z } from "zod";
 import type { DescribeOptions, Interaction } from "./intervention.ts";
 
 export type Ignored =
-  "unknown_event" | "event_mismatch" | "missing_session" | "unexpected_shape";
+  | "unknown_event"
+  | "event_mismatch"
+  | "missing_session"
+  | "unexpected_shape"
+  /** Another agent ran this agent's hook. */
+  | "foreign";
 
 export type Outcome =
   | { kind: "observation"; observation: Observation }
@@ -41,15 +49,125 @@ export type Capabilities = {
 
 /** One hook to register in the agent's settings. */
 export type HookRegistration = {
-  event: HookName;
+  /** As the agent calls it. */
+  event: string;
   /** Limits the hook to one command name, where the agent supports it. */
   matcher?: string;
   timeoutSeconds: number;
 };
 
+/** One name under which the agent may be installed. */
+export type Program = {
+  name: string;
+  /**
+   * What the real path has to look like. Needed where the name says too
+   * little, as `agent` does, so that no other software is started instead.
+   */
+  target?: RegExp;
+};
+
+/** How the agent is found, started and told apart on this computer. */
+export type Launch = {
+  /** What people type for it, as in `matka run claude`. */
+  word: string;
+  /** Different names of the same agent, the preferred one first. */
+  programs: readonly Program[];
+  /**
+   * Of several installations, takes what the shell would start. Otherwise
+   * different versions have to be told apart by the person.
+   */
+  firstWins: boolean;
+  /** Its settings directory, and the variable that moves it. */
+  directory: {
+    folder: string;
+    variable?: string;
+    /** The variable moves the home directory in which the folder is. */
+    movesHome?: true;
+  };
+  /** Goes on with exactly this conversation. Never the latest, never a copy. */
+  resume: (sessionId: string) => string[];
+  /**
+   * Hooks have the environment of the terminal that started the agent. False
+   * where one server runs them for all terminals, so that they prove nothing
+   * about the terminal.
+   */
+  hooksInherit: boolean;
+  /** A variable that the agent sets in the shells that its model uses. */
+  shellMark: string;
+  /** Says that a session ended when another one takes its place. */
+  endsReplaced: boolean;
+  /**
+   * One process never has or shows a session that its hooks do not name. Where
+   * this is not proved, what a terminal shows may belong to another session.
+   */
+  oneAtATime: boolean;
+  /**
+   * Says nothing when a conversation is resumed, so that its first prompt has
+   * to prove it.
+   */
+  resumesSilently?: true;
+  /** Never says that a session ended, so the end of its process has to tell. */
+  endsSilently?: true;
+  /**
+   * Its subagents report tools under conversation IDs of their own, without a
+   * sign that nobody opened them. So only a start or a prompt makes a session.
+   */
+  unmarkedSubagents?: true;
+  /**
+   * Set only for hooks of the terminal program, where other programs of the
+   * same maker run the same hooks.
+   */
+  hookMark?: string;
+  /**
+   * The moment at which its hooks first name the session. With the first
+   * prompt, the start and the prompt are reported in any order.
+   */
+  named: "at_start" | "first_prompt";
+};
+
+/** Where and how hooks are written into the agent's settings. */
+export type HookFile = {
+  /** In the settings directory. */
+  file: string;
+  /**
+   * `groups` holds handlers in groups with a matcher, `entries` directly.
+   * Either way they are listed by event, under this key.
+   */
+  layout: {
+    key: string;
+    events: "groups" | "entries";
+    /** Events that have groups although the others have entries. */
+    grouped?: readonly string[];
+    /** What may stand beside the events. `enabled` turns all of them off. */
+    beside?: readonly string[];
+  };
+  /** What a new file needs besides the hooks. */
+  base?: Readonly<Record<string, unknown>>;
+  handler: (
+    argv: readonly string[],
+    timeoutSeconds: number,
+  ) => Record<string, unknown>;
+};
+
+/** Makes the command discoverable. The hook does the work. */
+export type Skill = {
+  /** Personal skills live in the settings or in the home directory. */
+  within: "settings" | "home";
+  folder: string;
+  /** Further lines of the front matter. */
+  front: readonly string[];
+  files: Readonly<Record<string, string>>;
+};
+
 export type Adapter = {
   agent: AgentKind;
   name: string;
+  launch: Launch;
+  hookFile: HookFile;
+  /** Absent where the command needs none, or where one would get in its way. */
+  skill?: Skill;
+  /** What the person has to do after setup. */
+  nextStep: string;
   /** The command people type inside a session, without its argument. */
   command: string;
   /** The version the lab verified. See docs/agent-capabilities.md. */
@@ -103,13 +221,24 @@ export function read<T>(schema: z.ZodType<T>, value: unknown): T {
   return schema.parse(value);
 }
 
+/**
+ * How the agents write the names of MCP tools: mcp__server__tool,
+ * mcp_server_tool, server__tool and MCP:tool. Copilot's server-tool looks like
+ * no name of a tool at all.
+ */
+const mcpName = /^(?:mcp_|MCP:)|__/u;
+/** Further signs of such a tool. */
+const mcpFields = ["mcp_context", "mcp_server_name"];
 /** MCP tool names can name private servers, so only the kind is kept. */
 export function toolEvent<
   T extends "tool.started" | "tool.finished" | "permission.requested",
 >(type: T, payload: Payload) {
   const name = read(text, payload["tool_name"]);
   const known = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(name);
-  const tool = name.startsWith("mcp__") ? "mcp" : known ? name : "other";
+  const isMcp =
+    mcpName.test(name) ||
+    mcpFields.some((field) => Object.hasOwn(payload, field));
+  const tool = isMcp ? "mcp" : known ? name : "other";
   return {
     type,
     tool,
@@ -129,14 +258,77 @@ function projectLabel(cwd: string | undefined) {
   return label ? { project: label } : {};
 }
 
+/**
+ * Some agents also run the hooks they find in Claude Code's settings. What
+ * they send then names their own session, which must not become Claude's.
+ * Copilot even sends the same fields, so only its environment tells.
+ */
+const foreignFields: Partial<Record<SessionAgent, string>> = {
+  cursor: "cursor_version",
+};
+/** Set for hooks only, not in the shells in which other agents may start. */
+const foreignVariables: Partial<Record<SessionAgent, string>> = {
+  grok: "GROK_HOOK_EVENT",
+  copilot: "COPILOT_HOOK_DEPTH",
+};
+const hasMarkOfOther = (
+  marks: Partial<Record<SessionAgent, string>>,
+  agent: AgentKind,
+  value: object,
+) =>
+  Object.entries(marks).some(
+    ([owner, mark]) => owner !== agent && Object.hasOwn(value, mark),
+  );
+/** Whether anything else than this very program runs the current hook. */
+export const isRunByOther = (
+  { agent, launch: { hookMark } }: Pick<Adapter, "agent" | "launch">,
+  env: object,
+) =>
+  hasMarkOfOther(foreignVariables, agent, env) ||
+  (hookMark !== undefined && !Object.hasOwn(env, hookMark));
+
+/**
+ * For agents that name the common fields differently. Undefined if a payload
+ * has a field under both names with different values, since nobody can say
+ * then which session it means.
+ */
+export const renaming =
+  (names: Readonly<Record<string, string>>) =>
+  (payload: unknown): unknown => {
+    const parsed = z.record(z.string(), z.unknown()).safeParse(payload);
+    if (!parsed.success) return undefined;
+    const result = { ...parsed.data };
+    for (const [theirs, ours] of Object.entries(names)) {
+      if (!Object.hasOwn(result, theirs)) continue;
+      const value = result[theirs];
+      if (Object.hasOwn(result, ours) && result[ours] !== value)
+        return undefined;
+      result[ours] = value;
+    }
+    return result;
+  };
+
+type Dialect = {
+  translate?: (payload: unknown) => unknown;
+  /** Matka's name of a hook, where the agent has another one. */
+  hooks?: Readonly<Record<string, HookName>>;
+};
 export function createNormalizer(
   agent: AgentKind,
   meanings: Meanings,
+  { translate = (payload) => payload, hooks = {} }: Dialect = {},
 ): Adapter["normalize"] {
-  return (event, payload, now = new Date()) => {
+  return (event, original, now = new Date()) => {
     const ignore = (reason: Ignored): Outcome => ({ kind: "ignored", reason });
     const meaning = Object.hasOwn(meanings, event) && meanings[event];
     if (!meaning) return ignore("unknown_event");
+    if (
+      typeof original === "object" &&
+      original !== null &&
+      hasMarkOfOther(foreignFields, agent, original)
+    )
+      return ignore("foreign");
+    const payload = translate(original);
     const base = z
       .looseObject({ hook_event_name: z.unknown(), session_id: z.unknown() })
       .safeParse(payload);
@@ -153,7 +345,7 @@ export function createNormalizer(
         sessionId: parsed.session_id,
         ...projectLabel(parsed.cwd),
         occurredAt: now.toISOString(),
-        hook: event,
+        hook: Object.hasOwn(hooks, event) ? hooks[event] : event,
         ...("event" in result && result.event ? { event: result.event } : {}),
         ...(parsed.tool_use_id ? { toolCallId: parsed.tool_use_id } : {}),
       });
@@ -167,6 +359,47 @@ export function createNormalizer(
   };
 }
 
-/** Both agents show the reason and skip the model. Verified in the lab. */
+const quote = (text: string) => `'${text.replaceAll("'", String.raw`'\''`)}'`;
+/** For agents that pass the command to a shell. */
+export const shellLine = (argv: readonly string[]) => argv.map(quote).join(" ");
+
+/**
+ * The entire prompt has to be the command. Anything around it, such as a
+ * quotation or pasted text, makes it an ordinary prompt.
+ */
+export function promptMeaning(payload: Payload): Meaning {
+  const prompt = read(z.string(), payload["prompt"]);
+  const word = /^\$matka (\S+)\s*$/u.exec(prompt)?.[1];
+  const action = controlActionSchema.safeParse(word);
+  return action.success
+    ? { control: action.data }
+    : { event: { type: "prompt.submitted" } };
+}
+/** The agents have their own words for what is the same to Matka. */
+export const startMeaning = (
+  payload: Payload,
+  words: Readonly<Record<string, string>> = {},
+): Meaning => {
+  const word = read(text, payload["source"]);
+  const source = Object.hasOwn(words, word) ? words[word] : word;
+  return {
+    event: { type: "session.started", source: read(startSourceSchema, source) },
+  };
+};
+/**
+ * A question that the person sees right now. The notification does not name
+ * the tool, and its message may quote what the tool would do.
+ */
+export const waitsForPermission: Meaning = {
+  event: { type: "permission.requested", tool: "other" },
+};
+/** Nothing that somebody elsewhere could answer was proved for these. */
+export const localOnly = {
+  waitMs: 0,
+  describe: () => undefined,
+  passOn: () => undefined,
+} satisfies Partial<Adapter>;
+
+/** The agents show the reason and skip the model. Verified in the lab. */
 export const blockPrompt = (message: string) =>
   JSON.stringify({ decision: "block", reason: message });

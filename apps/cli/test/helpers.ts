@@ -35,14 +35,33 @@ const load = (directory: string) =>
       ),
     ) as { events: Record<string, Payload> }
   ).events;
-const fixtures = { claude_code: load("claude"), codex: load("codex") };
+const fixtures: Record<AgentKind, Record<string, Payload>> = {
+  ...{ claude_code: load("claude"), codex: load("codex") },
+  ...{ grok: load("grok"), cursor: load("cursor") },
+  ...{ copilot: load("copilot"), gemini: load("gemini") },
+  antigravity: load("agy"),
+};
 /** A payload captured from the real agent, with a session of our choice. */
 export const payload = (
   agent: AgentKind,
   event: string,
   session: string,
   changes: Payload = {},
-) => ({ ...fixtures[agent][event], session_id: session, ...changes });
+) => {
+  const captured = fixtures[agent][event];
+  return {
+    ...captured,
+    // Some send both, and Matka refuses them if they do not agree.
+    ...(captured?.["sessionId"] ? { sessionId: session } : {}),
+    ...(captured?.["conversationId"]
+      ? { conversationId: session, rootConversationId: session }
+      : {}),
+    ...(["copilot", "antigravity"].includes(agent) && !captured?.["session_id"]
+      ? {}
+      : { session_id: session }),
+    ...changes,
+  };
+};
 
 /** The built CLI in its own process. */
 export function matka(
@@ -76,11 +95,13 @@ export const hook = (
   agent: AgentKind,
   event: string,
   body: object | string,
+  env?: NodeJS.ProcessEnv,
 ) =>
   matka(
     home,
     ["hook", agent, event],
     typeof body === "string" ? body : JSON.stringify(body),
+    env,
   ).done;
 
 export async function daemonProcess(home: string, args: string[] = []) {

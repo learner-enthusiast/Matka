@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 const repo = resolve(import.meta.dirname, "../../..");
 const node = dirname(dirname(realpathSync(process.execPath)));
@@ -23,6 +23,8 @@ type Options = {
    * changed, and the namespace then has a network, to reach the real models.
    */
   signIn?: Record<string, string>;
+  /** Downloaded versions of Copilot, to be used and not changed. */
+  updates?: string;
   /** What the machine calls itself. */
   hostname?: string;
   script: string;
@@ -43,10 +45,22 @@ export function namespace(options: Options): string[] {
   const home = "/home/lab";
   const { agents, bridge } = options;
   const mounts = Object.entries(agents).flatMap(([name, binary]) =>
-    // The Codex release directory holds helpers next to the binary.
+    // The Codex release directory holds helpers next to the binary, and that
+    // of Cursor everything that its start script needs.
     name === "codex"
       ? ["--ro-bind", dirname(dirname(binary)), `${home}/agents/codex`]
-      : ["--ro-bind", binary, `${home}/agents/${name}/bin/${name}`],
+      : name === "cursor-agent"
+        ? ["--ro-bind", dirname(binary), `${home}/agents/${name}/bin`]
+        : [
+            // Matka looks at the real name, which tells the version of Grok.
+            ...[
+              "--ro-bind",
+              binary,
+              `${home}/agents/${name}/${basename(binary)}`,
+            ],
+            ...["--symlink", `../${basename(binary)}`],
+            `${home}/agents/${name}/bin/${name}`,
+          ],
   );
   // A directory with bin/tmux, for systems that do not have it installed.
   const tmux = process.env["LAB_TMUX"];
@@ -54,12 +68,17 @@ export function namespace(options: Options): string[] {
   // An unpacked OpenSSH server, likewise.
   const ssh = process.env["LAB_SSH"];
   if (ssh) mounts.push("--ro-bind", resolve(ssh), `${home}/ssh`);
+  if (options.updates)
+    mounts.push("--ro-bind", options.updates, `${home}/.cache/copilot/pkg`);
   const { signIn } = options;
+  /** Where the sign-in of Antigravity can be asked for. */
+  const bus = signIn?.["agy"] && process.env["LAB_BUS"];
   if (signIn) {
     const names = "/run/systemd/resolve/stub-resolv.conf";
     mounts.push("--ro-bind", names, "/etc/resolv.conf");
     for (const [name, file] of Object.entries(signIn))
       mounts.push("--ro-bind", file, `${home}/sign-in/${name}.json`);
+    if (bus) mounts.push("--ro-bind", resolve(bus), "/run/lab-bus");
   }
   const path = [...Object.keys(agents), ...(tmux ? ["tmux"] : [])].map(
     (name) => `${home}/agents/${name}/bin`,
@@ -70,6 +89,7 @@ export function namespace(options: Options): string[] {
     LANG: "C.UTF-8",
     PATH: [...path, `${node}/bin`, "/usr/bin", "/bin"].join(":"),
     ...(ssh ? { LAB_SSH_ROOT: `${home}/ssh` } : {}),
+    ...(bus ? { DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/lab-bus" } : {}),
     ...options.env,
   };
   return [

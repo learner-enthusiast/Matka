@@ -1,0 +1,115 @@
+{
+  "version": "0.41.2",
+  "events": {
+    "AfterAgent": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "AfterAgent",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "prompt": "LAB:touch",
+      "prompt_response": "done",
+      "stop_hook_active": false
+    },
+    "AfterTool": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "AfterTool",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "tool_name": "run_shell_command",
+      "tool_input": {
+        "command": "touch made.txt",
+        "description": "Lab step"
+      },
+      "tool_response": {
+        "llmContent": "Output: (empty)\nProcess Group PGID: 281",
+        "returnDisplay": [
+          [
+            {
+              "text": " ",
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "dim": false,
+              "inverse": true,
+              "isUninitialized": true,
+              "fg": "",
+              "bg": ""
+            },
+            {
+              "text": "                                                                                        ",
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "dim": false,
+              "inverse": false,
+              "isUninitialized": true,
+              "fg": "",
+              "bg": ""
+            }
+          ]
+        ]
+      }
+    },
+    "BeforeAgent": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "BeforeAgent",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "prompt": "LAB:touch"
+    },
+    "BeforeTool": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "BeforeTool",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "tool_name": "run_shell_command",
+      "tool_input": {
+        "command": "touch made.txt",
+        "description": "Lab step"
+      }
+    },
+    "Notification": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "Notification",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "notification_type": "ToolPermission",
+      "message": "Tool Confirm Shell Command requires execution",
+      "details": {
+        "type": "exec",
+        "title": "Confirm Shell Command",
+        "command": "touch made.txt",
+        "rootCommand": "touch"
+      }
+    },
+    "PreCompress": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "PreCompress",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "trigger": "auto"
+    },
+    "SessionEnd": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SessionEnd",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "reason": "exit"
+    },
+    "SessionStart": {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "transcript_path": "/synthetic/home/.gemini/tmp/project/chats/session-2000-01-01T00-00-0015672d.jsonl",
+      "cwd": "/synthetic/project",
+      "hook_event_name": "SessionStart",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "source": "startup"
+    }
+  }
+}

@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { adapters, toolIdentity, type Adapter } from "@matka/adapters";
+import {
+  adapters,
+  isRunByOther,
+  toolIdentity,
+  type Adapter,
+} from "@matka/adapters";
 import {
   agentKindSchema,
   type LocalResult,
@@ -13,6 +18,7 @@ import {
   type DaemonClient,
 } from "./client.ts";
 import { profileOf } from "../runtime/history.ts";
+import { agentProcess } from "./ancestor.ts";
 import { sessionLabel } from "./labels.ts";
 
 const MAX_INPUT_BYTES = 4 * 1024 * 1024;
@@ -111,6 +117,10 @@ type HookOptions = {
   ageMs?: () => number;
   /** What Matka's launcher left in the agent's environment. */
   managedRun?: string | undefined;
+  /** Tells which agent runs this hook. */
+  env?: NodeJS.ProcessEnv;
+  /** Finds the agent that started this hook. */
+  findAgent?: () => Promise<number | undefined>;
 };
 
 /**
@@ -123,11 +133,19 @@ export async function handleHook(
   event: string | undefined,
   stream: AsyncIterable<unknown>,
   client: DaemonClient,
-  { onWait, home = homedir(), ageMs = () => 0, managedRun }: HookOptions = {},
+  {
+    onWait,
+    home = homedir(),
+    ageMs = () => 0,
+    managedRun,
+    env = {},
+    findAgent = agentProcess,
+  }: HookOptions = {},
 ): Promise<HookOutput | undefined> {
   const kind = agentKindSchema.safeParse(agent);
   if (!kind.success || !event) return undefined;
   const adapter = adapters[kind.data];
+  if (isRunByOther(adapter, env)) return undefined;
   const input = await readInput(stream);
   if (input === undefined) return undefined;
   let payload: unknown;
@@ -139,6 +157,8 @@ export async function handleHook(
   const outcome = adapter.normalize(event, payload);
   if (outcome.kind === "ignored") return undefined;
   const options = { timeoutMs: REQUEST_MS };
+  const pid = adapter.launch.endsSilently ? await findAgent() : undefined;
+  const from = pid === undefined ? {} : { process: pid };
   if (outcome.kind === "observation") {
     const observation = withRun(
       withToolKey(withProfile(outcome.observation, home), payload),
@@ -152,7 +172,7 @@ export async function handleHook(
           : undefined;
       const { prompt } = await client.request(
         "observe",
-        { observation, ...(passOn ? { accepts: true } : {}) },
+        { observation, ...(passOn ? { accepts: true } : {}), ...from },
         options,
       );
       if (!prompt || !passOn) return undefined;
@@ -195,7 +215,7 @@ export async function handleHook(
   try {
     const result = await client.request(
       "control",
-      { action, observation },
+      { action, observation, ...from },
       options,
     );
     return say(describe(adapter, action, result));
@@ -220,6 +240,7 @@ export async function runHook(args: readonly string[]): Promise<never> {
     const client = createDaemonClient(flag === "--home" ? home : undefined);
     const output = await handleHook(agent, event, process.stdin, client, {
       onWait,
+      env: process.env,
       ageMs: () => process.uptime() * 1_000,
       // Codex marks what its own shell starts. Such an agent is another one.
       managedRun: process.env["CODEX_THREAD_ID"]

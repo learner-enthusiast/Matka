@@ -1,0 +1,101 @@
+{
+  "what": "Real processes of the agents with a scripted model, each with one prompt. What the lab's own hooks heard was compared with what Matka kept. Medians include the time of a busy computer.",
+  "date": "2026-12-28",
+  "processes": 12298,
+  "rounds": [
+    {
+      "agent": "copilot",
+      "version": "GitHub Copilot CLI 1.0.114.",
+      "seed": 303,
+      "minutes": 60,
+      "atATime": 5,
+      "processes": 3095,
+      "tracked": 1430,
+      "byHand": 914,
+      "resumed": 751,
+      "lostByAgent": 0,
+      "conversations": 2345,
+      "hooks": 14972,
+      "withWords": [],
+      "medianMs": 5309,
+      "failures": []
+    },
+    {
+      "agent": "gemini",
+      "version": "0.41.2",
+      "seed": 404,
+      "minutes": 60,
+      "atATime": 5,
+      "processes": 2449,
+      "tracked": 1143,
+      "byHand": 753,
+      "resumed": 553,
+      "lostByAgent": 90,
+      "conversations": 1897,
+      "hooks": 11287,
+      "withWords": [],
+      "medianMs": 6393,
+      "failures": [
+        "Error: ENOENT: no such file or directory, open '/synthetic/home/.gemini/tmp/project/chats/session-2026-12-28T13-53-be08a038.jsonl'"
+      ]
+    },
+    {
+      "agent": "copilot",
+      "version": "GitHub Copilot CLI 1.0.114.",
+      "seed": 505,
+      "minutes": 55,
+      "atATime": 5,
+      "processes": 2965,
+      "tracked": 1359,
+      "byHand": 898,
+      "resumed": 708,
+      "lostByAgent": 0,
+      "conversations": 2258,
+      "hooks": 14472,
+      "withWords": [],
+      "medianMs": 5129,
+      "failures": []
+    },
+    {
+      "agent": "gemini",
+      "version": "0.41.2",
+      "seed": 606,
+      "minutes": 55,
+      "atATime": 5,
+      "processes": 2328,
+      "tracked": 1082,
+      "byHand": 742,
+      "resumed": 504,
+      "lostByAgent": 102,
+      "conversations": 1825,
+      "hooks": 10662,
+      "withWords": [],
+      "medianMs": 6014,
+      "failures": [
+        "Error: n1541 test resumed: "
+      ]
+    },
+    {
+      "agent": "gemini",
+      "version": "0.41.2",
+      "seed": 707,
+      "minutes": 14,
+      "atATime": 9,
+      "processes": 1461,
+      "tracked": 195,
+      "byHand": 127,
+      "resumed": 1139,
+      "lostByAgent": 172,
+      "conversations": 323,
+      "hooks": 6697,
+      "withWords": [],
+      "medianMs": 4494,
+      "failures": []
+    }
+  ],
+  "notes": [
+    "The failure of seed 404 is the lab's: Gemini deleted a file while the lab read it.",
+    "The failure of seed 606 is not explained: one resumed Gemini ended with an error and no output. It did not happen again in 1139 resumptions with seed 707.",
+    "lostByAgent: conversations that Gemini itself had no longer kept."
+  ]
+}
