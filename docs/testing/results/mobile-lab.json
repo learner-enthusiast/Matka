@@ -12,7 +12,7 @@
     {
       "id": "M01",
       "title": "machines of two accounts are paired in the browser",
-      "ms": 15911,
+      "ms": 15957,
       "passed": true,
       "evidence": {
         "machines": [
@@ -25,7 +25,7 @@
     {
       "id": "M02",
       "title": "a server that does not admit the app refuses its real token",
-      "ms": 30614,
+      "ms": 34692,
       "passed": true,
       "evidence": {
         "refused": true
@@ -34,7 +34,7 @@
     {
       "id": "M03",
       "title": "after the server admits the app, the same sign-in works",
-      "ms": 3005,
+      "ms": 3849,
       "passed": true,
       "evidence": {
         "live": true,
@@ -44,7 +44,7 @@
     {
       "id": "M04",
       "title": "only shared sessions of this account appear, and appear live",
-      "ms": 10777,
+      "ms": 11068,
       "passed": true,
       "evidence": {
         "shared": 5,
@@ -54,7 +54,7 @@
     {
       "id": "M05",
       "title": "the timeline shows the hooks of a real turn in order",
-      "ms": 5403,
+      "ms": 5428,
       "passed": true,
       "evidence": {
         "hooks": [
@@ -70,7 +70,7 @@
     {
       "id": "M06",
       "title": "approve a command of Claude Code on the phone",
-      "ms": 7087,
+      "ms": 7030,
       "passed": true,
       "evidence": {
         "commandRan": true,
@@ -86,7 +86,7 @@
     {
       "id": "M07",
       "title": "deny a command of Claude Code on the phone",
-      "ms": 4960,
+      "ms": 5012,
       "passed": true,
       "evidence": {
         "commandRan": false,
@@ -102,7 +102,7 @@
     {
       "id": "M08",
       "title": "approve a command of Codex on the phone",
-      "ms": 6232,
+      "ms": 7149,
       "passed": true,
       "evidence": {
         "commandRan": true,
@@ -118,7 +118,7 @@
     {
       "id": "M09",
       "title": "deny a command of Codex on the phone",
-      "ms": 4867,
+      "ms": 4502,
       "passed": true,
       "evidence": {
         "commandRan": false,
@@ -134,7 +134,7 @@
     {
       "id": "M10",
       "title": "typed text reaches exactly the Claude Code session that asked",
-      "ms": 11683,
+      "ms": 11615,
       "passed": true,
       "evidence": {
         "reached": [
@@ -152,7 +152,7 @@
     {
       "id": "M11",
       "title": "a message reaches exactly the idle Codex session",
-      "ms": 8101,
+      "ms": 8183,
       "passed": true,
       "evidence": {
         "reached": [
@@ -164,7 +164,7 @@
     {
       "id": "M12",
       "title": "two machines ask at once and are answered in reverse",
-      "ms": 10732,
+      "ms": 11751,
       "passed": true,
       "evidence": {
         "machines": 2
@@ -173,7 +173,7 @@
     {
       "id": "M13",
       "title": "a draft stays with its own question",
-      "ms": 19216,
+      "ms": 19016,
       "passed": true,
       "evidence": {
         "reached": [
@@ -184,7 +184,7 @@
     {
       "id": "M14",
       "title": "a link to another account's session or question shows nothing",
-      "ms": 3868,
+      "ms": 4333,
       "passed": true,
       "evidence": {
         "stillWaiting": true
@@ -193,7 +193,7 @@
     {
       "id": "M15",
       "title": "answering at the machine closes the question on the phone",
-      "ms": 3843,
+      "ms": 3866,
       "passed": true,
       "evidence": {
         "audit": [
@@ -205,7 +205,7 @@
     {
       "id": "M16",
       "title": "an answer without a connection is refused and never sent later",
-      "ms": 12858,
+      "ms": 10949,
       "passed": true,
       "evidence": {
         "audit": [
@@ -217,7 +217,7 @@
     {
       "id": "M17",
       "title": "the server restarts, and the phone recovers by itself",
-      "ms": 9448,
+      "ms": 7882,
       "passed": true,
       "evidence": {
         "audit": [
@@ -232,7 +232,7 @@
     {
       "id": "M18",
       "title": "in the background nothing stays open, and coming back is current",
-      "ms": 83771,
+      "ms": 82722,
       "passed": true,
       "evidence": {
         "open": 3,
@@ -249,7 +249,7 @@
     {
       "id": "M19",
       "title": "a killed app keeps the sign-in and forgets the draft",
-      "ms": 11959,
+      "ms": 11978,
       "passed": true,
       "evidence": {
         "signedIn": true,
@@ -259,7 +259,7 @@
     {
       "id": "M20",
       "title": "a message that no agent asked for is sent from the phone",
-      "ms": 11550,
+      "ms": 14313,
       "passed": true,
       "evidence": {
         "reached": [
@@ -270,7 +270,7 @@
     {
       "id": "M21",
       "title": "what a run prints is followed on the phone",
-      "ms": 14999,
+      "ms": 15106,
       "passed": true,
       "evidence": {
         "lines": 120
@@ -279,7 +279,7 @@
     {
       "id": "M22",
       "title": "the phone says when a machine is cut off, and what it did",
-      "ms": 8434,
+      "ms": 8394,
       "passed": true,
       "evidence": {
         "live": true
@@ -288,7 +288,7 @@
     {
       "id": "M23",
       "title": "large text on a small screen keeps everything reachable",
-      "ms": 17102,
+      "ms": 17128,
       "passed": true,
       "evidence": {
         "answered": true
@@ -297,7 +297,7 @@
     {
       "id": "M24",
       "title": "everything to touch is large enough and has a name",
-      "ms": 16340,
+      "ms": 16003,
       "passed": true,
       "evidence": {
         "inbox": 7,
@@ -311,7 +311,7 @@
     {
       "id": "M25",
       "title": "revoking a machine on the phone stops it at once",
-      "ms": 5086,
+      "ms": 3817,
       "passed": true,
       "evidence": {
         "audit": [
@@ -323,7 +323,7 @@
     {
       "id": "M26",
       "title": "signing out and in as someone else shows nothing of before",
-      "ms": 35573,
+      "ms": 34890,
       "passed": true,
       "evidence": {
         "switched": true
@@ -332,7 +332,7 @@
     {
       "id": "M27",
       "title": "clearing the phone works without a connection",
-      "ms": 18118,
+      "ms": 15938,
       "passed": true,
       "evidence": {
         "signedOut": true
@@ -341,16 +341,16 @@
     {
       "id": "M28",
       "title": "nothing private is in the logs",
-      "ms": 103,
+      "ms": 141,
       "passed": true,
       "evidence": {
-        "serverBytes": 146282,
-        "phoneBytes": 2379774
+        "serverBytes": 149845,
+        "phoneBytes": 2861276
       }
     }
   ],
   "cleanup": {
-    "container": "matka-lab-67bb22",
+    "container": "matka-lab-729651",
     "removed": true,
     "testUsers": [
       "deleted",
