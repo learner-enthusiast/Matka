@@ -69,7 +69,7 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Offer approval only when the person sees everything. Store an answer before anyone hears of it. The first one wins.
 - Never report more than is known. An answer that was passed on is not an action that was done.
 - Never put a token in an address, or a question or an answer in a log or a page signal.
-- Run the affected families with `pnpm test:matka:gate --family NAME`, then the live lab. See the [test plan](docs/testing/test-plan.md).
+- Run the affected families with `pnpm test:matka:gate --family NAME`, and those of managed runs, output, connections and messages with `pnpm test:extension:gate --family NAME`. Then run the live lab. See the [test plan](docs/testing/test-plan.md).
 
 ## Phone app
 

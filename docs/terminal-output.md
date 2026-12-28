@@ -89,7 +89,7 @@ A session's page shows its output under **Terminal**, and the phone app behind *
 - The server sends it over [the page's connection](remote-answers.md#how-pages-stay-current), from a position in the database. After a break it goes on from there, without a gap or a repetition. It checks the rights at every step.
 - A page that is slower than the output skips to the newest part, and older output can be loaded. Where output is missing, the text says why.
 - **Pause** stops the sending, and **Follow** goes on where it stopped. The filter works on what the page has.
-- **Delete…** removes what the server stored for this session.
+- **Delete…** removes what the server stored for this session. Open pages remove it at once, and others as soon as they are connected again.
 
 | Limit                           | Value             |
 | ------------------------------- | ----------------- |

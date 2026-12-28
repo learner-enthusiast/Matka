@@ -124,7 +124,7 @@ A page or the phone app has one WebSocket, `/v1/live`, and asks for nothing at i
 
 1. It asks for a ticket with its Clerk token, `POST /v1/live/ticket`. A browser cannot send the token with a WebSocket, and an address with a token in it would end up in logs. The ticket works once, for 30 seconds, for this person, and travels in `Sec-WebSocket-Protocol`.
 2. Every change is announced by PostgreSQL's `NOTIFY` in the transaction that makes it, so nothing is announced that was not stored. The server passes on the kind and the ID, to pages of the owner only. The page then reads what it needs, with all checks.
-3. A notice can get lost, for example when the listening connection breaks. So a page reads everything again after each connection, and the server tells all pages to do so once it listens again.
+3. A notice can get lost, for example when the listening connection breaks. So a page reads everything again after each connection, and the server tells all pages to do so once it listens again. Output goes on from its position, if that still exists. If it was deleted meanwhile, the page starts anew.
 4. Every minute the page brings a new ticket. Without one, the connection ends after 150 seconds. So does the access of someone who signed out or was removed.
 5. The server says every 15 seconds that it is there. After 40 seconds of silence the page connects again, after 1 second at first and 30 at most.
 

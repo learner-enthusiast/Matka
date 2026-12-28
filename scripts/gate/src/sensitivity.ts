@@ -234,9 +234,10 @@ const defects: readonly Defect[] = [
     to: "true",
   },
   {
-    ...{ family: "prompts", what: "an agent sends what it may only answer" },
-    file: "packages/services/dist/intervention.service.js",
-    ...{ from: '"matka:prompts:send"', to: '"matka:inputs:reply"' },
+    ...{ family: "prompts", what: "a machine that was away misses a message" },
+    file: models + "intervention.model.js",
+    from: 'const undelivered = and(eq(pendingInputs.status, "answered")',
+    to: 'const undelivered = and(eq(pendingInputs.status, "expired")',
   },
 ];
 

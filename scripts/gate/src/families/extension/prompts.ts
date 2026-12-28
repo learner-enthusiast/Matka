@@ -188,7 +188,13 @@ async function open() {
   type Cast = {
     owner: string;
     machines: Device[];
-    agents: Record<Exclude<Who, "owner" | "stranger">, Agent>;
+    agents: Record<
+      Exclude<Who, "owner" | "stranger" | "agent without the right">,
+      Agent
+    > & {
+      /** Each has all rights but two, and is asked to use one of those. */
+      "agent without the right": { message: Agent; answer: Agent };
+    };
   };
   let cast!: Cast;
   /** People and connections have limits, so they change regularly. */
@@ -204,14 +210,19 @@ async function open() {
     await harness
       .human(owner)
       .connections.revoke.mutate({ connectionId: revoked.connection.id });
-    const readOnly = allScopes.filter((scope) => /:read$|:write$/u.test(scope));
+    const without = (missing: RegExp) =>
+      clients.agent(owner, {
+        access: everything,
+        scopes: allScopes.filter((scope) => !missing.test(scope)),
+      });
     cast = {
       ...{ owner, machines },
       agents: {
         agent: await clients.agent(owner, { access: everything }),
-        "agent without the right": await clients.agent(owner, {
-          scopes: readOnly,
-        }),
+        "agent without the right": {
+          message: await without(/prompts:send|:approve/u),
+          answer: await without(/:reply|:deny/u),
+        },
         "agent of another machine": await clients.agent(owner, {
           access: {
             ...nothing,
@@ -350,8 +361,15 @@ async function open() {
         return code === "BAD_REQUEST" ? "wrong" : (code ?? status);
       }
       const { tool, args } = toolOf(decision);
+      const lacking = helpers["agent without the right"];
+      const caller =
+        who !== "agent without the right"
+          ? helpers[who]
+          : ["send_prompt", "approve_input"].includes(tool)
+            ? lacking.message
+            : lacking.answer;
       try {
-        const { data, error } = await helpers[who].call<{ status: string }>(
+        const { data, error } = await caller.call<{ status: string }>(
           ...([tool, { inputId: id, sessionId, ...args }] as const),
         );
         if (data) return data.status;
