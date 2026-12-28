@@ -93,8 +93,10 @@ The server itself speaks HTTP, so a proxy in front must end TLS. It must:
 
 - pass `/v1/live` with `Upgrade`, `Connection` and `Sec-WebSocket-*`, for [pages](remote-answers.md#how-pages-stay-current);
 - pass `/v1/device/socket` with `Upgrade`, `Connection`, `Authorization` and `Sec-WebSocket-*`, over HTTP/1.1;
-- not close quiet connections within 60 seconds. Nginx closes after exactly 60 by default, so set `proxy_read_timeout` higher;
+- not close quiet connections within 60 seconds. The server says something every 30, so nginx's own limit of 60 is enough;
 - not write the `Authorization` header to its log, and not retry the request elsewhere.
+
+`node apps/server/test/live/proxy.ts` has these settings for nginx and tries them: a daemon and a page connect through nginx 1.29 with TLS, stay connected for 75 quiet seconds, come back after nginx was killed, and leave no token in its log.
 
 Each connection takes one file descriptor. The usual limit of 1,024 is too low for 1,000 machines.
 
@@ -123,4 +125,4 @@ The processor time is the share of one thread, and the memory is a rough value. 
 | `apps/server/test/commands.integration.test.ts` | Redis, PostgreSQL, worker, gateway, one daemon         | Clerk identity, some machines       |
 | `apps/server/test/live/cloud-lab.ts`            | Claude Code or Codex, hooks, daemon, PostgreSQL        | The model's answers, Clerk identity |
 
-Unverified: a deployed proxy, a second computer, macOS, several server processes.
+Unverified: a proxy on the internet, a second computer, macOS, several server processes.

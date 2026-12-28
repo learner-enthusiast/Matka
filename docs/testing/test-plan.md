@@ -67,6 +67,27 @@ docker build -f apps/worker/Dockerfile -t matka-worker .
 cd scripts/gate && MATKA_TEST_DATABASE_URL=… node lab/real.ts
 ```
 
+## Extension
+
+[Managed runs](../managed-runs.md), [terminal output](../terminal-output.md), [the machine's connection](../device-connection.md) and [messages](../remote-answers.md) have a third campaign, with the same rules. It needs tmux as well:
+
+```sh
+pnpm test:extension:gate --seed 1 --batch-size 250 --max-scenarios 12000
+pnpm --filter @matka/gate load:queue         # a flooded queue, and a worker that dies
+node --expose-gc apps/server/test/live/link-load.ts   # 1 to 1,000 connected machines
+```
+
+| Family     | Least | Real                                                                                    | Simulated                                                                      |
+| ---------- | ----: | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `runs`     | 1,500 | SQLite opened by three users at once, private tmux servers with real programs           | The clock, the agents and their hooks                                          |
+| `output`   | 1,200 | The cleaner, SQLite files, delivery with its deadlines, reopening without shutdown      | The clock, tmux, the network, the server                                       |
+| `queue`    |   800 | Redis, BullMQ, workers, PostgreSQL and its notifications                                | The machine and its socket. Workers end like after a crash, but in one process |
+| `upgrade`  | 1,500 | HTTP and TLS, the production handshake, credentials and tickets in PostgreSQL           | A person's identity                                                            |
+| `lifetime` | 1,000 | Two servers with a database between them, sockets, the client of the page and the phone | Identity, the worker's process                                                 |
+| `prompts`  | 1,500 | HTTP, tRPC, MCP with the official client, machine connections, PostgreSQL               | Identity, the agents' side of the machine                                      |
+
+The other 4,500 come from families above, with inputs of their own seed: `protocol` 500, `state` 800, `storage` 500, `api` 500, `delivery` 500, `web` 400, `mcp-ownership` 600, `mcp-oauth` 400 and `mcp-browser` 300. They ran in their own campaigns too, so the totals of the three campaigns must not be added up as if all were different kinds of test.
+
 ## Edge cases
 
 | Area        | Covered by                                                                                                                                                                                                                                                                                   |
@@ -84,3 +105,23 @@ cd scripts/gate && MATKA_TEST_DATABASE_URL=… node lab/real.ts
 Each batch has its own process, PostgreSQL database and temporary directory. All batches share one container with a random name, a label and no volume. After each batch its database and files are removed. At the end, and after Ctrl+C, the container goes too. The runner touches only names that it created.
 
 `docs/testing/results/campaign.json` lists every batch with its seed, count, time and digest. The IDs of all scenarios are in `campaign.ids.json`.
+
+## References
+
+Read on 2026-12-28. The tests follow these, and not what other projects do.
+
+| Source                                                                                                                                       | What the tests take from it                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [RFC 6455](https://www.rfc-editor.org/rfc/rfc6455.txt), 4.2 and 10                                                                           | What a valid handshake is, and that a server answers a wrong one with an HTTP error. `upgrade`                                      |
+| [OWASP, WebSocket security](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)                              | No token in an address, check `Origin`, authorize each message, limit size and rate. `upgrade`, `lifetime`                          |
+| PostgreSQL 17, [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) and [LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) | Nothing is announced before the commit, repeats may be merged, and a new listener has to read the state itself. `queue`, `lifetime` |
+| [BullMQ, stalled jobs](https://docs.bullmq.io/guide/jobs/stalled)                                                                            | A job of a dead worker is given to another one, so it may be done twice, and PostgreSQL has to recognize it. `queue`                |
+| [Redis, persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)                                             | Redis can lose what it accepted last, so its acceptance deletes nothing on the machine. `queue`, `output`                           |
+| [SQLite, pragmas](https://www.sqlite.org/pragma.html)                                                                                        | What survives a crash with `WAL` and `synchronous`. `storage`, `output`                                                             |
+| [Claude Code, hooks](https://code.claude.com/docs/en/hooks)                                                                                  | Which hooks exist, what they may answer, and how long their text may be. `protocol`, live labs                                      |
+| [Codex, app server](https://developers.openai.com/codex/app-server)                                                                          | Starting a turn, adding to one, and which transports are experimental. Live labs                                                    |
+| [MCP, authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)                                           | A token must have been made for this server. `mcp-oauth`                                                                            |
+| [WCAG 2.2](https://www.w3.org/TR/WCAG22/)                                                                                                    | Contrast of 4.5:1, and targets of at least 24 by 24 pixels. `web`, `mcp-browser`, phone lab                                         |
+| [Clerk, test addresses](https://clerk.com/docs/guides/development/testing/test-emails-and-phones)                                            | Test people for whom no mail is sent. Live labs                                                                                     |
+| [fast-check](https://fast-check.dev/docs/introduction/)                                                                                      | Generated inputs from a seed, and shrinking of failures                                                                             |
+| [tmux](https://man7.org/linux/man-pages/man1/tmux.1.html)                                                                                    | Detaching, and exact targets. `runs`                                                                                                |
