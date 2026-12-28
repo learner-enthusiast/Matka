@@ -149,12 +149,17 @@ export type TerminalBody = z.infer<typeof terminalBodySchema>;
 
 // What the owner reads and decides
 
+/** Opaque, and only meaningful when it comes from an earlier page. */
+const position = z
+  .string()
+  .regex(/^[\w-]{1,100}$/u)
+  .optional();
 export const terminalInputSchema = z.strictObject({
   sessionId: z.uuid(),
   /** Older output, starting at the newest. */
-  before: z.string().max(100).optional(),
+  before: position,
   /** Newer output than what the caller already has. */
-  after: z.string().max(100).optional(),
+  after: position,
   /** Each item can be large, so pages are short. */
   limit: z.int().min(1).max(8).default(4),
 });

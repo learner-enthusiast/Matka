@@ -102,7 +102,7 @@ const names = Object.keys(fields);
 const args = fc.record({
   kind: fc.constant("arguments"),
   tool: fc.constantFrom(...names),
-  /** Which value each argument has. The first ones are right. */
+  /** Which value each argument has. From 40 on, an optional one is left out. */
   picks: fc.array(fc.nat({ max: 60 }), { minLength: 7, maxLength: 7 }),
   /** Most calls have at most one wrong argument, so each is seen alone. */
   wrong: fc.option(fc.nat({ max: 6 }), { nil: undefined }),
@@ -310,7 +310,7 @@ export const mcpProtocol: Family = {
           const isWrong = own.length > 0 && wrong === index;
           const choice = values.filter(({ ok }) => ok !== isWrong);
           const chosen = choice[pick % Math.max(choice.length, 1)];
-          if (missing === index || !chosen || (optional && pick % 3 === 0)) {
+          if (missing === index || !chosen || (optional && pick >= 40)) {
             if (!optional) valid = false;
             continue;
           }
@@ -515,6 +515,11 @@ export const mcpProtocol: Family = {
         { weight: 2, arbitrary: paging },
         { weight: 2, arbitrary: words },
       ),
+      // Malformed positions, which passed the first check once.
+      examples: [1, 2].map((wrong) => ({
+        ...{ kind: "arguments", tool: "get_session_log", wrong },
+        picks: [0, 1, 1, 0, 0, 0, 0],
+      })),
       async run(scenario) {
         await oracles[scenario.kind]?.(scenario as never);
       },

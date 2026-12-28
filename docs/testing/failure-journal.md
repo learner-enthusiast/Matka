@@ -191,3 +191,7 @@ The `queue` family did not notice that output was stored after a person had said
 ## The core campaign with a new seed (2026-12-28)
 
 It stopped after 4,946 scenarios in the older `protocol` family, which expected every changed value of a message to be refused. An empty list of questions is valid: a machine that connects while nothing waits sends it. The scenario now expects that. The quick families were then tried with many more seeds.
+
+## The MCP campaign with a new seed (2026-12-28)
+
+It stopped after 11,298 scenarios. A malformed position for `get_session_log` was refused, but later than in every other tool and with another code (`VALIDATION_ERROR` instead of `INVALID_ARGUMENTS`). The input now has the same rule as elsewhere, and the case runs in every batch. Every wrong value of every argument of every tool was then tried once. That showed that some values, such as a lifetime of 59 seconds, could never be chosen by the scenarios. Now they can.
