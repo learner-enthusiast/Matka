@@ -57,7 +57,7 @@
   {
     "family": "web",
     "defect": "the owner hears nothing of reports",
-    "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('article').first() to be visible\n"
+    "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('article').getByText(/It may or may not have reached/u) to be visibl"
   },
   {
     "family": "mcp-protocol",
@@ -67,17 +67,17 @@
   {
     "family": "mcp-oauth",
     "defect": "a token's own scopes are ignored",
-    "noticed": "Error: Tools: got [\"approve_input\",\"deny_input\",\"escalate_to_human\",\"get_connection\",\"get_device\",\"get_message_status\",\"list_devices\",\"list_messages\",\"receive_m"
+    "noticed": "Error: Tools: got [\"approve_input\",\"escalate_to_human\",\"get_connection\",\"get_device\",\"get_message_status\",\"get_session\",\"get_session_summary\",\"list_devices\",\"li"
   },
   {
     "family": "mcp-oauth",
     "defect": "a revoked connection goes on",
-    "noticed": "Error: Access: got 200, expected 401"
+    "noticed": "Error: Access: got 200, expected 403"
   },
   {
     "family": "mcp-ownership",
     "defect": "later sessions are included",
-    "noticed": "Error: Sessions: got [\"0a41bd14-630d-4176-a2f8-afaf43175645\",\"1ec5dd82-021b-4e0a-8b62-eae875e68b0a\",\"4ebd4e3a-07a7-49fd-89e5-822e30c747f6\",\"60020eac-6e74-4b3e-8"
+    "noticed": "Error: Sessions: got [\"041b8494-98f5-4590-8eee-15f4811e69ba\",\"0f38d398-2c7a-40aa-9eef-29bd33086dd3\",\"0f55305e-b7e8-4737-b165-c8f29dd0f6f2\",\"13d2aef1-bbe4-4290-8"
   },
   {
     "family": "mcp-ownership",
@@ -97,7 +97,7 @@
   {
     "family": "mcp-messages",
     "defect": "messages go out newest first",
-    "noticed": "Error: Messages, oldest first: got [[\"e4d901bf-f304-4fd3-80ff-9fcd80cf3615\",\"mpDTU\"],[\"430fa5ea-9ab6-4b8b-9171-8bc50abee82f\",\"mpDTU\"],[\"c149b359-6e28-46cb-836b-"
+    "noticed": "Error: Messages, oldest first: got [[\"a477a52f-f2ff-4660-960b-0cd843aada90\",\"mpDTU\"],[\"f19abc25-2df1-44c5-bff5-9f7ec05af5a9\",\"mpDTU\"],[\"eb044c1d-abbd-403e-865d-"
   },
   {
     "family": "mcp-delivery",
@@ -113,5 +113,35 @@
     "family": "mcp-browser",
     "defect": "the provider keeps the old scopes",
     "noticed": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByRole('listitem').filter({ has: getByRole('heading', { name: 'مساعد', exac"
+  },
+  {
+    "family": "runs",
+    "defect": "an agent's own agent takes over its run",
+    "noticed": "Error: A claim with startup: got \"bound\", expected \"refused\""
+  },
+  {
+    "family": "output",
+    "defect": "output is deleted before it is stored",
+    "noticed": "Error: Failures before: got undefined, expected 1"
+  },
+  {
+    "family": "queue",
+    "defect": "output is stored after a person said no",
+    "noticed": "Error: Output after a no: got \"batch_persisted\", expected \"batch_rejected:not_allowed\""
+  },
+  {
+    "family": "upgrade",
+    "defect": "a ticket works twice",
+    "noticed": "Error: Status 101 instead of 401"
+  },
+  {
+    "family": "lifetime",
+    "defect": "deleted output stays after a break",
+    "noticed": "Error: What a page shows: got [\"0.1 größe 0.3 größe 0.5 größe 0.8 größe 0.9 größe 0.10 größe 0.11 größe 0.12 größe 0.13 größe 0.14 größe 0.15 größe 0.16 größe 0"
+  },
+  {
+    "family": "prompts",
+    "defect": "a machine that was away misses a message",
+    "noticed": "Error: Timed out: a command for the machine"
   }
 ]

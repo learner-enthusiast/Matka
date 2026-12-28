@@ -525,9 +525,16 @@ const oracles: Record<string, (input: never) => void> = {
       ...instance,
       [name]: add === undefined ? (replace ?? null) : (value ?? null),
     };
-    check(
-      !target.safeParse(changed).success,
-      `Accepted ${String(schema)}.${name}`,
+    // A machine that connects while nothing waits has no questions to name.
+    const isValid =
+      schema === "sync" &&
+      name === "ids" &&
+      Array.isArray(replace) &&
+      !replace.length;
+    same(
+      target.safeParse(changed).success,
+      isValid,
+      `Accepting ${String(schema)}.${name}`,
     );
   },
 };

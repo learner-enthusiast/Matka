@@ -16,27 +16,27 @@
     "retries": 0,
     "distinctRows": 4000,
     "megabytes": 31,
-    "seconds": 60.2,
-    "batchesPerSecond": 66,
-    "workerKilledAfterSeconds": 5.4,
+    "seconds": 60.1,
+    "batchesPerSecond": 67,
+    "workerKilledAfterSeconds": 5.7,
     "receipt": {
       "n": 4000,
-      "p50": 446,
-      "p95": 536.8,
-      "p99": 660.6
+      "p50": 455.3,
+      "p95": 590.6,
+      "p99": 648.9
     },
     "messageDuringFlood": {
-      "n": 380,
-      "p50": 20,
-      "p95": 181.3,
-      "p99": 234.2
+      "n": 375,
+      "p50": 28.2,
+      "p95": 171.1,
+      "p99": 213.7
     },
-    "eventLoopP99Ms": 12.4,
+    "eventLoopP99Ms": 12.6,
     "highest": {
-      "waiting": 149,
+      "waiting": 151,
       "redisMb": 5,
-      "connections": 31,
-      "workerRssMb": 274
+      "connections": 30,
+      "workerRssMb": 271
     },
     "leftInQueue": {
       "waiting": 0,

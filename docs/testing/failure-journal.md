@@ -187,3 +187,7 @@ The `queue` family did not notice that output was stored after a person had said
 
 - The scenarios now withdraw consent by the setting or by `unshare`, also while output waits in the queue.
 - `sensitivity` first runs every family without a defect and stops when one fails, because only then a failure means something.
+
+## The core campaign with a new seed (2026-12-28)
+
+It stopped after 4,946 scenarios in the older `protocol` family, which expected every changed value of a message to be refused. An empty list of questions is valid: a machine that connects while nothing waits sends it. The scenario now expects that. The quick families were then tried with many more seeds.

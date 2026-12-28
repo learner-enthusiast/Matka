@@ -16,25 +16,25 @@
   "measured": {
     "read": {
       "n": 2403,
-      "p50": 7,
-      "p95": 20.6,
-      "p99": 76
+      "p50": 8.1,
+      "p95": 41,
+      "p99": 97.9
     },
     "write": {
       "n": 534,
-      "p50": 15.1,
-      "p95": 30.1,
-      "p99": 116.3
+      "p50": 18.6,
+      "p95": 81.8,
+      "p99": 223
     },
     "errors": 0,
     "problems": {},
     "flood": {
       "served": 237,
-      "refused": 12680
+      "refused": 11657
     },
-    "eventLoopP99Ms": 16,
+    "eventLoopP99Ms": 16.9,
     "databaseConnections": 10,
-    "heapGrowthMb": 6.3
+    "heapGrowthMb": 7
   },
   "within": {
     "read": true,
