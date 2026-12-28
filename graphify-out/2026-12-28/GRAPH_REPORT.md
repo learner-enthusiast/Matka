@@ -1,17 +1,17 @@
 # Graph Report - Matka  (2026-12-28)
 
 ## Corpus Check
-- 627 files · ~504,955 words
+- 644 files · ~532,280 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 6, .example 3, .css 3)
 
 ## Summary
-- 5635 nodes · 13790 edges · 206 communities (186 shown, 20 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 589 edges (avg confidence: 0.85)
+- 5803 nodes · 14198 edges · 208 communities (188 shown, 20 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 603 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4ceaa90d`
+- Built from commit: `03ea5ade`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -58,7 +58,7 @@
 - cli/tsconfig.json
 - v1/device-auth.ts
 - Services TypeScript Config
-- routes/index.ts
+- ref_matka_services
 - trpc/tsconfig.build.json
 - welcome/tsconfig.build.json
 - devDependencies
@@ -78,7 +78,7 @@
 - Question.tsx
 - device.model.ts
 - core/package.json
-- extension/runs.ts
+- payloads.ts
 - v1/intervention.ts
 - protocol/tsconfig.build.json
 - app-error.ts
@@ -91,7 +91,7 @@
 - events.ts
 - agent-probe/package.json
 - batches.integration.test.ts
-- src/tools.ts
+- ref_matka_protocol
 - tracking/index.ts
 - lab/dashboard.ts
 - agent-probe/tsconfig.build.json
@@ -101,12 +101,12 @@
 - v1/local.ts
 - commands/sessions.ts
 - v1/link.ts
-- bootstrap.ts
+- web.ts
 - gate/src/main.ts
 - adapters/package.json
 - words.ts
-- sessions/Sessions.tsx
-- ref_node_fs
+- [id]/Session.tsx
+- ref_node_os
 - Outbox
 - ingestion.ts
 - adapters/src/index.ts
@@ -116,22 +116,22 @@
 - worker/package.json
 - adapters/tsconfig.build.json
 - adapters/tsconfig.json
-- ref_matka_services
+- same
 - queue/src/index.ts
-- load-queue.ts
+- sensitivity.ts
 - client/package.json
 - RemoteAnswers
 - queue/package.json
 - client/src/terminal.ts
 - intervention.model.ts
 - until
-- same
+- bench.ts
 - lab/mcp.ts
 - LogStore
 - PendingBytes
 - session.service.ts
 - v1/terminal.ts
-- server/src/config.ts
+- handler
 - AccountPage.tsx
 - v1/batch.ts
 - expo-router
@@ -139,7 +139,7 @@
 - Intervention.tsx
 - coordinator.ts
 - Health.tsx
-- wait
+- real.ts
 - SessionRegistry
 - Matka
 - launch.ts
@@ -149,11 +149,12 @@
 - gate/tsconfig.json
 - package.json
 - layout.tsx
-- agents.test.tsx
-- ingestion.integration.test.ts
 - DeviceLink
+- ingestion.integration.test.ts
+- link/connection.ts
 - ref_matka_protocol
-- Activation
+- ref_matka_client
+- Question.tsx
 - grok.ts
 - runtime.test.ts
 - ConnectionPrincipal
@@ -161,7 +162,8 @@
 - InterventionBook
 - screens.test.tsx
 - Phone
-- [id]/Session.tsx
+- auth/store.ts
+- ingestion-cli.integration.test.ts
 - src/agents.ts
 - src/reader.ts
 - tracking.test.ts
@@ -169,10 +171,11 @@
 - eslint.config.js
 - live.test.ts
 - auth/service.ts
+- BatchLink
 - reader.test.ts
 - client/tsconfig.build.json
 - mcp/tsconfig.build.json
-- request-id.middleware.ts
+- antigravity.ts
 - client/tsconfig.json
 - ref_matka_logger
 - mcp/tsconfig.json
@@ -181,20 +184,19 @@
 - worker-containers.ts
 - env.d.ts
 - jest.setup.cjs
-- engines
+- outbox.ts
 - transcript.model.ts
-- routes/index.ts
+- activity/page.tsx
 - MessageService
 - Receiver
 - TerminalSanitizer
 - v1/live.ts
 - sharing.test.ts
-- families/protocol.ts
+- Sharing
 - LogDelivery
 - device.model.ts
-- until
+- mcp-site.ts
 - scripts
-- ref_matka_core
 - src/intervention.ts
 - World
 - worker/tsconfig.build.json
@@ -202,28 +204,29 @@
 - worker/tsconfig.json
 - queue/tsconfig.json
 - commands/logs.ts
-- database.ts
 - commands/resume.ts
 - logs/store.ts
-- clerk.test.ts
-- until
-- dashboard.test.tsx
+- bootstrap.ts
+- sessions/Sessions.tsx
+- load.ts
+- ref_node_process
 - lab/world.ts
 - capabilities.ts
 - FakeSocket
+- load-mcp.ts
 - mcp.service.ts
 - adapters.test.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `Bench` - 98 edges
-2. `until()` - 69 edges
+1. `Bench` - 99 edges
+2. `until()` - 70 edges
 3. `LogStore` - 68 edges
-4. `StorageError` - 58 edges
-5. `buildHarness()` - 55 edges
-6. `same()` - 52 edges
-7. `Outbox` - 48 edges
-8. `check()` - 48 edges
-9. `sleep()` - 48 edges
+4. `same()` - 62 edges
+5. `StorageError` - 58 edges
+6. `check()` - 57 edges
+7. `buildHarness()` - 57 edges
+8. `sleep()` - 52 edges
+9. `Outbox` - 48 edges
 10. `RemoteAnswers` - 47 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -231,29 +234,29 @@
   apps/cli/src/ui/use-command-activity.ts → packages/client/test/agents.test.ts
 - `run()` --indirect_call--> `direct()`  [INFERRED]
   apps/cli/test/sessions.test.tsx → scripts/agent-probe/lab/launch.ts
-- `bundle()` --indirect_call--> `entry()`  [INFERRED]
-  scripts/gate/src/families/web.ts → packages/client/test/agents.test.ts
 - `selectSummaries()` --indirect_call--> `waiting()`  [INFERRED]
   packages/db/src/models/session.model.ts → scripts/gate/lab/real.ts
+- `bundle()` --indirect_call--> `entry()`  [INFERRED]
+  scripts/gate/src/families/web.ts → packages/client/test/agents.test.ts
 - `deadlineScenario()` --calls--> `LogStore`  [EXTRACTED]
   scripts/gate/src/families/extension/output.ts → apps/cli/src/logs/store.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (206 total, 20 thin omitted)
+## Communities (208 total, 20 thin omitted)
 
 ### Community 0 - "server/package.json"
 Cohesion: 0.07
-Nodes (60): approvalAudit, pendingInputs, deviceCredentials, devices, agentEnum, answerChannelEnum, approvalAuditActionEnum, auditActorTypeEnum (+52 more)
+Nodes (59): approvalAudit, pendingInputs, deviceCredentials, devices, agentEnum, answerChannelEnum, approvalAuditActionEnum, auditActorTypeEnum (+51 more)
 
 ### Community 1 - "commands/registry.ts"
 Cohesion: 0.05
-Nodes (69): AuthService, undo(), Pairing, availableCommands(), Choice, Command, commands, Context (+61 more)
+Nodes (64): AuthService, Pairing, availableCommands(), Choice, Command, commands, Context, execute() (+56 more)
 
 ### Community 2 - "src/tools.ts"
-Cohesion: 0.08
-Nodes (30): dependencies, @matka/core@workspace:*, @matka/protocol@workspace:*, @matka/services@workspace:*, @modelcontextprotocol/server@2.6.0, zod@^4, devDependencies, @modelcontextprotocol/client@2.6.0 (+22 more)
+Cohesion: 0.05
+Nodes (47): RFC-6750, RFC-9728, dependencies, @matka/core@workspace:*, @matka/protocol@workspace:*, @matka/services@workspace:*, @modelcontextprotocol/server@2.6.0, zod@^4 (+39 more)
 
 ### Community 3 - "CI Checks Workflow"
 Cohesion: 0.06
@@ -261,7 +264,7 @@ Nodes (44): dependencies, @matka/design-tokens@workspace:*, @matka/welcome@works
 
 ### Community 4 - "scripts"
 Cohesion: 0.07
-Nodes (27): scripts, build, check, check:cli:package, check:desktop:native, db:down, db:generate, db:logs (+19 more)
+Nodes (28): scripts, build, check, check:cli:package, check:desktop:native, db:down, db:generate, db:logs (+20 more)
 
 ### Community 5 - "Mobile Package Dev Dependencies"
 Cohesion: 0.05
@@ -276,10 +279,8 @@ Cohesion: 0.12
 Nodes (15): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+7 more)
 
 ### Community 8 - "mobile/package.json"
-Cohesion: 0.03
-Nodes (76): css, {
-  cssToReactNativeRuntime,
-}, { execFileSync }, { StyleSheet }, { getDefaultConfig }, { withNativeWind }, dependencies, expo@58.1.5 (+68 more)
+Cohesion: 0.04
+Nodes (73): { getDefaultConfig }, { withNativeWind }, dependencies, expo@58.1.5, expo-constants@~58.0.16, @expo/dom-webview@~58.0.2, expo-linking@~58.0.18, expo-router@~58.1.2 (+65 more)
 
 ### Community 9 - "server.ts"
 Cohesion: 0.05
@@ -290,8 +291,8 @@ Cohesion: 0.11
 Nodes (17): allowBackup, blockedPermissions, package, expo, android, backgroundColor, ios, name (+9 more)
 
 ### Community 11 - "families/index.ts"
-Cohesion: 0.03
-Nodes (103): everything, nothing, fast-check, failing, failures, family, [name, seedText, countText, file], passed (+95 more)
+Cohesion: 0.02
+Nodes (103): fast-check, failing, failures, family, [name, seedText, countText, file], passed, [seed, count], started (+95 more)
 
 ### Community 12 - "Web TypeScript Config"
 Cohesion: 0.07
@@ -318,8 +319,8 @@ Cohesion: 0.07
 Nodes (36): dependencies, winston@^3.19.0, devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, @types/node (+28 more)
 
 ### Community 18 - "manager.ts"
-Cohesion: 0.08
-Nodes (50): defaultDirectory(), ensurePrivateDirectory(), logsPath(), runHere(), runManaged(), attachTo(), builtEntry(), Detached (+42 more)
+Cohesion: 0.06
+Nodes (73): bind(), clearStaleSocket(), inode(), isAlive(), isListening(), running(), startDaemon(), stop() (+65 more)
 
 ### Community 19 - "Design Tokens Package Manifest"
 Cohesion: 0.25
@@ -342,8 +343,8 @@ Cohesion: 0.15
 Nodes (12): compilerOptions, exactOptionalPropertyTypes, module, noFallthroughCasesInSwitch, noImplicitOverride, noImplicitReturns, noUncheckedIndexedAccess, resolveJsonModule (+4 more)
 
 ### Community 25 - "ref_react"
-Cohesion: 0.13
-Nodes (20): react-native-safe-area-context@~5.11.1, @testing-library/react-native@^14.1.1, codeWords, Outcome, SignInScreen(), advance(), attempt(), begin() (+12 more)
+Cohesion: 0.11
+Nodes (26): react-native-safe-area-context@~5.11.1, @testing-library/react-native@^14.1.1, Notice(), RootLayout(), Screens(), codeWords, Outcome, SignInScreen() (+18 more)
 
 ### Community 26 - "v1/mcp.ts"
 Cohesion: 0.04
@@ -362,20 +363,20 @@ Cohesion: 0.22
 Nodes (8): compilerOptions, jsx, module, moduleResolution, types, extends, include, ../../tsconfig.base.json
 
 ### Community 30 - "output.ts"
-Cohesion: 0.09
-Nodes (25): started(), answers, answerTo(), cleaning, Cleaning, dangerous, deadline, Deadline (+17 more)
+Cohesion: 0.08
+Nodes (26): piece(), started(), answers, answerTo(), cleaning, Cleaning, dangerous, deadline (+18 more)
 
 ### Community 31 - "Bench"
-Cohesion: 0.15
-Nodes (50): activatedSessions(), Bench, activateOneOfTwo(), asyncRewakeIdle(), asyncRewakeRacesUserInput(), asyncRewakeTimeout(), Claude, collected (+42 more)
+Cohesion: 0.13
+Nodes (56): activatedSessions(), Bench, activateOneOfTwo(), asyncRewakeIdle(), asyncRewakeRacesUserInput(), asyncRewakeTimeout(), Claude, collected (+48 more)
 
 ### Community 32 - "ClaudeHost"
 Cohesion: 0.26
 Nodes (3): JsonProcess, ClaudeHost, openClaude()
 
 ### Community 33 - "device-auth.service.ts"
-Cohesion: 0.12
-Nodes (11): DeviceAuthConfig, DeviceAuthService, outcome, DeviceService, toDeviceView(), createDeviceCode(), createDeviceToken(), createUserCode() (+3 more)
+Cohesion: 0.13
+Nodes (10): DeviceAuthService, outcome, DeviceService, toDeviceView(), createDeviceCode(), createDeviceToken(), createUserCode(), digestSecret() (+2 more)
 
 ### Community 34 - "design-tokens/tsconfig.build.json"
 Cohesion: 0.25
@@ -409,9 +410,9 @@ Nodes (46): ApiErrorCode, apiErrorSchema, codePattern, decisionInputSchema, Deci
 Cohesion: 0.29
 Nodes (6): compilerOptions, jsx, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 42 - "routes/index.ts"
-Cohesion: 0.27
-Nodes (20): createIngestionController(), createInterventionController(), createMessageController(), deviceAuth(), check(), limitConnection(), rateLimit(), rateLimitDevice() (+12 more)
+### Community 42 - "ref_matka_services"
+Cohesion: 0.06
+Nodes (85): AppOptions, AuthRuntime, authSchema(), base, clerkIssuer(), decodePepper(), integer(), LOCAL_WEB_ORIGINS (+77 more)
 
 ### Community 43 - "trpc/tsconfig.build.json"
 Cohesion: 0.33
@@ -451,19 +452,19 @@ Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, .
 
 ### Community 61 - "lab/codex.ts"
 Cohesion: 0.12
-Nodes (44): isAlive(), sleep(), socketListener(), activateOneOfTwo(), asyncStopHookDoesNotWake(), block, Client, field() (+36 more)
+Nodes (47): isAlive(), socketListener(), until(), activateOneOfTwo(), asyncStopHookDoesNotWake(), block, Client, field() (+39 more)
 
 ### Community 62 - "db/src/index.ts"
 Cohesion: 0.06
-Nodes (37): dependencies, drizzle-orm@^0.44.0, pg@^8.16.0, connectDatabase(), ConnectDatabaseConfig, DatabaseHandle, DatabaseLogEvent, DatabaseLogger (+29 more)
+Nodes (38): dependencies, drizzle-orm@^0.44.0, pg@^8.16.0, connectDatabase(), ConnectDatabaseConfig, DatabaseHandle, DatabaseLogEvent, DatabaseLogger (+30 more)
 
 ### Community 63 - "daemon.ts"
-Cohesion: 0.07
-Nodes (34): Store, runDaemon(), linkApi(), ActivityFeed, RemoteStep, exchange(), answer(), bind() (+26 more)
+Cohesion: 0.06
+Nodes (35): exchange(), answer(), DaemonOptions, Ending, Handle, head, Hold, Parts (+27 more)
 
 ### Community 64 - "Question.tsx"
-Cohesion: 0.11
-Nodes (53): sortQuestions(), useAccount(), useScreenResource(), useTimeLeft(), ActivityScreen(), Entry(), Device(), Devices() (+45 more)
+Cohesion: 0.14
+Nodes (34): useAccount(), useScreenResource(), useTimeLeft(), Device(), Devices(), Inbox(), QuestionRow, summary() (+26 more)
 
 ### Community 65 - "device.model.ts"
 Cohesion: 0.07
@@ -473,9 +474,9 @@ Nodes (24): acceptPoll(), DeviceAuthRequestRow, insertAuthRequest(), activeCrede
 Cohesion: 0.11
 Nodes (21): dependencies, @matka/protocol@workspace:*, devDependencies, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, exports, ./tracking (+13 more)
 
-### Community 67 - "extension/runs.ts"
-Cohesion: 0.12
-Nodes (12): Tmux, agent, awkward, { end, findTmux, host, isAlive, socketFor }, identity, ManagedRun, Model, Of (+4 more)
+### Community 67 - "payloads.ts"
+Cohesion: 0.04
+Nodes (54): agentLife, { createDaemonClient }, forget, goOn(), { handleHook }, ids, Model, moment (+46 more)
 
 ### Community 68 - "v1/intervention.ts"
 Cohesion: 0.05
@@ -494,12 +495,12 @@ Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 72 - "lib/account.tsx"
-Cohesion: 0.08
-Nodes (44): @clerk/expo@^4.18.11, AccountLayout(), unstable_settings, AccountRoute(), label(), labels, TabsLayout(), Notice() (+36 more)
+Cohesion: 0.09
+Nodes (39): @clerk/expo@^4.18.11, AccountLayout(), unstable_settings, AccountRoute(), label(), labels, TabsLayout(), stackStyle (+31 more)
 
 ### Community 73 - "v1/dashboard.ts"
 Cohesion: 0.05
-Nodes (40): ACTIVITY_PATH, ActivityEntry, activityEntrySchema, ActivityInput, activityInputSchema, activityPageSchema, AuditEntry, auditEntrySchema (+32 more)
+Nodes (41): ACTIVITY_PATH, ActivityEntry, activityEntrySchema, ActivityInput, activityInputSchema, activityPageSchema, AuditEntry, auditEntrySchema (+33 more)
 
 ### Community 74 - "core/tsconfig.build.json"
 Cohesion: 0.25
@@ -515,19 +516,19 @@ Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, .
 
 ### Community 77 - "events.ts"
 Cohesion: 0.06
-Nodes (43): agent(), hooks(), main, quote(), report, root, [target, wait = "0"], commands (+35 more)
+Nodes (44): agent(), hooks(), main, quote(), report, root, [target, wait = "0"], commands (+36 more)
 
 ### Community 78 - "agent-probe/package.json"
 Cohesion: 0.10
 Nodes (24): dependencies, zod@^4, devDependencies, @types/node@^24, @types/ws@^8.18.2, typescript@~5.9.3, vitest@^4.0.0, ws@^8.23.4 (+16 more)
 
 ### Community 79 - "batches.integration.test.ts"
-Cohesion: 0.06
-Nodes (38): About, accepted(), BatchIngress, BatchStore, Budget, head(), ingressDefaults, later() (+30 more)
+Cohesion: 0.09
+Nodes (28): events(), { LogDelivery }, { LogStore, logAccount }, { Runs }, sharedRun(), soon, world(), WorldOptions (+20 more)
 
-### Community 80 - "src/tools.ts"
-Cohesion: 0.12
-Nodes (17): RFC-6750, RFC-9728, createMcpEndpoint(), INSTRUCTIONS, McpEndpoint, connectionSchema, failure(), inputTarget (+9 more)
+### Community 80 - "ref_matka_protocol"
+Cohesion: 0.04
+Nodes (77): permission, allScopes, Claims, everything, Harness, MCP_ISSUER, MCP_RESOURCE, mcpClient() (+69 more)
 
 ### Community 81 - "tracking/index.ts"
 Cohesion: 0.19
@@ -550,28 +551,28 @@ Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 86 - "setup.ts"
-Cohesion: 0.06
-Nodes (76): backupLine(), doctor(), setup(), SetupOptions, uninstall(), StorageError, compareVersions(), detect() (+68 more)
+Cohesion: 0.05
+Nodes (82): argvFor(), compareVersions(), detect(), hooksFor(), InstalledHook, locations(), SetupEnvironment, skillFor() (+74 more)
 
 ### Community 87 - "v1/local.ts"
-Cohesion: 0.04
-Nodes (56): Activity, activitySchema, AgentKind, agentKindSchema, agentSessionIdSchema, AgentStatus, change, ControlAction (+48 more)
+Cohesion: 0.03
+Nodes (59): Activity, activitySchema, AgentKind, agentKindSchema, agentProcessSchema, agentSessionIdSchema, AgentStatus, change (+51 more)
 
 ### Community 88 - "commands/sessions.ts"
-Cohesion: 0.06
-Nodes (79): block(), failures, messages(), pairingChanged(), Result, canAnswer(), connections, remote() (+71 more)
+Cohesion: 0.05
+Nodes (92): agents, agentWords, backupLine(), doctor(), runDaemon(), setup(), SetupOptions, uninstall() (+84 more)
 
 ### Community 89 - "v1/link.ts"
 Cohesion: 0.05
-Nodes (38): decideInputSchema, MAX_OPEN_INTERVENTIONS, registerRequestSchema, registerResponseSchema, actorSchema, Command, COMMAND_DISPATCH_CHANNEL, COMMAND_OUTBOX_CHANNEL (+30 more)
+Nodes (37): MAX_OPEN_PROMPTS, registerRequestSchema, registerResponseSchema, actorSchema, Command, COMMAND_DISPATCH_CHANNEL, COMMAND_OUTBOX_CHANNEL, CommandNotice (+29 more)
 
-### Community 90 - "bootstrap.ts"
-Cohesion: 0.04
-Nodes (64): createApp(), attachShutdown(), defaultDeps, listen(), ServerRuntimeDeps, startServer(), ClerkConfig, connect() (+56 more)
+### Community 90 - "web.ts"
+Cohesion: 0.05
+Nodes (44): createApp(), limits, line(), linkDefaults, LinkServices, messageLimit(), Peer, Speaker (+36 more)
 
 ### Community 91 - "gate/src/main.ts"
-Cohesion: 0.07
-Nodes (30): fingerprint(), Batch, batch(), batchSize, build, children, chosen, gates (+22 more)
+Cohesion: 0.06
+Nodes (33): agentFamilies, families, mcpFamilies, fingerprint(), Batch, batch(), batchSize, build (+25 more)
 
 ### Community 92 - "adapters/package.json"
 Cohesion: 0.11
@@ -581,29 +582,29 @@ Nodes (22): dependencies, @matka/protocol@workspace:*, zod@^4, devDependencies, 
 Cohesion: 0.07
 Nodes (23): agentNames, auditWords, choose(), chosen(), decisionNotes, endWords, eventWords(), formats (+15 more)
 
-### Community 94 - "sessions/Sessions.tsx"
-Cohesion: 0.10
-Nodes (30): device, enter(), press(), renderLive(), request, session, setup(), Step (+22 more)
+### Community 94 - "[id]/Session.tsx"
+Cohesion: 0.23
+Nodes (17): useAnswered(), useResource(), final, Follow(), OpenQuestions(), Messages(), Answers(), answerText() (+9 more)
 
-### Community 95 - "ref_node_fs"
-Cohesion: 0.03
-Nodes (78): [agent, record], api, bridge, frames, installed, kinds, Observed, probe (+70 more)
+### Community 95 - "ref_node_os"
+Cohesion: 0.04
+Nodes (41): Command, testAuthority(), approve, connect(), Server, api, bridge, frames (+33 more)
 
 ### Community 96 - "Outbox"
-Cohesion: 0.06
-Nodes (25): withdrawAll(), BlockReason, blockReasonSchema, Conversation, Job, Memory, memoryName(), memorySchema (+17 more)
+Cohesion: 0.13
+Nodes (7): withdrawAll(), memoryName(), Outbox, outboxPath(), parseMemory(), open(), outboxScenario()
 
 ### Community 97 - "ingestion.ts"
 Cohesion: 0.05
 Nodes (35): ContinueRunRequest, continueRunRequestSchema, ContinueRunResponse, continueRunResponseSchema, EndRunRequest, endRunRequestSchema, EndRunResponse, endRunResponseSchema (+27 more)
 
 ### Community 98 - "adapters/src/index.ts"
-Cohesion: 0.14
-Nodes (15): Capabilities, HookFile, HookRegistration, Launch, Outcome, claudeCode, codex, copilot (+7 more)
+Cohesion: 0.13
+Nodes (16): HookFile, HookRegistration, Launch, Outcome, Program, StateCommand, claudeCode, codex (+8 more)
 
 ### Community 99 - "mcp-connection.service.ts"
-Cohesion: 0.09
-Nodes (20): ADR-0001, RFC-8252, AuthService, Assignment, atProvider(), knownScopes(), McpConnectionService, McpOptions (+12 more)
+Cohesion: 0.08
+Nodes (22): ADR-0001, RFC-8252, AuthService, DeviceAuthConfig, Assignment, atProvider(), knownScopes(), McpConnectionService (+14 more)
 
 ### Community 100 - "design-tokens/src/index.ts"
 Cohesion: 0.33
@@ -625,17 +626,17 @@ Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./ts
 Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 105 - "ref_matka_services"
-Cohesion: 0.29
-Nodes (9): createAuthController(), PollRequest, createDeviceController(), healthController, Input, JsonInput, AppEnv, DeviceEnv (+1 more)
+### Community 105 - "same"
+Cohesion: 0.07
+Nodes (67): asking(), connect(), setup(), connectSocket(), device(), ask(), run(), until() (+59 more)
 
 ### Community 106 - "queue/src/index.ts"
 Cohesion: 0.13
 Nodes (16): CommandProducer, commandQueueNames, CommandQueueOptions, CommandWorkerOptions, CommandWorkers, refusalOf(), submissionId(), SubmissionState (+8 more)
 
-### Community 107 - "load-queue.ts"
-Cohesion: 0.06
-Nodes (33): Arrival, Machine, Order, Report, standInSite(), limits, limits, out (+25 more)
+### Community 107 - "sensitivity.ts"
+Cohesion: 0.18
+Nodes (11): docker(), startPostgres(), startRedis(), chosen, Defect, defects, only, results (+3 more)
 
 ### Community 108 - "client/package.json"
 Cohesion: 0.09
@@ -655,23 +656,23 @@ Nodes (13): gapWords, hex(), indexed(), Item, Output, OutputLine, OutputStream, 
 
 ### Community 112 - "intervention.model.ts"
 Cohesion: 0.05
-Nodes (41): before(), Page, Position, position, AuditRow, cancellation, details, fate (+33 more)
+Nodes (38): before(), Page, Position, position, AuditRow, cancellation, details, fate (+30 more)
 
 ### Community 113 - "until"
-Cohesion: 0.12
-Nodes (34): firstPayloads(), HookRecord, claudeSettlesIn(), managed(), slowInterface(), slowResume(), codexSettlesIn(), slowInterface() (+26 more)
+Cohesion: 0.14
+Nodes (35): sleep(), claudeSettlesIn(), codexSettlesIn(), askingInSilence, collected, copyOf(), enter(), enterAt() (+27 more)
 
-### Community 114 - "same"
-Cohesion: 0.04
-Nodes (95): connectSocket(), device(), ask(), run(), until(), Command, linkSocket(), askInput() (+87 more)
+### Community 114 - "bench.ts"
+Cohesion: 0.08
+Nodes (31): Behavior, Experiment, firstPayloads(), HookRecord, Json, labRoot, REAL, runLab() (+23 more)
 
 ### Community 115 - "lab/mcp.ts"
-Cohesion: 0.06
-Nodes (44): playwright-core, agents, args, audit(), bridges, Connected, Evidence, handedOff() (+36 more)
+Cohesion: 0.09
+Nodes (21): agents, args, ask(), audit(), bridges, Connected, Evidence, handedOff() (+13 more)
 
 ### Community 116 - "LogStore"
-Cohesion: 0.14
-Nodes (3): LogStore, noteSize(), transaction()
+Cohesion: 0.12
+Nodes (7): bodyLength(), digestOf(), LogStore, missing(), noteSize(), transaction(), texts()
 
 ### Community 117 - "PendingBytes"
 Cohesion: 0.18
@@ -679,59 +680,59 @@ Nodes (5): PendingBytes, BatchProducer, BatchWorkers, NotYet, queue()
 
 ### Community 118 - "session.service.ts"
 Cohesion: 0.10
-Nodes (19): readEntry(), payloadSchema, SessionService, toBody(), toSummary(), toTimeline(), OUTPUT_START, TerminalService (+11 more)
+Nodes (19): readEntry(), toView(), payloadSchema, SessionService, toBody(), toSummary(), toTimeline(), TerminalService (+11 more)
 
 ### Community 119 - "v1/terminal.ts"
 Cohesion: 0.07
 Nodes (25): afterRecord(), count, encoder, LogSettings, logSettingsSchema, MAX_LOG_TEXT, MAX_TERMINAL_RECORDS, MAX_TERMINAL_TEXT (+17 more)
 
-### Community 120 - "server/src/config.ts"
-Cohesion: 0.14
-Nodes (15): authSchema(), base, clerkIssuer(), decodePepper(), integer(), LOCAL_WEB_ORIGINS, MCP_PATH, parseMcpUrl() (+7 more)
+### Community 120 - "handler"
+Cohesion: 0.12
+Nodes (9): ActivityFeed, handler(), keyOf(), Options, Questions, Watched, Conversation, one (+1 more)
 
 ### Community 121 - "AccountPage.tsx"
-Cohesion: 0.13
-Nodes (30): AccountPage(), CenteredPage(), NotConfigured(), pages, Agents(), AgentsPage(), metadata, ActivateDevice() (+22 more)
+Cohesion: 0.11
+Nodes (35): AccountPage(), CenteredPage(), NotConfigured(), pages, Agents(), AgentsPage(), metadata, ActivateDevice() (+27 more)
 
 ### Community 122 - "v1/batch.ts"
 Cohesion: 0.07
 Nodes (29): Batch, BATCH_VERSION, BatchKind, batchKindSchema, BatchRejection, batchRejectionSchema, BatchReply, batchReplySchema (+21 more)
 
 ### Community 123 - "expo-router"
-Cohesion: 0.29
-Nodes (6): ActivityRoute(), OutputRoute(), QuestionRoute(), SessionRoute(), NotFound(), expo-router
+Cohesion: 0.17
+Nodes (13): ActivityRoute(), OutputRoute(), QuestionRoute(), SessionRoute(), ActivityScreen(), Entry(), NotFound(), Line (+5 more)
 
 ### Community 124 - "fleet.ts"
 Cohesion: 0.07
 Nodes (37): expected(), add(), Agent, answer(), began, CLAUDES, clock(), closing (+29 more)
 
 ### Community 125 - "Intervention.tsx"
-Cohesion: 0.27
-Nodes (11): ControlProps, Controls(), Intervention(), Message(), Permission(), Question(), Questions(), TextArea() (+3 more)
+Cohesion: 0.14
+Nodes (20): ControlProps, Controls(), Intervention(), Message(), Permission(), Question(), Questions(), TextArea() (+12 more)
 
 ### Community 126 - "coordinator.ts"
-Cohesion: 0.18
-Nodes (8): Answer, Call, Coordinator, Json, Setup, strip(), connect(), AgentName
+Cohesion: 0.16
+Nodes (9): Answer, Call, Coordinator, Json, Setup, strip(), connect(), standInSite() (+1 more)
 
 ### Community 127 - "Health.tsx"
-Cohesion: 0.19
-Nodes (4): root, client, Health(), Page()
+Cohesion: 0.12
+Nodes (7): root, connection(), message, query(), setup(), Health(), Page()
 
-### Community 128 - "wait"
-Cohesion: 0.26
-Nodes (17): approving(), check(), complete(), content(), decide(), fate(), idle(), open() (+9 more)
+### Community 128 - "real.ts"
+Cohesion: 0.09
+Nodes (38): api, approving(), began, bridges, check(), [, claims = ""], complete(), content() (+30 more)
 
 ### Community 129 - "SessionRegistry"
 Cohesion: 0.19
 Nodes (3): iso(), SessionRegistry, TrackingError
 
 ### Community 130 - "Matka"
-Cohesion: 0.38
-Nodes (5): matkaTracksOnlyA(), matkaSetupNeedsReview(), matkaTracksOnlyA(), Matka, oneDaemon()
+Cohesion: 0.33
+Nodes (6): matkaTracksOnlyA(), slowCloudSharesOnlyA(), cloudJourney(), matkaSetupNeedsReview(), matkaTracksOnlyA(), Matka
 
 ### Community 131 - "launch.ts"
-Cohesion: 0.10
-Nodes (18): binary, Command, direct(), events, failed, file, guests, hosts (+10 more)
+Cohesion: 0.07
+Nodes (30): installed(), out, root, binary, Command, direct(), events, failed (+22 more)
 
 ### Community 132 - "batch.service.ts"
 Cohesion: 0.09
@@ -750,40 +751,44 @@ Cohesion: 0.25
 Nodes (7): compilerOptions, jsx, lib, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 136 - "package.json"
-Cohesion: 0.15
-Nodes (17): devDependencies, eslint@^10.17.0, prettier@^3.7.0, turbo@2.11.17, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, @types/node (+9 more)
+Cohesion: 0.13
+Nodes (19): devDependencies, eslint@^10.17.0, prettier@^3.7.0, turbo@2.11.17, @types/node@^24, typescript@~5.9.3, vitest@^4.0.0, engines (+11 more)
 
 ### Community 137 - "layout.tsx"
 Cohesion: 0.24
 Nodes (5): ErrorPage(), GlobalError(), metadata, theme, viewport
 
-### Community 138 - "agents.test.tsx"
-Cohesion: 0.28
-Nodes (4): connection(), message, query(), setup()
+### Community 138 - "DeviceLink"
+Cohesion: 0.12
+Nodes (9): DaemonApi, deliver(), idFrom(), outcomeOf(), refusals, sha256(), DeviceLink, deliveryDefaults (+1 more)
 
 ### Community 139 - "ingestion.integration.test.ts"
 Cohesion: 0.23
 Nodes (8): at(), bodies, Body, device(), event(), machine(), newRun(), statuses
 
-### Community 140 - "DeviceLink"
-Cohesion: 0.04
-Nodes (64): Api, ApiError, createApi(), call(), readBounded(), retryAfter(), Options, Renewal (+56 more)
+### Community 140 - "link/connection.ts"
+Cohesion: 0.08
+Nodes (21): account(), isOlderServer(), linkDefaults, LinkListener, LinkTimings, Outgoing, priority, Reason (+13 more)
 
 ### Community 141 - "ref_matka_protocol"
-Cohesion: 0.13
-Nodes (25): AccessFields(), Choice(), Grant, Group(), scopes, smallestGrant, Targets, toggled() (+17 more)
+Cohesion: 0.11
+Nodes (29): ActivityView(), Events(), outcomes, Place(), Questions(), what(), AccessFields(), Choice() (+21 more)
 
-### Community 142 - "Activation"
-Cohesion: 0.70
-Nodes (5): Activation(), attempt(), decide(), lookup(), restart()
+### Community 142 - "ref_matka_client"
+Cohesion: 0.14
+Nodes (16): device, enter(), press(), renderLive(), request, session, Activation(), attempt() (+8 more)
+
+### Community 143 - "Question.tsx"
+Cohesion: 0.29
+Nodes (10): Answer(), ControlProps, Controls(), Intervention(), Message(), Permission(), Questions(), Request() (+2 more)
 
 ### Community 144 - "grok.ts"
-Cohesion: 0.16
-Nodes (25): Adapter, blockPrompt(), common, createNormalizer(), Dialect, foreignFields, foreignVariables, Ignored (+17 more)
+Cohesion: 0.15
+Nodes (26): Adapter, blockPrompt(), Capabilities, common, createNormalizer(), Dialect, foreignFields, foreignVariables (+18 more)
 
 ### Community 145 - "runtime.test.ts"
-Cohesion: 0.11
-Nodes (31): createDaemonClient(), findBinary(), daemon(), events, files, Guest, guests, neutral (+23 more)
+Cohesion: 0.05
+Nodes (54): agentProcess(), childrenOf(), lookUp(), Row, shellsOf(), createDaemonClient(), daemon(), events (+46 more)
 
 ### Community 147 - "intervention.service.ts"
 Cohesion: 0.22
@@ -797,9 +802,13 @@ Nodes (4): InterventionBook, add(), approve, shell
 Cohesion: 0.19
 Nodes (13): at(), event(), Fake, fakeApi(), fakeStream(), metrics, question(), session() (+5 more)
 
-### Community 151 - "[id]/Session.tsx"
-Cohesion: 0.19
-Nodes (21): ActivityView(), Events(), Place(), Questions(), useAnswered(), useResource(), final, Follow() (+13 more)
+### Community 151 - "auth/store.ts"
+Cohesion: 0.08
+Nodes (29): Options, Renewal, Config, configSchema, Credentials, credentialsSchema, origin, RemoteStep (+21 more)
+
+### Community 152 - "ingestion-cli.integration.test.ts"
+Cohesion: 0.25
+Nodes (8): directStore(), Agent, daemon(), fixtures, hook(), listen(), pair(), start()
 
 ### Community 153 - "src/agents.ts"
 Cohesion: 0.19
@@ -826,8 +835,8 @@ Cohesion: 0.13
 Nodes (12): listen(), getTicket(), run(), LiveConnection, LiveOptions, LiveState, pause(), Ticket (+4 more)
 
 ### Community 159 - "auth/service.ts"
-Cohesion: 0.10
-Nodes (35): ApiFailure, openBrowser(), activationPage(), AuthDeps, cancelled(), createAuthService(), finish(), guarded() (+27 more)
+Cohesion: 0.07
+Nodes (44): Api, ApiError, ApiFailure, createApi(), call(), readBounded(), retryAfter(), openBrowser() (+36 more)
 
 ### Community 162 - "reader.test.ts"
 Cohesion: 0.25
@@ -841,9 +850,9 @@ Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./ts
 Cohesion: 0.25
 Nodes (7): compilerOptions, declaration, outDir, rootDir, extends, include, ./tsconfig.json
 
-### Community 165 - "request-id.middleware.ts"
-Cohesion: 0.31
-Nodes (8): NodeHandler, withAccessLog(), nodeTrace(), REQUEST_ID_HEADER, requestId, RequestTrace, startTrace(), traces
+### Community 165 - "antigravity.ts"
+Cohesion: 0.29
+Nodes (5): antigravity, callSchema, common, stateSchema, translate()
 
 ### Community 166 - "client/tsconfig.json"
 Cohesion: 0.29
@@ -858,8 +867,8 @@ Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
 ### Community 169 - "ref_matka_protocol"
-Cohesion: 0.04
-Nodes (72): createAuthRuntime(), directStore(), names, soon, approve, asking(), connect(), { LogStore } (+64 more)
+Cohesion: 0.05
+Nodes (63): listenToOthers(), names, soon, approve, { LogStore }, { Runs }, { startWorker }, world() (+55 more)
 
 ### Community 170 - "words.test.ts"
 Cohesion: 0.25
@@ -869,21 +878,21 @@ Nodes (4): Page, ago(), messageProblem(), relative()
 Cohesion: 0.18
 Nodes (15): close, connected(), container(), deliver(), docker(), during(), exec, Machine (+7 more)
 
-### Community 176 - "transcript.model.ts"
-Cohesion: 0.15
-Nodes (12): ownerOf(), expireTerminalText(), getLogSettings(), insertTerminalEntry(), isTerminal, removeTerminalText(), removeText(), source() (+4 more)
-
-### Community 177 - "routes/index.ts"
+### Community 174 - "outbox.ts"
 Cohesion: 0.17
-Nodes (16): AppOptions, AuthRuntime, createMcpController(), createTrpcController(), classify(), errorHandler(), frameworkCodes, logUnexpected() (+8 more)
+Nodes (12): BlockReason, blockReasonSchema, Memory, memorySchema, NewEvent, outboxLimits, runRow, RunSummary (+4 more)
+
+### Community 176 - "transcript.model.ts"
+Cohesion: 0.14
+Nodes (13): ownerOf(), expireTerminalText(), getLogSettings(), insertTerminalEntry(), isTerminal, listTerminalEntries(), removeTerminalText(), removeText() (+5 more)
+
+### Community 177 - "activity/page.tsx"
+Cohesion: 0.43
+Nodes (5): Activity(), ActivityPage(), metadata, readView(), View
 
 ### Community 178 - "MessageService"
 Cohesion: 0.25
-Nodes (5): digest(), isOpen(), MessageService, toView(), sessionChange()
-
-### Community 179 - "Receiver"
-Cohesion: 0.39
-Nodes (3): Gap, Receiver, runCapture()
+Nodes (4): digest(), isOpen(), MessageService, sessionChange()
 
 ### Community 180 - "TerminalSanitizer"
 Cohesion: 0.16
@@ -897,37 +906,33 @@ Nodes (13): signalSchema, LIVE_PROTOCOL, liveCloseCodes, LiveMessage, liveMessag
 Cohesion: 0.28
 Nodes (7): categories, toBody(), toRunEvent(), done, opened, uuid(), world()
 
-### Community 183 - "families/protocol.ts"
-Cohesion: 0.09
-Nodes (20): agent, answered, anyAgent, command, fixtures, formats, frames, hook (+12 more)
+### Community 183 - "Sharing"
+Cohesion: 0.12
+Nodes (6): Conversation, Job, conversationOf(), Sharing, Uploader, begin()
 
 ### Community 184 - "LogDelivery"
 Cohesion: 0.20
 Nodes (4): LogDelivery, StoredBatch, deliver(), open()
 
 ### Community 185 - "device.model.ts"
-Cohesion: 0.15
-Nodes (15): DeviceRow, findOwnedMachineId(), listDevicesByOwner(), lockDeviceForIngestion(), lockOwnedDevice(), markDeviceRevoked(), markDeviceSeen(), owned() (+7 more)
+Cohesion: 0.14
+Nodes (16): DeviceRow, findOwnedMachineId(), listDevicesByOwner(), lockDeviceForIngestion(), lockOwnedDevice(), markDeviceRevoked(), markDeviceSeen(), owned() (+8 more)
 
-### Community 186 - "until"
-Cohesion: 0.18
-Nodes (7): Session, assertBuilt(), assertFree(), docker(), freePort(), Stack, until()
+### Community 186 - "mcp-site.ts"
+Cohesion: 0.11
+Nodes (22): playwright-core, Api, clerkSite(), Site, Someone, pair(), chromiumPath(), clerk() (+14 more)
 
 ### Community 187 - "scripts"
 Cohesion: 0.33
 Nodes (6): scripts, build, lint, lint:fix, test, typecheck
-
-### Community 188 - "ref_matka_core"
-Cohesion: 0.29
-Nodes (10): createLiveController(), createStreamController(), streamLimits, humanAuth(), allowedOrigin(), browserCors(), liveLimits, liveRoutes() (+2 more)
 
 ### Community 189 - "src/intervention.ts"
 Cohesion: 0.15
 Nodes (21): askSchema, clean(), createDescriber(), decision(), DescribeOptions, describePermission(), describeQuestion(), field() (+13 more)
 
 ### Community 191 - "World"
-Cohesion: 0.15
-Nodes (8): idle(), print(), ask(), pair(), session(), journey(), pair(), World
+Cohesion: 0.19
+Nodes (6): idle(), print(), pair(), session(), journey(), World
 
 ### Community 192 - "worker/tsconfig.build.json"
 Cohesion: 0.25
@@ -949,37 +954,41 @@ Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, .
 Cohesion: 0.14
 Nodes (24): amount(), captureId(), captureLine(), confirm(), environmentOf(), findCapture(), keep(), logLine() (+16 more)
 
-### Community 198 - "database.ts"
-Cohesion: 0.21
-Nodes (8): journalPath(), Outcome, Conversation, rowSchema, Run, openDatabase(), prepareFile(), sqlite()
-
 ### Community 200 - "commands/resume.ts"
-Cohesion: 0.07
-Nodes (42): agents, agentWords, captureNotice, announce(), Conversation, firstPrompt(), parseResume(), pause() (+34 more)
+Cohesion: 0.08
+Nodes (39): captureNotice, announce(), Conversation, firstPrompt(), parseResume(), pause(), refuse(), resume() (+31 more)
 
 ### Community 201 - "logs/store.ts"
-Cohesion: 0.07
-Nodes (24): BatchLink, DELAYED_AFTER, deliveryDefaults, DeliveryOptions, Wait, isAlive(), LogOptions, batchRow (+16 more)
+Cohesion: 0.12
+Nodes (16): DELAYED_AFTER, DeliveryOptions, Wait, isAlive(), LogOptions, batchRow, Body, Capture (+8 more)
 
-### Community 202 - "clerk.test.ts"
+### Community 202 - "bootstrap.ts"
+Cohesion: 0.06
+Nodes (35): createAuthRuntime(), attachShutdown(), defaultDeps, listen(), ServerRuntimeDeps, startServer(), ClerkConfig, connect() (+27 more)
+
+### Community 204 - "sessions/Sessions.tsx"
+Cohesion: 0.14
+Nodes (14): ask, machine, noMessages, now, setup(), shell, summary, Code() (+6 more)
+
+### Community 205 - "load.ts"
+Cohesion: 0.20
+Nodes (7): limits, out, report, root, seconds, times, percentiles()
+
+### Community 206 - "ref_node_process"
 Cohesion: 0.28
-Nodes (8): encode(), instance, now(), other, settings, token(), verifier, withApp
-
-### Community 203 - "until"
-Cohesion: 0.09
-Nodes (31): Behavior, Experiment, Json, labRoot, REAL, runLab(), sanitize(), until() (+23 more)
-
-### Community 204 - "dashboard.test.tsx"
-Cohesion: 0.13
-Nodes (13): Activity(), outcomes, what(), ActivityPage(), metadata, readView(), View, ask (+5 more)
+Nodes (4): rootEnv, packageDir, rootEnv, rootEnv
 
 ### Community 207 - "lab/world.ts"
 Cohesion: 0.06
-Nodes (34): CodexOptions, configure(), events, hookToml(), Transport, programs, scripted, signedIn (+26 more)
+Nodes (36): CodexOptions, configure(), events, hookToml(), installedHooks(), Transport, oneDaemon(), programs (+28 more)
 
 ### Community 208 - "capabilities.ts"
 Cohesion: 0.20
 Nodes (8): capabilities, CapabilityRecord, evidence, known, note, recordSchema, { agents }, root
+
+### Community 210 - "load-mcp.ts"
+Cohesion: 0.22
+Nodes (6): limits, out, problems, report, seconds, times
 
 ### Community 214 - "mcp.service.ts"
 Cohesion: 0.24
@@ -991,23 +1000,23 @@ Nodes (10): hasMarkOfOther(), isRunByOther(), renaming(), eventOf(), fixture(), 
 
 ## Knowledge Gaps
 - **43 isolated node(s):** `./tsconfig.json`, `../../tsconfig.base.json`, `RFC-6455`, `../../tsconfig.base.json`, `./tsconfig.json` (+38 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 2195 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 2282 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `drizzle-orm` connect `server/package.json` to `device.model.ts`, `mcp-connection.model.ts`, `intervention.model.ts`, `transcript.model.ts`, `db/package.json`, `device.model.ts`, `db/src/index.ts`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **What connects `./tsconfig.json`, `../../tsconfig.base.json`, `RFC-6455` to the rest of the system?**
   _43 weakly-connected nodes found - possible missing edges._
 - **Should `server/package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.06736842105263158 - nodes in this community are weakly interconnected._
-- **Why does `RemoteAnswers` connect `RemoteAnswers` to `Outbox`, `DeviceLink`, `daemon.ts`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+  _Cohesion score 0.06846846846846846 - nodes in this community are weakly interconnected._
+- **Why does `next` connect `AccountPage.tsx` to `Mobile Package Dev Dependencies`, `sessions/Sessions.tsx`, `ref_matka_protocol`, `ref_matka_client`, `Intervention.tsx`, `[id]/Session.tsx`, `Health.tsx`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `commands/registry.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0484436198721913 - nodes in this community are weakly interconnected._
-- **Why does `Stack` connect `until` to `mobile.ts`, `load-queue.ts`, `lab/dashboard.ts`, `lab/mcp.ts`, `ref_node_fs`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+  _Cohesion score 0.05327281414237936 - nodes in this community are weakly interconnected._
 - **Should `src/tools.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08387096774193549 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.050505050505050504 - nodes in this community are weakly interconnected._
+- **Should `CI Checks Workflow` be split into smaller, more focused modules?**
+  _Cohesion score 0.05893719806763285 - nodes in this community are weakly interconnected._

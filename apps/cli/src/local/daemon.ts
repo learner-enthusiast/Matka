@@ -38,6 +38,7 @@ import { logAccount } from "../logs/store.ts";
 import { Sharing, type SharingOptions } from "../sync/sharing.ts";
 import { ActivityFeed } from "./activity.ts";
 import { ensurePrivateDirectory, errorCode, StorageError } from "./files.ts";
+import { Questions } from "./questions.ts";
 import { encodeFrame, FrameDecoder, FrameTooLarge } from "./frames.ts";
 import { endpoint, type Endpoint } from "./transport.ts";
 
@@ -177,7 +178,12 @@ function handler(parts: Parts) {
     if (!isOpen) return;
     const occurredAt = new Date().toISOString();
     const event = { type: "session.ended" } as const;
-    observe(randomUUID(), { ...session, occurredAt, event });
+    // Its run has to know too, or the same session could not begin there again.
+    const managedRun = runs?.of(session)?.id;
+    observe(randomUUID(), {
+      ...{ ...session, occurredAt, event },
+      ...(managedRun ? { managedRun } : {}),
+    });
   };
   /**
    * Some agents report the start of a session together with its first prompt.
@@ -276,13 +282,45 @@ function handler(parts: Parts) {
       }
     }
   };
+  const conversationOf = (observation: Observation): Conversation => {
+    const { agent, sessionId, profile } = observation;
+    return { agent, sessionId, ...(profile ? { profile } : {}) };
+  };
   /** The programs of sessions that will not say when they end. */
   const processes = new Map<string, { pid: number; one: Conversation }>();
   const remember = (observation: Observation, pid: number | undefined) => {
-    if (pid === undefined) return;
-    const { agent, sessionId, profile } = observation;
-    const one = { agent, sessionId, ...(profile ? { profile } : {}) };
+    if (pid === undefined || !adapters[observation.agent].launch.endsSilently)
+      return;
+    const one = conversationOf(observation);
     processes.set(expectedKey(one), { pid, one });
+  };
+  const questions = new Questions({
+    status: (one) => {
+      const selector = registry.selectorOf(one);
+      if (!selector.instanceId) return undefined;
+      const { status } = registry.get(selector);
+      return status === "ended" ? undefined : status;
+    },
+    report: (one, event) => {
+      const occurredAt = new Date().toISOString();
+      observe(randomUUID(), { ...one, occurredAt, event });
+    },
+  });
+  /** Before the hook is answered, because then a command could start. */
+  const watchCommand = async (
+    observation: Observation,
+    pid: number | undefined,
+  ) => {
+    const { agent, event, toolCallId } = observation;
+    const { asksSilently } = adapters[agent].launch;
+    if (
+      pid !== undefined &&
+      toolCallId &&
+      event?.type === "tool.started" &&
+      event.tool === asksSilently?.tool &&
+      !isUnopened(observation)
+    )
+      await questions.announced(conversationOf(observation), toolCallId, pid);
   };
   const decorated = (change: Change) => ({
     ...change,
@@ -308,7 +346,15 @@ function handler(parts: Parts) {
     switch (request.type) {
       case "observe":
         remember(request.observation, request.process);
+        if (request.observation.state) {
+          const { state, occurredAt } = request.observation;
+          const one = conversationOf(request.observation);
+          questions.state(one, state, Date.parse(occurredAt));
+          return {};
+        }
+        questions.seen(request.observation);
         observe(request.id, request.observation);
+        await watchCommand(request.observation, request.process);
         return request.accepts
           ? { prompt: remote.next(registry, request.observation) }
           : {};
@@ -432,7 +478,7 @@ function handler(parts: Parts) {
         return registry.events(request.selector, request.limit);
     }
   };
-  return { handle, closeAbandoned };
+  return { handle, closeAbandoned, questions };
 }
 type Handle = ReturnType<typeof handler>["handle"];
 
@@ -798,6 +844,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     // A daemon that was replaced leaves delivery to its successor.
     const flushMs = reason === "displaced" ? 0 : FLUSH_MS;
     await Promise.all([remote?.stop(flushMs), sharing?.stop(flushMs)]);
+    parts.questions.stop();
     logs?.stop();
     renewal?.stop();
     link?.stop();

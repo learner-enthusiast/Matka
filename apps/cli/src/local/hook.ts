@@ -157,13 +157,19 @@ export async function handleHook(
   const outcome = adapter.normalize(event, payload);
   if (outcome.kind === "ignored") return undefined;
   const options = { timeoutMs: REQUEST_MS };
-  const pid = adapter.launch.endsSilently ? await findAgent() : undefined;
+  const { endsSilently, asksSilently } = adapter.launch;
+  const isWatched = endsSilently === true || asksSilently !== undefined;
+  const pid = isWatched ? await findAgent() : undefined;
   const from = pid === undefined ? {} : { process: pid };
   if (outcome.kind === "observation") {
+    const { state } = outcome.observation;
     const observation = withRun(
       withToolKey(withProfile(outcome.observation, home), payload),
       managedRun,
     );
+    // These follow each other so fast that their hooks can overtake.
+    if (state)
+      observation.occurredAt = new Date(Date.now() - ageMs()).toISOString();
     const interaction = adapter.describe(event, payload, { home });
     if (!interaction) {
       const passOn =

@@ -286,12 +286,14 @@ const model = await startModel(({ marker, results, tools }) => {
   return { text: "ok" };
 });
 /** The same steps for a real model. */
+/** Runs no hook when it asks, so Matka has to find out. */
+const isSilent = ["cursor", "agy"].includes(agent);
 const inWords = (text: string) => {
   const [step = "", file = ""] = text.replace("LAB:", "").split(" ");
   return step === "plain"
     ? prompts.plain
     : step === "look"
-      ? `Run this shell command once and nothing else: cat ${file}   Then answer with nothing but the word over.`
+      ? `Run this shell command once and nothing else: ${isSilent ? "sleep 7; " : ""}cat ${file}   Then answer with nothing but the word over.`
       : text;
 };
 const sessionOf = (payload: Json | undefined) =>
@@ -352,6 +354,8 @@ const touch = async (terminal: Terminal, whileAsked = () => "") => {
   await enter(terminal, prompts.touch);
   await terminal.shows(question, 90_000);
   await sleep(1_500);
+  // Matka needs a few seconds to notice that a command does not start.
+  if (agent === "cursor") await sleep(4_000);
   const seen = whileAsked();
   terminal.key(allow);
   await terminal.shows(replies.touch, 90_000);
@@ -394,13 +398,92 @@ function listenToo(bench: Bench, home: string) {
     });
 }
 
+/** For those that run no hook when they ask or when a person stops them. */
+const askingInSilence = {
+  /** What Matka shows while a person allows, refuses and interrupts. */
+  async asking() {
+    const { bench, home, matka, open, rows } = start();
+    listenToo(bench, home);
+    await matka.startDaemon();
+    const terminal = open(guest.command);
+    await guest.settleIn(terminal);
+    await enter(terminal, prompts.plain);
+    await terminal.shows(replies.plain, 90_000);
+    await until("found", () => rows().length);
+    const id = /[\da-f]{8}(?=  )/u.exec(rows()[0] ?? "")?.[0] ?? "";
+    matka.run("track", id);
+    const status = () =>
+      /  (idle|working|waiting for you|interrupted|failed|ended)  /u.exec(
+        rows().find((line) => line.includes(id)) ?? "",
+      )?.[1] ?? "unknown";
+    const became = async (...wanted: string[]) => {
+      const began = Date.now();
+      const found = await until(
+        wanted.join(" or "),
+        () => wanted.includes(status()) && status(),
+        20_000,
+      ).catch((error: unknown) => {
+        throw new Error(
+          `${String(error)}, not ${status()}. ${matka.events(id).join()}\n${bench.sequence().join()}\n${terminal.screen()}`,
+        );
+      });
+      return { found, afterMs: Date.now() - began };
+    };
+    await became("idle");
+    const long = (word: string) =>
+      `Run this shell command once: sleep 7; touch made.txt   Then answer with nothing but the word ${word} in capitals. If I skip it, never try it again and answer with the word over.`;
+    // One that needs no answer later on, and one that does.
+    await enter(terminal, long("finished"));
+    await terminal.shows(question, 90_000);
+    const asked = await became("waiting for you");
+    await sleep(5_000);
+    const still = status();
+    terminal.key(allow);
+    const allowed = await became("working");
+    await terminal.shows(replies.touch, 90_000);
+    const done = await became("idle");
+    await sleep(2_000);
+    await enter(terminal, long("ready"));
+    await terminal.shows(question, 90_000);
+    const askedAgain = await became("waiting for you");
+    terminal.key("Escape");
+    await sleep(1_000);
+    // Cursor asks what to do instead. An empty answer skips that.
+    if (agent === "cursor") terminal.key("Enter");
+    const refused = await became("interrupted", "idle");
+    await sleep(2_000);
+    await enter(
+      terminal,
+      "Use no tools. Count from one to three hundred in words, one on each line.",
+    );
+    await became("working");
+    await sleep(4_000);
+    terminal.key(agent === "cursor" ? "C-c" : "Escape");
+    const stopped = await became("interrupted");
+    const events = matka.events(id);
+    terminal.vanish();
+    await matka.stopDaemon();
+    return {
+      ...{ asked, still, allowed, done, askedAgain, refused, stopped },
+      events,
+    };
+  },
+};
+
 await runLab(
   {
+    ...(isSilent ? askingInSilence : {}),
     /** What the hooks send, seen through the settings that setup wrote. */
     async payloads() {
       const { bench, home, open } = start();
       const { path, settings, hooks } = readHooks(home);
       const [shape] = hooks["Stop"] ?? Object.values(hooks)[0] ?? [];
+      if (agent === "agy") {
+        const call = bench.hook("title").map((one) => `'${one}'`);
+        write(join(home, ".gemini/antigravity-cli/settings.json"), {
+          title: { type: "command", command: call.join(" ") },
+        });
+      }
       const listening = [
         ...Object.entries(hooks).map(([event, [entry]]) => [event, entry]),
         ...guest.further.map((event) => [event, shape]),
@@ -623,7 +706,20 @@ await runLab(
               payload?.["reason"] !== "shutdown" &&
               (!id || sessionOf(payload) === id),
           );
-      const session = (terminal: Terminal, id: string) => ({
+      const seen: { label: string; at: number; payload: Json }[] = [];
+      /** The first of the two has to be asked, where no hook would say so. */
+      const answer = async (terminal: Terminal, id: string) => {
+        for (const [label, wanted] of [
+          ["asked", "waiting for you"],
+          ["answered", "working"],
+        ] as const) {
+          if (label === "asked") await terminal.shows(question, 60_000);
+          else terminal.key(allow);
+          await until(label, () => matka.listed(id).startsWith(wanted), 20_000);
+          seen.push({ label, at: Date.now(), payload: { sessionId: id } });
+        }
+      };
+      const session = (terminal: Terminal, id: string, isAsked = false) => ({
         turn: async (text: string) => {
           const before = turns(id).length;
           if (guest.survey?.test(terminal.screen())) terminal.key("0");
@@ -631,7 +727,9 @@ await runLab(
           if (text.startsWith("$matka")) {
             await terminal.shows(guest.shown ?? /./u);
             await guest.dismiss?.(terminal);
-          } else
+          } else {
+            if (isAsked && text.startsWith("LAB:look"))
+              await answer(terminal, id);
             await until(
               "turn " + text,
               () => turns(id).length > before,
@@ -640,6 +738,7 @@ await runLab(
               throw new Error(`${String(error)}
 ${terminal.screen()}`);
             });
+          }
           await sleep(1_500);
         },
         id: () => id,
@@ -652,7 +751,9 @@ ${terminal.screen()}`);
       }[agent];
       const begin = async (isFirst: boolean) => {
         const terminal = open(
-          `${guest.command.split(" ")[0] ?? ""} ${free ?? ""}`,
+          isFirst && isSilent
+            ? guest.command
+            : `${guest.command.split(" ")[0] ?? ""} ${free ?? ""}`,
         );
         if (isFirst) await guest.settleIn(terminal);
         else await terminal.shows(ready, 60_000);
@@ -661,11 +762,12 @@ ${terminal.screen()}`);
         await enter(terminal, prompts.plain);
         const turn = await until("a turn", () => turns()[before], 60_000);
         await sleep(1_500);
-        return session(terminal, sessionOf(turn.payload));
+        const id = sessionOf(turn.payload);
+        return session(terminal, id, isFirst && isSilent);
       };
       const a = await begin(true);
       return cloudJourney(bench, matka, {
-        ...{ a, b: await begin(false), start: "$matka start" },
+        ...{ a, b: await begin(false), start: "$matka start", seen },
         ...{ isShort: !guest.shell, endsSilently: agent === "agy" },
         resume: async (id) => {
           const terminal = open(`${guest.own(id)} ${free ?? ""}`);

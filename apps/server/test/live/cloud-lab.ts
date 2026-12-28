@@ -65,6 +65,8 @@ const installed = new Set<string>([
   ...adapter.hooks.map(({ event }) => event),
   // The lab's own mark for the end of a session that has no hook for it.
   "matka",
+  // What Matka found out where no hook says it.
+  ...["asked", "answered"],
 ]);
 
 type Observed = {
@@ -159,7 +161,13 @@ try {
     const end = later.findIndex(({ label }) =>
       ["SessionEnd", "matka"].includes(stored[label] ?? label),
     );
-    return later.slice(0, end + 1).map(({ label }) => stored[label] ?? label);
+    return later
+      .slice(0, end + 1)
+      .map(({ label }) =>
+        ["asked", "answered"].includes(label)
+          ? "matka"
+          : (stored[label] ?? label),
+      );
   });
   const [beforeResume = []] = stretches;
   const sources = events.map(({ payload }) => payload.data["source"]);
@@ -170,6 +178,14 @@ try {
       index ? ["matka", ...labels] : labels,
     ),
   );
+  if (["cursor", "agy"].includes(agent))
+    deepStrictEqual(
+      events
+        .map(({ type }) => type)
+        .filter((type) => type.startsWith("permission.")),
+      ["permission.requested", "permission.answered"],
+      "It asked once, and was allowed once",
+    );
   const marks = events.filter(({ type }) => type === "tracking.resumed");
   deepStrictEqual(
     marks.map(({ payload }) => payload.data["after"]),

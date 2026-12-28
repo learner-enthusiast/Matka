@@ -4,13 +4,13 @@ MA04–MA16, on 2026-12-28, on one computer with Linux x64 (Ubuntu 24.04). It co
 
 ## Outcome
 
-| Agent           | Version            | Status  | Why not "ready"                                                              |
-| --------------- | ------------------ | ------- | ---------------------------------------------------------------------------- |
-| Grok Build      | 2.0.25             | Partial | No remote control. Linux only                                                |
-| Cursor CLI      | 2026.12.15-99da7c2 | Partial | As above, and it does not say when it waits for permission                   |
-| Antigravity CLI | 1.6.4              | Partial | As Cursor CLI, and it says neither that you interrupted it nor that it ended |
-| Copilot CLI     | 1.0.114            | Partial | No remote control. Linux only. Scripted model, no GitHub account             |
-| Gemini CLI      | 0.41.2             | Partial | No remote control. Linux only. Scripted model, no Google account             |
+| Agent           | Version            | Status  | Why not "ready"                                                   |
+| --------------- | ------------------ | ------- | ----------------------------------------------------------------- |
+| Grok Build      | 2.0.25             | Partial | No remote control. Linux only                                     |
+| Cursor CLI      | 2026.12.15-99da7c2 | Partial | As above. Waiting for permission is shown for shell commands only |
+| Antigravity CLI | 1.6.4              | Partial | No remote control. Linux only                                     |
+| Copilot CLI     | 1.0.114            | Partial | No remote control. Linux only. Scripted model, no GitHub account  |
+| Gemini CLI      | 0.41.2             | Partial | No remote control. Linux only. Scripted model, no Google account  |
 
 Claude Code and Codex keep everything they had, remote control included.
 
@@ -30,7 +30,8 @@ Every cell was run with the real program in its own interface, in an empty home.
 | Resume, tracked before, same run                  | Pass            | Pass            | Pass            | Pass            | Pass            |
 | Unknown ID, `latest` instead of an ID             | Refused         | Refused         | Refused         | Refused         | Refused         |
 | Second copy of an open session                    | Refused         | Refused         | Refused         | Refused         | Refused         |
-| Waiting for permission is shown                   | Pass            | Not possible    | Not possible    | Pass            | Pass            |
+| Waiting for permission is shown                   | Pass            | Shell commands  | Pass            | Pass            | Pass            |
+| Allowed, refused and interrupted are shown        | Not tried       | Pass            | Pass            | Not tried       | Not tried       |
 | Uninstall while a session is open                 | Pass            | Pass            | Pass            | Pass            | Pass            |
 | Real server and database, lost connection, resume | Pass            | Pass            | Pass            | Pass            | Pass            |
 | Many real processes                               | No, costs       | No, costs       | No, costs       | 6,060 processes | 6,238 processes |
@@ -39,7 +40,7 @@ Every cell was run with the real program in its own interface, in an empty home.
 | macOS, Windows                                    | Not tried       | Not tried       | Not tried       | Not tried       | Not tried       |
 
 - **Models:** Grok Build, Cursor CLI and Antigravity CLI ran with the owner's sign-in and real models, with a few small prompts each. Copilot CLI and Gemini CLI ran with a scripted model.
-- **Real server and database:** two sessions work side by side and one is shared. The connection is cut once, the session is resumed twice, the second time with a new daemon. Grok, Cursor and Antigravity each gave one row with 16 events, Copilot and Gemini one with 24. The numbers had no gap, and nothing of the other session arrived. The identity that approves the pairing is simulated.
+- **Real server and database:** two sessions work side by side and one is shared. The connection is cut once, the session is resumed twice, the second time with a new daemon. Grok gave one row with 16 events, Copilot and Gemini one with 24. Cursor and Antigravity gave one with 18, because a person also had to allow a command there, and both the question and the answer arrived. The numbers had no gap, and nothing of the other session arrived. The identity that approves the pairing is simulated.
 - **All agents at once:** 15 runs started by Matka and 7 started by hand, in one folder with one daemon, including Claude Code and Codex. Each session had only its own events, and those started by hand stayed untracked. All of them share one home with the hooks of Claude Code, which Copilot, Cursor and Grok can read too. No session appeared twice. Cursor ran in `--print` mode, where it reports tools but no prompts and turns.
 
 ## Many cases
@@ -49,9 +50,10 @@ These two are different things and must not be added up.
 | What                                                                   | Cases                                                     | Result                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
 | **Real processes** of Copilot CLI and Gemini CLI, each with one prompt | 12,298: Copilot 6,060 and Gemini 6,238, with 58,090 hooks | All of these correct. Two more ended with an error, see below |
-| **Generated scenarios** through the shipped code, for all seven agents | 12,046 distinct, in 123 batches                           | All passed. Seed 20261228                                     |
+| **Generated scenarios** through the shipped code, for all seven agents | 12,024 distinct, in 122 batches                           | All passed. Seed 20261228                                     |
 
 - **Real processes:** `slowMany` starts them side by side, by hand, with `matka run` and resumed. For each it compares what the lab's own hooks heard with what Matka kept. The model is scripted, so nobody pays. 5,209 were started by Matka and tracked, 3,434 by hand and 3,655 resumed. None of the last two kinds was tracked, and no words of a prompt were found in Matka's files outside the kept terminal output. The [numbers](../testing/results/real-processes.json) list every round.
+- **Antigravity CLI, not explained:** one of its resumptions by hand stayed "ended" once. See the [journal](../testing/failure-journal.md#cursor-cli-and-antigravity-cli-while-they-wait-for-you). Its last two defects were fixed after the run of all agents together, which was not repeated, because the quota was used up.
 - **Two errors:** one was the lab's own, which read a file while Gemini deleted it. **The other is not explained.** One resumed Gemini ended with an error and without output. It did not happen again in 1,139 more resumptions. Gemini had also not kept 364 conversations that the lab wanted to resume. They are not in the total.
 - **Generated scenarios** are not runs of an agent. They replay what the real agents sent, with generated changes, through the adapters, the daemon, setup and the search for conversations. See the [test plan](../testing/test-plan.md#all-agents) and the [batches](../testing/results/agents-campaign.json).
 - Grok Build, Cursor CLI and Antigravity CLI were not run thousands of times, because each prompt uses the owner's plan.

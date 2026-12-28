@@ -74,7 +74,9 @@ const reported = [
   ...["subagent.started", "subagent.finished", "turn.completed"].map(
     (type) => ({ type }),
   ),
-  ...["turn.failed", "turn.interrupted"].map((type) => ({ type })),
+  ...["turn.failed", "turn.interrupted", "permission.answered"].map((type) => ({
+    type,
+  })),
 ];
 const ingest = fc.record({
   kind: fc.constant("ingest"),

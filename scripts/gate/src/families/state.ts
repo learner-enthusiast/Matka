@@ -27,6 +27,7 @@ const events: Record<string, LifecycleEvent> = {
   tool: { type: "tool.started", tool: "Bash" },
   tooled: { type: "tool.finished", tool: "Bash" },
   permission: { type: "permission.requested", tool: "Bash" },
+  answered: { type: "permission.answered" },
   done: { type: "turn.completed" },
   interrupted: { type: "turn.interrupted" },
   end: { type: "session.ended" },

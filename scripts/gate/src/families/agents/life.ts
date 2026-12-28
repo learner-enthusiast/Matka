@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AgentKind } from "@matka/protocol";
 import fc from "fast-check";
 import { check, same, type Family } from "../../family.ts";
-import { agents, command, hookOf, say, terminalOf } from "./speech.ts";
+import { agents, command, hookOf, say, terminalOf, title } from "./speech.ts";
 
 // The compiled CLI, exactly as it is installed.
 const dist = (path: string) =>
@@ -34,6 +34,8 @@ const who = { agent: fc.nat({ max: 2 }), id: fc.nat({ max: 1 }) };
 const moment = some(
   ...["start", "start", "resume", "clear", "prompt", "prompt", "prompt"],
   ...["tool", "tool", "tooled", "failed", "asked", "done", "done", "end"],
+  // Only Antigravity shows this one.
+  "allowed",
 );
 const step = fc.oneof(
   {
@@ -253,6 +255,33 @@ async function run({ agents: chosen, steps }: Of<typeof scenario>) {
       const selector = { agent, id };
       if (action.do === "say" && "moment" in action) {
         const { moment } = action;
+        if (
+          agent === "antigravity" &&
+          (moment === "asked" || moment === "allowed")
+        ) {
+          // It shows this again and again, and each change counts once.
+          for (let times = 0; times < 2; times += 1) {
+            const { event, payload } = title(id, moment);
+            same(await send(agent, event, payload), undefined, "Shows nothing");
+          }
+          const one = model.get(key);
+          const isOpen = one?.status === "waiting_for_input";
+          if (
+            one &&
+            one.status !== "ended" &&
+            isOpen !== (moment === "asked")
+          ) {
+            const isAsked = moment === "asked";
+            one.status = isAsked ? "waiting_for_input" : "working";
+            if (one.tracked)
+              one.events?.push(
+                isAsked ? "permission.requested" : "permission.answered",
+              );
+          }
+          last = undefined;
+          await compare(what);
+          continue;
+        }
         if (!hookOf[agent][moment]) continue;
         const claim =
           action.run === null ? undefined : started[action.run ?? 0];

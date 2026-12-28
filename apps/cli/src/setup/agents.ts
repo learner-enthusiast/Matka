@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { adapters, type Adapter } from "@matka/adapters";
+import { adapters, shellLine, type Adapter } from "@matka/adapters";
 import type { AgentKind } from "@matka/protocol";
 import { defaultDirectory, StorageError } from "../local/files.ts";
 import { findProgram, versionOf, type Installation } from "./programs.ts";
@@ -89,21 +89,48 @@ export type InstalledHook = {
   handler: Record<string, unknown>;
 };
 
-/** The exact hook entries for one agent. */
-export function hooksFor(
+/** How an agent runs Matka for one of its events. */
+function argvFor(
   agent: AgentKind,
+  event: string,
   { env, matkaHome, node, entry }: SetupEnvironment,
-): InstalledHook[] {
+) {
   for (const path of [node, entry, matkaHome])
     if (!isAbsolute(path) || /\p{Cc}|\$\{/u.test(path))
       throw new StorageError("Matka is installed at a path it cannot use.");
+  return [
+    ...[node, entry, "hook", agent, event],
+    // An agent may be started without this variable.
+    ...(env["MATKA_HOME"] ? ["--home", matkaHome] : []),
+  ];
+}
+
+/** The command that an agent tells what it shows, and where it can stand. */
+export function stateCommandFor(
+  agent: AgentKind,
+  environment: SetupEnvironment,
+) {
+  const { stateCommand } = adapters[agent];
+  if (!stateCommand) return undefined;
+  const { file, event, places } = stateCommand;
+  return {
+    settings: join(locations(agent, environment).directory, file),
+    command: {
+      type: "command",
+      command: shellLine(argvFor(agent, event, environment)),
+    },
+    places,
+  };
+}
+
+/** The exact hook entries for one agent. */
+export function hooksFor(
+  agent: AgentKind,
+  environment: SetupEnvironment,
+): InstalledHook[] {
   const { hooks, hookFile } = adapters[agent];
   return hooks.map(({ event, matcher, timeoutSeconds }) => {
-    const argv = [
-      ...[node, entry, "hook", agent, event],
-      // An agent may be started without this variable.
-      ...(env["MATKA_HOME"] ? ["--home", matkaHome] : []),
-    ];
+    const argv = argvFor(agent, event, environment);
     const handler = hookFile.handler(argv, timeoutSeconds);
     return { event, ...(matcher ? { matcher } : {}), handler };
   });

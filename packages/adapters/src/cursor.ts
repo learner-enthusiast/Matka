@@ -31,6 +31,7 @@ export const cursor: Adapter = {
     resume: (sessionId) => ["--resume", sessionId],
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     ...{ oneAtATime: false, resumesSilently: true, unmarkedSubagents: true },
+    asksSilently: { tool: "Shell" },
     // The desktop app runs the hooks of the same file.
     hookMark: "CURSOR_INVOKED_AS",
   },
@@ -57,7 +58,8 @@ export const cursor: Adapter = {
   limitations: [
     "Hooks run only after you trust the folder.",
     "Cursor does not show what Matka answers to $matka start. Look at matka sessions.",
-    "Cursor does not say when it waits for your approval, so such a session looks as if it was working.",
+    "Cursor does not say when it asks whether a command may run. Matka notices after about three seconds that the command does not start.",
+    "When Cursor asks about a web page or an MCP tool, the session looks as if it was working.",
     "A resumed session is known only once you send it a prompt.",
     "Sessions of the Cursor desktop app and what subagents do are not reported.",
     "With --print, Cursor reports its tools and its end, but no prompts and no turns.",

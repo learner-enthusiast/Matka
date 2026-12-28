@@ -283,6 +283,7 @@ Prompts 2 to 5 of the same plan, built on 2026-12-28. The full report is in [mor
 
 - **Partial, and usable on Linux:** Grok Build 2.0.25, Cursor CLI 2026.12.15, Antigravity CLI 1.6.4, Copilot CLI 1.0.114 and Gemini CLI 0.41.2. Matka finds, starts, resumes, tracks and shares them. Nothing can be answered or sent from elsewhere, because no safe way was found, and their output stays on the computer.
 - **Antigravity CLI** was blocked until its owner completed the first page themselves. It has no hook for the end of a session, so the hook names the program that runs it, and the daemon looks whether that is gone.
+- **Waiting for permission** is now shown for Cursor CLI (shell commands) and Antigravity CLI too, although neither has a hook for it. See [how](agent-capabilities.md#agents-that-do-not-say-that-they-ask). The new event `permission.answered` needs no migration, but the server must be updated before the command line.
 - Grok Build was installed and signed in at the owner's request. Cursor CLI, Grok Build and Antigravity CLI ran with the owner's sign-in and real models, with a few tiny prompts. Copilot CLI and Gemini CLI ran with a scripted model and no account.
 - Claude Code and Codex keep their commands, texts and remote control.
 - **Tests and labs** are listed in the report, with what was not tried, such as macOS and Windows. All five went through a real server and database.

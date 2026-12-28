@@ -3,6 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { assertPrivate, errorCode, StorageError } from "../local/files.ts";
 
+const WAIT_MS = 1_000;
+
 /** Loads Node's SQLite without its warning on the daemon's own output. */
 function sqlite() {
   // eslint-disable-next-line @typescript-eslint/unbound-method -- restored below
@@ -42,6 +44,27 @@ export function transaction<T>(db: DatabaseSync, action: () => T): T {
   }
 }
 
+const BUSY = 5;
+const isBusy = (error: unknown) =>
+  error instanceof Error &&
+  "errcode" in error &&
+  (Number(error.errcode) & 0xff) === BUSY;
+/**
+ * SQLite does not wait for others while it changes the journal of a new file,
+ * whatever its timeout is. Several commands may be the first at once.
+ */
+function whenFree(action: () => void) {
+  const until = Date.now() + WAIT_MS;
+  for (;;)
+    try {
+      action();
+      return;
+    } catch (error) {
+      if (!isBusy(error) || Date.now() >= until) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+}
+
 /**
  * Opens a private, durable database and creates its tables if it is new.
  * Throws a StorageError with a message that is safe to display.
@@ -54,10 +77,13 @@ export function openDatabase(
   try {
     prepareFile(path);
     const { DatabaseSync } = sqlite();
-    const db = new DatabaseSync(path, { timeout: 1_000 });
+    const db = new DatabaseSync(path, { timeout: WAIT_MS });
+    whenFree(() => {
+      db.exec("PRAGMA journal_mode = WAL");
+    });
     db.exec(
       // FULL survives a power failure. Withdrawn data must not linger.
-      "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;",
+      "PRAGMA synchronous = FULL; PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;",
     );
     const versionOf = () =>
       z

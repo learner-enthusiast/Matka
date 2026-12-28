@@ -10,6 +10,7 @@ import {
   hooksFor,
   locations,
   skillFor,
+  stateCommandFor,
   type InstalledHook,
   type SetupEnvironment,
   type Support,
@@ -22,7 +23,12 @@ import {
   type Write,
 } from "./changes.ts";
 import { chooseWords } from "./programs.ts";
-import { editHooks } from "./settings.ts";
+import {
+  editHooks,
+  isPlaced,
+  placeCommand,
+  removeCommand,
+} from "./settings.ts";
 
 const recordSchema = z.strictObject({
   settings: z.string(),
@@ -35,6 +41,15 @@ const recordSchema = z.strictObject({
       handler: z.record(z.string(), z.unknown()),
     }),
   ),
+  /** The command that is told what the agent shows, where there is one. */
+  state: z
+    .strictObject({
+      settings: z.string(),
+      created: z.boolean(),
+      key: z.string(),
+      value: z.record(z.string(), z.unknown()),
+    })
+    .optional(),
   /** Not every agent has one. */
   skill: z.string().optional(),
   /** SHA-256 of every skill file as Matka wrote it. */
@@ -121,6 +136,54 @@ async function planSkill(
   return files;
 }
 
+/** Without a record, only what setup would write today can be recognized. */
+async function findState(
+  agent: AgentKind,
+  environment: SetupEnvironment,
+): Promise<InstallRecord["state"]> {
+  const wanted = stateCommandFor(agent, environment);
+  if (!wanted) return undefined;
+  const { settings, command, places } = wanted;
+  const { text } = await readCurrent(settings);
+  const placed = places
+    .map(({ key, further }) => ({ key, value: { ...command, ...further } }))
+    .find((one) => isPlaced(text, one));
+  return placed && { settings, created: false, ...placed };
+}
+
+async function planState(
+  agent: AgentKind,
+  environment: SetupEnvironment,
+  record: InstallRecord | undefined,
+  result: Plan,
+): Promise<Pick<InstallRecord, "state">> {
+  const wanted = stateCommandFor(agent, environment);
+  if (!wanted) return {};
+  const { settings, command, places } = wanted;
+  const file = await readCurrent(settings);
+  const before = record?.state;
+  const edit = placeCommand(file.text, command, places, before);
+  if (!edit) {
+    const keys = places.map(({ key }) => key).join(" and ");
+    result.lines.push(
+      `  keep ${file.path}: ${keys} are yours, or it cannot be read. Matka will not see when ${adapters[agent].name} waits for you`,
+    );
+    return {};
+  }
+  const { text, placed } = edit;
+  if (text !== file.text) {
+    result.changes.push({
+      ...{ path: file.path, before: file.text, after: text },
+      ...{ mode: file.mode, backup: true },
+    });
+    result.lines.push(
+      `  ${file.text === undefined ? "create" : "change"} ${file.path}: set ${placed.key}, which shows nothing`,
+    );
+  }
+  const created = before?.created ?? file.text === undefined;
+  return { state: { settings, created, ...placed } };
+}
+
 async function planAgent(
   agent: AgentKind,
   environment: SetupEnvironment,
@@ -152,6 +215,7 @@ async function planAgent(
   }
   if (edit.edited)
     result.lines.push(`  keep ${String(edit.edited)} hooks that were edited`);
+  const state = await planState(agent, environment, record, result);
   const files = place.skill
     ? await planSkill(agent, place.skill, record, result)
     : {};
@@ -160,6 +224,7 @@ async function planAgent(
     ...(place.skill ? { skill: place.skill } : {}),
     created: record?.created ?? file.text === undefined,
     hooks,
+    ...state,
     files,
   };
 }
@@ -260,6 +325,21 @@ export async function planUninstall(
       result.lines.push(
         `  keep ${String(edit.edited)} edited hooks in ${settings.path}. Remove them by hand`,
       );
+    const state = known?.state ?? (await findState(agent, environment));
+    if (state) {
+      const { settings: path, created, key, value } = state;
+      const current = await readCurrent(path);
+      const text = removeCommand(current.text, { key, value }, created);
+      if (text !== current.text) {
+        result.changes.push({
+          ...{ path: current.path, before: current.text, after: text },
+          ...{ mode: current.mode, backup: true },
+        });
+        result.lines.push(
+          `  ${text === undefined ? "delete" : "change"} ${current.path}: remove ${key}`,
+        );
+      }
+    }
     const { skill: folder } = place;
     for (const [name, text] of Object.entries(folder ? skillFor(agent) : {})) {
       const skill = await readCurrent(join(folder ?? "", name));

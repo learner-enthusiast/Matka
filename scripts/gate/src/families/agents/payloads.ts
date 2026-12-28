@@ -9,6 +9,7 @@ import {
   recordedAs,
   say,
   terminalOf,
+  title,
 } from "./speech.ts";
 
 const CANARY = "canary-51c0-private";
@@ -100,11 +101,14 @@ const ofDamage = fc.record({
 });
 const says = ({ agent, moment }: { agent: AgentKind; moment: string }) =>
   hookOf[agent][moment] !== undefined;
+/** Antigravity asks without a hook, and shows it instead. */
+const shows = ({ agent, moment }: { agent: AgentKind; moment: string }) =>
+  agent === "antigravity" && moment === "asked";
 /** Only what can be checked counts, so the rest is never made. */
 const renames = ["grok", "copilot", "antigravity"];
 const realMoments = ofMoment.filter(
   (one) =>
-    says(one) &&
+    (says(one) || shows(one)) &&
     // A command is another kind of scenario.
     (one.moment !== "prompt" ||
       !/^\$matka (?:start|stop|status)\s*$/u.test(one.text)),
@@ -170,6 +174,21 @@ const isCommand = (agent: AgentKind, prompt: string) =>
 
 function runMoment(one: Of<typeof ofMoment>) {
   const { agent, moment } = one;
+  if (shows(one)) {
+    const { event, payload } = title(one.id, "asked");
+    const outcome = hear(agent, event, {
+      ...{ ...one.noise, ...payload, email: CANARY },
+      ...{ conversation_title: CANARY, account: { deep: [CANARY] } },
+    });
+    check(outcome.kind === "observation", `Not understood: ${outcome.kind}`);
+    const { sessionId, state, event: none, hook } = outcome.observation;
+    same(
+      [sessionId, state, none ?? null, hook ?? null],
+      [one.id, "asking", null, null],
+      "It asks",
+    );
+    return;
+  }
   const [tool = "", kept = ""] = tools[one.tool] ?? [];
   const { event, full, label } = build(one, moment, { tool, prompt: one.text });
   const outcome = hear(agent, event, full);

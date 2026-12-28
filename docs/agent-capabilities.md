@@ -53,8 +53,8 @@ Matka finds, starts, resumes and tracks these five, and shares them with your ac
 | Resume by exact ID, never tracked before | Yes        | Yes                   | Yes               | Yes               | Yes        |
 | Resume keeps the same run and row        | Yes        | Yes                   | Yes               | Yes               | Yes        |
 | Prompts, tools and ends of turns         | Yes        | Yes, not in `--print` | Yes               | Yes               | Yes        |
-| Waiting for your permission is shown     | Yes        | No                    | Yes               | No                | Yes        |
-| Your interruption is shown               | Not tried  | Not tried             | Not tried         | No                | Not tried  |
+| Waiting for your permission is shown     | Yes        | Shell commands only   | Yes               | Yes               | Yes        |
+| Your interruption is shown               | Not tried  | Yes                   | Not tried         | Yes               | Not tried  |
 | Failed tools are told apart              | No         | Yes                   | No                | No                | No         |
 | The end of a session                     | Yes        | Yes                   | Yes               | Seen from outside | Yes        |
 | Output kept on this computer             | Yes        | Yes                   | Yes               | Yes               | Yes        |
@@ -67,11 +67,27 @@ Matka finds, starts, resumes and tracks these five, and shares them with your ac
 - **What each one does not say** is printed by `matka doctor`, from the `limitations` of its adapter.
 - **Grok Build and Cursor CLI are separate programs here**, with separate histories, although their makers present them as one product family. A session of one is unknown to the other.
 - **Gemini CLI is an older program.** Google's newer one is Antigravity CLI. Whether your Google account may still use Gemini CLI was not tested. Matka never mixes their sessions.
-- **Antigravity CLI says little.** It has no hook for the end of a session, for a question, a refusal or an interruption. The hook tells Matka which program runs it, and Matka closes the session a few seconds after that program is gone. A subagent that reports back looks like another prompt.
+- **Antigravity CLI says little.** It has no hook for the end of a session, for a question, a refusal or an interruption. The last three come from [what it shows](#agents-that-do-not-say-that-they-ask). For the first, the hook tells Matka which program runs it, and Matka closes the session a few seconds after that program is gone. A subagent that reports back looks like another prompt.
 - **Antigravity's hooks file is shared** with Google's desktop app and editor. Matka ignores what those two and subagents report. One entry of the wrong shape would turn off every hook in that file, so setup writes each one in the shape that was seen to work, and a test checks it.
 - **Names are not proof.** `agent` could be any program, so it counts as Cursor only if it leads to Cursor's own file.
 - **Hooks of others.** Copilot, Cursor and Grok Build can read hooks that were written for Claude Code, and Copilot's payloads even look the same. Matka's hook ignores a call that carries the mark of another agent.
 - **The record** is [`capabilities.json`](../scripts/agent-probe/fixtures/capabilities.json). Matka may offer only what is `native` there, and tests compare the two. The evidence is next to it, in the folder of each agent.
+
+### Agents that do not say that they ask
+
+Neither Cursor CLI nor Antigravity CLI runs a hook when it asks whether a command may run. Matka finds out in two other ways. Both only read, so neither can answer a question or hold up the agent.
+
+| Agent           | How Matka knows                                                                                                                                                                                    | Shown after   |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Antigravity CLI | It tells the command for the title of the window what it shows, also that a question is open. `matka setup` puts a command there that writes nothing, so the title stays as it is                  | Less than 1 s |
+| Cursor CLI      | Its `preToolUse` hook comes before the question, and the command starts as a shell under its program after the answer. If no shell starts, Cursor asks. When one starts, the question was answered | About 3 s     |
+
+- **Your own title or status line stays.** If you have a title command, Matka takes the status line. If you use both, it takes neither and says so. Then Antigravity looks as if it was working while it asks.
+- **What is kept:** the session and whether it asks, works or is idle. Antigravity also sends its account's address and other details there. Matka drops them.
+- **Cursor's other questions are not seen.** A web page, an MCP tool or a question of its own starts no shell, and a slow page looks the same as a question.
+- **Cursor can look as if it asked** when something else delays a command for more than three seconds, such as its automatic review. It is corrected when the command starts.
+- **After an answer** the session is `working` again, through the event `permission.answered`. Claude Code, Codex and the others do not say when a question was allowed, so they stay at "waiting" until the tool ends.
+- **The evidence** is the experiment `asking` in the folder of each agent. In it, a person allows one command, refuses one and interrupts a turn.
 
 ## Identity
 

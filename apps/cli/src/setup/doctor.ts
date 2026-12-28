@@ -11,7 +11,7 @@ import { endpoint } from "../local/transport.ts";
 import { detect, type SetupEnvironment, type Support } from "./agents.ts";
 import { readCurrent } from "./changes.ts";
 import { chooseWords } from "./programs.ts";
-import { countInstalled, parseSettings } from "./settings.ts";
+import { countInstalled, isPlaced, parseSettings } from "./settings.ts";
 import { readManifest } from "./setup.ts";
 
 type Check = { ok: boolean; text: string };
@@ -127,6 +127,20 @@ export async function diagnose(
           "  The hooks use a different Node or Matka than this one. Run setup to update them.",
         ),
       );
+    if (adapter.stateCommand) {
+      const { state } = record;
+      const isThere =
+        state && isPlaced((await readCurrent(state.settings)).text, state);
+      checks.push(
+        isThere
+          ? good(`  Sees when it waits for you, through ${state.key}`)
+          : state
+            ? bad(
+                `  ${state.key} in ${state.settings} is not Matka's any more, so nothing shows when it waits for you. Run setup to repair.`,
+              )
+            : good("  Does not see when it waits for you. See matka setup."),
+      );
+    }
     if (record.skill) {
       const skill = await readCurrent(`${record.skill}/SKILL.md`);
       checks.push(

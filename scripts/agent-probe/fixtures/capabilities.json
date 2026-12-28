@@ -246,7 +246,7 @@
         },
         "answer.permission": {
           "state": "unsupported",
-          "note": "beforeShellExecution runs before every command, also before those that need no approval."
+          "note": "beforeShellExecution runs before every command, also before those that need no approval. Matka only sees that a command does not start. See evidence.json#asking."
         },
         "answer.question": {
           "state": "unsupported",
@@ -370,7 +370,7 @@
         "hooks": {
           "state": "native",
           "evidence": "fixtures/agy/evidence.json#payloads",
-          "note": "No event for the end of a session, a permission or a question. Matka sees that the program is gone."
+          "note": "No event for the end of a session, a permission or a question. Matka sees that the program is gone, and the command for the title of the window says what it shows. See evidence.json#asking."
         },
         "subagents": {
           "state": "unsupported",
@@ -382,7 +382,7 @@
         },
         "answer.permission": {
           "state": "unsupported",
-          "note": "It does not say that it asks, and an answer of PreToolUse would come before its own rules."
+          "note": "It says only that it asks, not what, and an answer of PreToolUse would come before its own rules."
         },
         "answer.question": {
           "state": "unsupported",

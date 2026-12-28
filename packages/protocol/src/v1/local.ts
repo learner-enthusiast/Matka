@@ -46,7 +46,7 @@ export const agentSessionIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/u);
 
-/** The program of an agent that never says when a session ends. */
+/** The program of an agent that leaves out when it ends or when it asks. */
 const agentProcessSchema = z.int().min(2);
 
 /** PostgreSQL bigint range, as a decimal string so JSON cannot round it. */
@@ -103,6 +103,8 @@ export const lifecycleEventSchema = z.discriminatedUnion("type", [
     tool: word(64),
     ...subagent,
   }),
+  /** Allowed in the terminal, so the agent goes on. Few agents tell. */
+  z.strictObject({ type: z.literal("permission.answered") }),
   z.strictObject({ type: z.literal("subagent.started") }),
   z.strictObject({ type: z.literal("subagent.finished") }),
   z.strictObject({ type: z.literal("turn.completed") }),
@@ -199,6 +201,12 @@ const identity = {
   sessionId: agentSessionIdSchema,
   project: z.string().min(1).max(40).optional(),
 };
+/**
+ * What an agent shows right now, from one that reports this instead of the
+ * moment at which it changes. `asking` is a question to the person.
+ */
+export const shownStateSchema = z.enum(["asking", "working", "idle"]);
+export type ShownState = z.infer<typeof shownStateSchema>;
 /** What a hook tells the daemon. `event` is absent for mere presence. */
 export const observationSchema = z.strictObject({
   ...identity,
@@ -213,6 +221,7 @@ export const observationSchema = z.strictObject({
     .regex(/^[a-f0-9]{32}$/u)
     .optional(),
   event: lifecycleEventSchema.optional(),
+  state: shownStateSchema.optional(),
   /** The run that Matka started this agent in. A claim that is checked. */
   managedRun: z.uuid().optional(),
 });

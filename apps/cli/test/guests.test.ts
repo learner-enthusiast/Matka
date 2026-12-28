@@ -235,6 +235,81 @@ test("setup adds its hooks to each in its own way, and takes them back", async (
     expect(existsSync(dirname(join(home, files[agent])))).toBe(false);
 });
 
+test("setup takes a place for Antigravity's state that nobody uses", async () => {
+  const home = temporaryHome();
+  const matkaHome = join(home, ".matka");
+  const program = join(home, "bin/agy");
+  mkdirSync(dirname(program));
+  writeFileSync(program, "#!/bin/sh\necho 1.6.4\n", { mode: 0o755 });
+  const context: Context = {
+    ...localContext("1.2.3", "direct"),
+    daemon: createDaemonClient(matkaHome),
+    setup: {
+      ...{ home, matkaHome, node: process.execPath, entry: main },
+      env: { PATH: `${dirname(program)}:/usr/bin:/bin` },
+    },
+  };
+  const run = async (...args: string[]) =>
+    (await execute(args, context)).message;
+  const file = join(home, ".gemini/antigravity-cli/settings.json");
+  const read = () =>
+    JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  const write = (value: unknown) => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      typeof value === "string" ? value : JSON.stringify(value),
+    );
+  };
+  const theirs = { trustedWorkspaces: ["/a"] };
+  const mine = { type: "command", command: "mine" };
+  const ours: unknown = expect.objectContaining({
+    command: expect.stringMatching(/'hook' 'antigravity' 'title'$/u) as unknown,
+  });
+
+  // In a file that was not there.
+  expect(await run("setup")).toContain("set title, which shows nothing");
+  expect(read()).toEqual({ title: ours });
+  expect(await run("doctor")).toContain("Sees when it waits for you");
+  expect(await run("setup")).toContain("already set up");
+  await run("uninstall");
+  expect(existsSync(file)).toBe(false);
+
+  // Beside what the person has.
+  write(theirs);
+  await run("setup");
+  expect(read()).toEqual({ ...theirs, title: ours });
+  // They take the title for themselves later.
+  write({ ...theirs, title: mine });
+  expect(await run("doctor")).toContain("not Matka's any more");
+  expect(await run("setup")).toContain("set statusLine");
+  expect(read()).toEqual({ ...theirs, title: mine, statusLine: ours });
+  expect(read()["statusLine"]).toMatchObject({ stack_with_default: true });
+  await run("uninstall");
+  expect(read()).toEqual({ ...theirs, title: mine });
+
+  // Broken for a while, during which setup ran again.
+  write(theirs);
+  await run("setup");
+  const whole = readFileSync(file, "utf8");
+  write("{ // broken");
+  await run("setup");
+  write(whole);
+  await run("uninstall");
+  expect(read()).toEqual(theirs);
+
+  // Nothing of theirs is ever replaced, and the rest is still set up.
+  for (const value of [{ title: mine, statusLine: mine }, "{ // broken"]) {
+    write(value);
+    const before = readFileSync(file, "utf8");
+    expect(await run("setup")).toContain("Matka will not see when");
+    expect(readFileSync(file, "utf8")).toBe(before);
+    expect(await run("doctor")).toContain("5 of 5 hooks");
+    await run("uninstall");
+    expect(readFileSync(file, "utf8")).toBe(before);
+  }
+});
+
 test("a session of Antigravity ends when its program is gone", async () => {
   const { home, client, session } = await world();
   const programs = [A, B].map((id) => {
@@ -280,6 +355,120 @@ test("a session of Antigravity ends when its program is gone", async () => {
   // Without a known program nothing is guessed.
   await say(B, "Stop", undefined);
   expect((await session(B))?.status).toBe("idle");
+});
+
+test("a run whose session was closed from outside can have it again", async () => {
+  const { home, matkaHome, client, session } = await world();
+  const runs = new Runs(matkaHome);
+  const { id: managedRun } = runs.create("antigravity");
+  runs.running(managedRun);
+  const program = spawn("sleep", ["60"], { stdio: "ignore" });
+  onTestFinished(() => void program.kill("SIGKILL"));
+  const say = (event: string, pid: number | undefined) =>
+    handleHook(
+      ...(["antigravity", event] as const),
+      Readable.from([
+        Buffer.from(JSON.stringify(payload("antigravity", event, A))),
+      ]),
+      client,
+      { home, managedRun, findAgent: () => Promise.resolve(pid) },
+    );
+  await say("SessionStart", program.pid);
+  expect(await session(A)).toMatchObject({ tracking: { active: true } });
+  const gone = once(program, "exit");
+  program.kill("SIGKILL");
+  await gone;
+  expect((await session(A))?.status).toBe("ended");
+  await say("SessionStart", process.pid);
+  expect(await session(A)).toMatchObject({
+    ...{ status: "idle", tracking: { active: true } },
+  });
+});
+
+test("Cursor asks when an announced command does not start", async () => {
+  const { home, client, session } = await world();
+  // Plays Cursor: its commands are children of this program.
+  const program = spawn(
+    process.execPath,
+    [
+      "-e",
+      // Something of its own at first, then the command in a shell.
+      `const { spawn } = require("node:child_process");
+      process.stdin.on("data", (key) => String(key) === "other"
+        ? spawn("sleep", ["30"]) : spawn("sh", ["-c", "sleep 30; true"]))`,
+    ],
+    { stdio: ["pipe", "ignore", "ignore"], detached: true },
+  );
+  const { pid = 0 } = program;
+  onTestFinished(() => void process.kill(-pid, "SIGKILL"));
+  const say = (event: string, changes = {}) =>
+    handleHook(
+      ...(["cursor", event] as const),
+      Readable.from([
+        Buffer.from(JSON.stringify(payload("cursor", event, A, changes))),
+      ]),
+      client,
+      { home, env: own, findAgent: () => Promise.resolve(pid) },
+    );
+  await say("beforeSubmitPrompt");
+  await client.request("track", { selector: { agent: "cursor", id: A } });
+  await say("preToolUse");
+  expect((await session(A))?.status).toBe("working");
+  const becomes = (status: string) =>
+    vi.waitFor(
+      async () => {
+        expect((await session(A))?.status).toBe(status);
+      },
+      { timeout: 10_000, interval: 200 },
+    );
+  await becomes("waiting_for_input");
+  program.stdin.write("other");
+  await new Promise((done) => setTimeout(done, 2_500));
+  expect((await session(A))?.status).toBe("waiting_for_input");
+  program.stdin.write("allowed");
+  await becomes("working");
+  await say("postToolUse");
+  await say("stop");
+  const { events } = await client.request("events", {
+    ...{ selector: { agent: "cursor", id: A }, limit: 50 },
+  });
+  expect(events.map(({ event }) => event)).toEqual([
+    { type: "tool.started", tool: "Shell" },
+    { type: "permission.requested", tool: "Shell" },
+    { type: "permission.answered" },
+    { type: "tool.finished", tool: "Shell" },
+    { type: "turn.completed" },
+  ]);
+  // Its program is known only for this. Cursor says itself when it ends.
+  process.kill(-pid, "SIGKILL");
+  expect((await session(A))?.status).toBe("idle");
+});
+
+test("Antigravity's title says when it waits, and shows nothing", async () => {
+  const { home, send, session, all } = await world();
+  const title = (id: string, state: string, isAsking = false) =>
+    hook(home, "antigravity", "title", {
+      ...{ cwd: "/nowhere", session_id: id, conversation_id: id },
+      ...{ agent_state: state, email: "person@example.com" },
+      ...(isAsking ? { tool_confirmation_pending: true } : {}),
+    });
+  // It is no proof that somebody opened a conversation.
+  expect(await title(A, "working")).toEqual(neutral);
+  expect(await all()).toEqual([]);
+  await send("antigravity", "UserPromptSubmit", A);
+  await send("antigravity", "PreToolUse", A);
+  expect(await title(A, "tool_use", true)).toEqual(neutral);
+  expect((await session(A))?.status).toBe("waiting_for_input");
+  await title(A, "working");
+  expect((await session(A))?.status).toBe("working");
+  await title(A, "tool_use", true);
+  await title(A, "idle");
+  await vi.waitFor(
+    async () => {
+      expect((await session(A))?.status).toBe("interrupted");
+    },
+    { timeout: 8_000, interval: 200 },
+  );
 });
 
 test("the program that runs a hook is found through its shell", async () => {

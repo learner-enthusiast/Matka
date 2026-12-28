@@ -28,13 +28,16 @@ export function nextStatus(
         : current;
     case "permission.requested":
       return "waiting_for_input";
+    case "permission.answered":
+      return current === "waiting_for_input" ? "working" : current;
     case "subagent.started":
     case "subagent.finished":
       return current;
     case "turn.completed":
       return "idle";
     case "turn.failed":
-      return "failed";
+      // Cursor reports a turn that the person stopped a second time, as failed.
+      return current === "interrupted" ? current : "failed";
     case "turn.interrupted":
       return "interrupted";
     case "session.ended":

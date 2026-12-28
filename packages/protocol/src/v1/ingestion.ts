@@ -53,6 +53,7 @@ export const runEventBodySchema = z.discriminatedUnion("type", [
     failed: z.literal(true).optional(),
   }),
   z.strictObject({ type: z.literal("permission.requested"), ...tool }),
+  z.strictObject({ type: z.literal("permission.answered") }),
   z.strictObject({ type: z.literal("subagent.started") }),
   z.strictObject({ type: z.literal("subagent.finished") }),
   z.strictObject({ type: z.literal("turn.completed") }),

@@ -72,6 +72,8 @@ For other sessions, the daemon knows the agent, the session ID, a status and the
 | Antigravity | `matka` in `~/.gemini/config/hooks.json` | None                              |
 | Gemini CLI  | `hooks` in `~/.gemini/settings.json`     | None                              |
 
+For Antigravity, setup also sets `title` in `~/.gemini/antigravity-cli/settings.json`, or `statusLine` if you have a title of your own. The command there writes nothing and tells Matka when Antigravity [waits for you](agent-capabilities.md#agents-that-do-not-say-that-they-ask). What you have there is never replaced, and `matka doctor` says which of the two is used.
+
 `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are respected. Use `--agent claude`, or another name, for one of them. Agents older than the tested version are skipped.
 
 Matka uses the first `claude` and `codex` on your PATH, like your shell. `MATKA_CLAUDE_PATH` or `MATKA_CODEX_PATH` names another one, as an absolute path. `matka doctor` lists the ones that it does not use.

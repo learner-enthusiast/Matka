@@ -10,6 +10,7 @@ import {
   type LifecycleEvent,
   type Observation,
   type SessionAgent,
+  type ShownState,
 } from "@matka/protocol";
 import { z } from "zod";
 import type { DescribeOptions, Interaction } from "./intervention.ts";
@@ -109,6 +110,13 @@ export type Launch = {
   /** Never says that a session ended, so the end of its process has to tell. */
   endsSilently?: true;
   /**
+   * Runs no hook when it asks whether a command may run. Its hook before the
+   * tool with this name comes before the question, and the command starts as
+   * a child of its program after the answer. So a command that was announced
+   * and does not start is a question.
+   */
+  asksSilently?: { tool: string };
+  /**
    * Its subagents report tools under conversation IDs of their own, without a
    * sign that nobody opened them. So only a start or a prompt makes a session.
    */
@@ -149,6 +157,20 @@ export type HookFile = {
   ) => Record<string, unknown>;
 };
 
+/**
+ * Some agents pass what they show to a command that may write the title of the
+ * window or a line below the prompt. Matka's writes nothing, so nothing
+ * changes on the screen. It only takes a place that the person does not use.
+ */
+export type StateCommand = {
+  /** In the settings directory. */
+  file: string;
+  /** What Matka calls it, as if it was a hook. */
+  event: string;
+  /** Where it can stand, the preferred place first. */
+  places: readonly { key: string; further?: Record<string, unknown> }[];
+};
+
 /** Makes the command discoverable. The hook does the work. */
 export type Skill = {
   /** Personal skills live in the settings or in the home directory. */
@@ -164,6 +186,7 @@ export type Adapter = {
   name: string;
   launch: Launch;
   hookFile: HookFile;
+  stateCommand?: StateCommand;
   /** Absent where the command needs none, or where one would get in its way. */
   skill?: Skill;
   /** What the person has to do after setup. */
@@ -207,8 +230,9 @@ const common = z.looseObject({
 });
 export type Payload = z.infer<typeof common>;
 
-/** What an event means: a moment, mere presence, or a control command. */
+/** What an event means: a moment, mere presence, a state or a command. */
 export type Meaning =
+  | { state: ShownState }
   | { event: LifecycleEvent | undefined }
   | { control: ControlAction | undefined };
 export type Meanings = Record<
@@ -310,8 +334,8 @@ export const renaming =
 
 type Dialect = {
   translate?: (payload: unknown) => unknown;
-  /** Matka's name of a hook, where the agent has another one. */
-  hooks?: Readonly<Record<string, HookName>>;
+  /** Matka's name of a hook, where the agent has another one or none. */
+  hooks?: Readonly<Record<string, HookName | undefined>>;
 };
 export function createNormalizer(
   agent: AgentKind,
@@ -347,6 +371,7 @@ export function createNormalizer(
         occurredAt: now.toISOString(),
         hook: Object.hasOwn(hooks, event) ? hooks[event] : event,
         ...("event" in result && result.event ? { event: result.event } : {}),
+        ...("state" in result ? { state: result.state } : {}),
         ...(parsed.tool_use_id ? { toolCallId: parsed.tool_use_id } : {}),
       });
       return "control" in result

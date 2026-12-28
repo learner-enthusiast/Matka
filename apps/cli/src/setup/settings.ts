@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { HookFile } from "@matka/adapters";
+import type { HookFile, StateCommand } from "@matka/adapters";
 import { agentKindSchema } from "@matka/protocol";
 import { z } from "zod";
 import { StorageError } from "../local/files.ts";
@@ -212,4 +212,54 @@ export function editHooks(
     text: deleteIfEmpty && isEmpty ? undefined : render(result, text),
     ...{ added, removed, edited },
   };
+}
+
+/** One entry of an agent's settings that Matka wrote for itself. */
+export type Placed = { key: string; value: Json };
+const rootOf = (text: string | undefined) => {
+  if (!text?.trim()) return {};
+  try {
+    return object.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+};
+export const isPlaced = (text: string | undefined, { key, value }: Placed) =>
+  isDeepStrictEqual(rootOf(text)?.[key], value);
+
+/**
+ * Puts Matka's command where the person has none, or where Matka had its own
+ * before. Undefined if there is no such place, or if the file is unreadable.
+ */
+export function placeCommand(
+  text: string | undefined,
+  command: Json,
+  places: StateCommand["places"],
+  before: Placed | undefined,
+): { text: string; placed: Placed } | undefined {
+  const root = rootOf(text);
+  if (!root) return undefined;
+  const isOurs = (key: string) =>
+    before?.key === key && isDeepStrictEqual(root[key], before.value);
+  const place =
+    places.find(({ key }) => isOurs(key)) ??
+    places.find(({ key }) => !Object.hasOwn(root, key));
+  if (!place) return undefined;
+  const placed = { key: place.key, value: { ...command, ...place.further } };
+  if (text !== undefined && isPlaced(text, placed)) return { text, placed };
+  const next = { ...root, [placed.key]: placed.value };
+  return { text: render(next, text), placed };
+}
+/** Takes out exactly what Matka wrote. Undefined if that leaves nothing. */
+export function removeCommand(
+  text: string | undefined,
+  placed: Placed,
+  deleteIfEmpty: boolean,
+) {
+  if (!isPlaced(text, placed)) return text;
+  const rest = { ...rootOf(text) };
+  Reflect.deleteProperty(rest, placed.key);
+  return deleteIfEmpty && !Object.keys(rest).length
+    ? undefined
+    : render(rest, text);
 }

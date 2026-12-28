@@ -206,7 +206,8 @@ describe.each(guests)("%s", (agent) => {
 
   it("knows a waiting permission only from what the person sees", () => {
     if (agent === "antigravity") {
-      expect(limitations.join()).toContain("does not say when it waits");
+      // No hook tells, but what it shows does. See the last test.
+      expect(adapters[agent].stateCommand?.places).toHaveLength(2);
       return;
     }
     if (agent === "cursor") {
@@ -214,7 +215,8 @@ describe.each(guests)("%s", (agent) => {
       expect(hooks.map(({ event }) => event)).not.toContain(
         "beforeShellExecution",
       );
-      expect(limitations.join()).toContain("does not say when it waits");
+      expect(adapters[agent].launch.asksSilently).toEqual({ tool: "Shell" });
+      expect(limitations.join()).toContain("does not say when it asks");
       return;
     }
     expect(read("Notification")).toMatchObject({
@@ -633,4 +635,56 @@ it("Matka offers only what was proved with the real agent", () => {
     for (const [kind, offered] of Object.entries(remoteSupport[agent]))
       if (offered)
         expect(proved(agent, `answer.${kind}`), `${agent} ${kind}`).toBe(true);
+});
+
+it("Antigravity's command for the title says what it shows", () => {
+  const session = "00000000-0000-4000-8000-000000000001";
+  const said = (changes: Payload, drop: string[] = []) => {
+    const payload = {
+      ...{ cwd: "/home/a/secret", conversation_id: session },
+      ...{ session_id: session, email: "person@example.com" },
+      ...{ conversation_title: "private words", agent_state: "working" },
+      ...changes,
+    };
+    return adapters.antigravity.normalize(
+      "title",
+      Object.fromEntries(
+        Object.entries(payload).filter(([key]) => !drop.includes(key)),
+      ),
+      new Date(0),
+    );
+  };
+  const state = (changes: Payload) => {
+    const outcome = said(changes);
+    return outcome.kind === "ignored"
+      ? outcome.reason
+      : outcome.observation.state;
+  };
+  expect(said({})).toEqual({
+    kind: "observation",
+    observation: {
+      ...{ agent: "antigravity", sessionId: session, project: "secret" },
+      ...{ occurredAt: new Date(0).toISOString(), state: "working" },
+      hook: undefined,
+    },
+  });
+  expect(state({ agent_state: "tool_use" })).toBe("working");
+  expect(state({ agent_state: "idle" })).toBe("idle");
+  for (const agent_state of ["tool_use", "working", "idle"])
+    expect(state({ agent_state, tool_confirmation_pending: true })).toBe(
+      "asking",
+    );
+  // Before the first prompt there is no conversation yet.
+  expect(state({ conversation_id: "", session_id: "" })).toBe(
+    "missing_session",
+  );
+  for (const agent_state of ["initializing", "authenticating", "error", "new"])
+    expect(state({ agent_state })).toBe("unknown_event");
+  // A hook cannot pass for it, nor it for a hook.
+  expect(state({ hook_event_name: "Stop" })).toBe("event_mismatch");
+  expect(
+    adapters.antigravity.normalize("Stop", {
+      ...{ session_id: session, agent_state: "idle" },
+    }),
+  ).toEqual({ kind: "ignored", reason: "event_mismatch" });
 });

@@ -103,7 +103,7 @@ pnpm test:agents:gate --seed 1 --batch-size 100 --max-scenarios 12000
 | `agent-setup`    | 1,500 | Setup and uninstall, in files that a person already uses                | The programs, which only say a version                        |
 | `agent-history`  | 1,500 | Finding one conversation and its folder                                 | The agents' files, written in their form                      |
 
-On 2026-12-28, **12,046 distinct scenarios passed** in 123 batches, with 12,078 attempts and 0 failures: `agent-payloads` 4,696, `agent-life` 4,174, `agent-setup` 1,588 and `agent-history` 1,588. Every batch is in [agents-campaign.json](results/agents-campaign.json).
+On 2026-12-28, **12,024 distinct scenarios passed** in 122 batches, with 12,049 attempts and 0 failures: `agent-payloads` 4,696, `agent-life` 4,174, `agent-setup` 1,566 and `agent-history` 1,588. Every batch is in [agents-campaign.json](results/agents-campaign.json).
 
 What is expected is written by hand in `src/families/agents/speech.ts` and in each family. It is not taken from the adapters.
 

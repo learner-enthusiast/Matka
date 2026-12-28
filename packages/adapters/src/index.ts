@@ -16,8 +16,9 @@ export type {
   Launch,
   Outcome,
   Program,
+  StateCommand,
 } from "./adapter.ts";
-export { isRunByOther, renaming } from "./adapter.ts";
+export { isRunByOther, renaming, shellLine } from "./adapter.ts";
 export const adapters: Record<AgentKind, Adapter> = {
   claude_code: claudeCode,
   ...{ codex, grok, cursor, copilot, antigravity, gemini },

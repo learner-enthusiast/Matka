@@ -135,6 +135,8 @@ export function eventWords(event: RunEventBody): string {
       return `${event.failed ? "Failed" : "Finished"} ${tools[event.category]}${by}`;
     case "permission.requested":
       return `Asked for permission: ${tools[event.category]}${by}`;
+    case "permission.answered":
+      return "Was allowed to go on";
     case "subagent.started":
       return "Subagent started";
     case "subagent.finished":

@@ -22,9 +22,30 @@ const callSchema = z.looseObject({
     name: z.unknown().optional(),
   }),
 });
+const stateSchema = z.looseObject({
+  agent_state: z.string(),
+  tool_confirmation_pending: z.boolean().optional(),
+});
+/** Matka's name for what the command for the title of the window gets. */
+const STATE = "title";
+/** Undefined for moments that say nothing about the conversation. */
+function shownState(payload: Payload): Meaning | undefined {
+  const { agent_state: state, tool_confirmation_pending: isAsking } =
+    stateSchema.parse(payload);
+  if (isAsking) return { state: "asking" };
+  if (state === "idle") return { state };
+  return ["working", "tool_use"].includes(state)
+    ? { state: "working" }
+    : undefined;
+}
+
 /** The tool stands in an object of its own. */
 function translate(original: unknown) {
   const payload = common(original);
+  const state = stateSchema.safeParse(payload);
+  // It is no hook, so it does not name one.
+  if (state.success && !Object.hasOwn(state.data, "hook_event_name"))
+    return { ...state.data, hook_event_name: STATE };
   const { data } = callSchema.safeParse(payload);
   if (!data) return payload;
   const { id, name } = data.toolCall;
@@ -70,6 +91,13 @@ export const antigravity: Adapter = {
       ...{ type: "command", command: shellLine(argv), timeout },
     }),
   },
+  stateCommand: {
+    ...{ file: "antigravity-cli/settings.json", event: STATE },
+    places: [
+      { key: "title" },
+      { key: "statusLine", further: { stack_with_default: true } },
+    ],
+  },
   nextStep:
     "Antigravity CLI: restart it, then type $matka start in a session, or run matka track.",
   command: "$matka",
@@ -88,7 +116,7 @@ export const antigravity: Adapter = {
   limitations: [
     "A session is known only once you send it a prompt, also when you resume it.",
     "Antigravity does not say when a session ends. Matka notices a few seconds later that its program is gone.",
-    "Antigravity does not say when it waits for your approval, when you refuse, or when you interrupt it. Such a session looks as if it was working until its next prompt.",
+    "Matka learns from Antigravity's command for the window title when it waits for you and when you stop it. If you use both that and the status line yourself, such a session looks as if it was working.",
     "When a subagent reports back, that looks like another prompt.",
     "Sessions of the Antigravity app and editor and what subagents do are not reported.",
     "Sessions of its shared server (agy --server, agy agentview) are not connected to a run of Matka.",
@@ -103,6 +131,7 @@ export const antigravity: Adapter = {
   normalize: createNormalizer(
     "antigravity",
     {
+      [STATE]: shownState,
       // Only a new conversation has one, together with its first prompt.
       SessionStart: inTerminal(() => ({
         event: { type: "session.started", source: "startup" },
@@ -136,6 +165,9 @@ export const antigravity: Adapter = {
         };
       }),
     },
-    { translate, hooks: { PreInvocation: "UserPromptSubmit" } },
+    {
+      translate,
+      hooks: { PreInvocation: "UserPromptSubmit", [STATE]: undefined },
+    },
   ),
 };

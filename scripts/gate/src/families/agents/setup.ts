@@ -68,6 +68,8 @@ const scenario = fc.record({
   bad: some('{"a":', "[]", '"x"', '{"KEY": 5}', '{"KEY": {"Stop": 1}}'),
   /** The person changes the file between setup and uninstall. */
   between: some("nothing", "nothing", "a setting", "a hook of Matka"),
+  /** What the person has in the places where Antigravity says what it shows. */
+  screen: some("no file", "nothing", "title", "both", "broken"),
   home: some("home", "my home", "größe", "a'b"),
 });
 type Of<T> = T extends fc.Arbitrary<infer U> ? U : never;
@@ -164,6 +166,22 @@ async function run(one: Of<typeof scenario>) {
       same(everything(home), before, "Nothing is written then, for no agent");
       return;
     }
+    // Antigravity has a second file, for what it shows.
+    const shown = join(home, ".gemini/antigravity-cli/settings.json");
+    const mineToo = { type: "command", command: "mine main.js" };
+    const had = {
+      ...{ "no file": undefined, broken: "{ // mine" },
+      nothing: { trustedWorkspaces: ["/a"] },
+      title: { title: mineToo, verbosity: "low" },
+      both: { statusLine: mineToo, title: mineToo },
+    }[one.screen];
+    if (had !== undefined) {
+      mkdirSync(dirname(shown), { recursive: true });
+      writeFileSync(
+        shown,
+        typeof had === "string" ? had : JSON.stringify(had, null, 2),
+      );
+    }
     const only = one.kind === "one of them" ? first : undefined;
     const mine = only ? [only] : chosen;
     const before = everything(home);
@@ -203,6 +221,17 @@ async function run(one: Of<typeof scenario>) {
           );
       }
     }
+    if (
+      mine.includes("antigravity") &&
+      !["both", "broken"].includes(one.screen)
+    ) {
+      const now = JSON.parse(readFileSync(shown, "utf8")) as Json;
+      const key = one.screen === "title" ? "statusLine" : "title";
+      const { [key]: ours, ...rest } = now;
+      same(rest, had ?? {}, "What the person had there");
+      check(JSON.stringify(ours).includes("antigravity"), `Its ${key}`);
+    } else
+      same(everything(home)[shown], before[shown], "A file that stays theirs");
     const after = everything(home);
     const again = await planSetup(environment, only);
     same(again.changes.length, 0, "A second setup changes nothing");
@@ -234,6 +263,10 @@ async function run(one: Of<typeof scenario>) {
           ? { addedLater: [1] }
           : {};
       check(left[path] !== undefined, `${path} is gone`);
+      if (path === shown && one.screen === "broken") {
+        same(left[path], text, "Left alone");
+        continue;
+      }
       const was = JSON.parse(text) as Json;
       const is = JSON.parse(left[path]) as Json;
       // What a new file of Cursor needs is harmless and may stay.

@@ -4,6 +4,48 @@
   "platform": "linux-x64",
   "environment": "isolated",
   "results": {
+    "asking": {
+      "asked": {
+        "found": "waiting for you",
+        "afterMs": 914
+      },
+      "still": "waiting for you",
+      "allowed": {
+        "found": "working",
+        "afterMs": 745
+      },
+      "done": {
+        "found": "idle",
+        "afterMs": 804
+      },
+      "askedAgain": {
+        "found": "waiting for you",
+        "afterMs": 621
+      },
+      "refused": {
+        "found": "interrupted",
+        "afterMs": 3053
+      },
+      "stopped": {
+        "found": "interrupted",
+        "afterMs": 3651
+      },
+      "events": [
+        "turn.completed",
+        "prompt.submitted",
+        "tool.started run_command",
+        "permission.requested other",
+        "permission.answered",
+        "tool.finished run_command",
+        "turn.completed",
+        "prompt.submitted",
+        "tool.started run_command",
+        "permission.requested other",
+        "turn.interrupted",
+        "prompt.submitted",
+        "turn.interrupted"
+      ]
+    },
     "managed": {
       "begun": 0,
       "tracked": "idle, tracked, 2 events",
@@ -25,7 +67,8 @@
         "PreInvocation",
         "PreToolUse",
         "SessionStart",
-        "Stop"
+        "Stop",
+        "title"
       ]
     },
     "resume": {
@@ -72,16 +115,18 @@
     "tracking": {
       "discovered": "idle, not tracked",
       "said": true,
-      "asked": "working, tracked, N events",
+      "asked": "waiting for you, tracked, N events",
       "events": [
         "prompt.submitted",
         "tool.started run_command",
+        "permission.requested other",
+        "permission.answered",
         "tool.finished run_command",
         "turn.completed"
       ],
       "second": "idle, not tracked",
       "survivor": "idle, not tracked",
-      "end": "ended, was tracked, 5 events"
+      "end": "ended, was tracked, 7 events"
     },
     "uninstall": {
       "installed": true,

@@ -138,6 +138,18 @@ export function say(agent: AgentKind, moment: Moment, words: Words) {
   }
   return { event, payload };
 }
+/**
+ * What Antigravity tells the command for the title of the window, written down
+ * from what it showed while a question was open and after it was answered.
+ */
+export const title = (session: string, moment: "asked" | "allowed") => ({
+  event: "title",
+  payload: {
+    ...{ conversation_id: session, session_id: session },
+    ...{ agent_state: moment === "asked" ? "tool_use" : "working" },
+    ...(moment === "asked" ? { tool_confirmation_pending: true } : {}),
+  },
+});
 /** The exact prompt with which a person controls Matka. */
 export const command = (action: string) => `$matka ${action}`;
 /** Only the terminal program of Cursor sets this. */

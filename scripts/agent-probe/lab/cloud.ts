@@ -49,6 +49,8 @@ export async function cloudJourney(
     resume: (id: string) => Promise<Session>;
     /** With one kind of work instead of three. */
     isShort?: boolean;
+    /** What no hook says, and when Matka showed it. */
+    seen?: { label: string; at: number; payload: Json }[];
     /** It has no hook for the end, so Matka sees that its program is gone. */
     endsSilently?: boolean;
   },
@@ -137,7 +139,7 @@ export async function cloudJourney(
     join(bridge, "observed.json"),
     JSON.stringify({
       ...{ idA, idB, sharedAt, chosenAt, journal, project },
-      hooks: [...bench.hooks(), ...ends]
+      hooks: [...bench.hooks(), ...ends, ...(agent.seen ?? [])]
         .sort((one, other) => one.at - other.at)
         .filter(
           ({ label, payload }) =>

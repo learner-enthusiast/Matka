@@ -28,10 +28,10 @@
       "toolCall": {
         "args": {
           "CommandLine": "curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt",
-          "WaitMsBeforeAsync": 5000,
-          "toolSummary": "Run curl and touch command"
+          "WaitMsBeforeAsync": 10000,
+          "toolSummary": "Run requested shell command"
         },
-        "id": "call_6494714320742699078",
+        "id": "call_4055405106279963825",
         "name": "run_command"
       },
       "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
@@ -62,10 +62,10 @@
       "toolCall": {
         "args": {
           "CommandLine": "curl -s http://127.0.0.1:9/x -o made.txt; touch made.txt",
-          "WaitMsBeforeAsync": 5000,
-          "toolSummary": "Run curl and touch command"
+          "WaitMsBeforeAsync": 10000,
+          "toolSummary": "Run requested shell command"
         },
-        "id": "call_6494714320742699078",
+        "id": "call_4055405106279963825",
         "name": "run_command"
       },
       "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
@@ -97,6 +97,33 @@
       "terminationReason": "NO_TOOL_CALL",
       "transcriptPath": "/synthetic/home/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
       "workspacePaths": ["/synthetic/project"]
+    },
+    "title": {
+      "cwd": "/synthetic/project",
+      "session_id": "",
+      "conversation_id": "",
+      "transcript_path": "/synthetic/home/.gemini/antigravity-cli/brain/.system_generated/logs/transcript.jsonl",
+      "model": null,
+      "workspace": {
+        "current_dir": "/synthetic/project",
+        "project_dir": "/synthetic/project"
+      },
+      "version": "1.6.4",
+      "context_window": {
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "context_window_size": 0,
+        "used_percentage": 0,
+        "remaining_percentage": 0,
+        "current_usage": null
+      },
+      "exceeds_200k_tokens": null,
+      "product": "antigravity",
+      "agent_state": "authenticating",
+      "sandbox": {
+        "enabled": false
+      },
+      "terminal_width": 80
     }
   }
 }

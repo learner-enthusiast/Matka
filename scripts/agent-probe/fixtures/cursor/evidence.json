@@ -4,12 +4,55 @@
   "platform": "linux-x64",
   "environment": "isolated",
   "results": {
+    "asking": {
+      "asked": {
+        "found": "waiting for you",
+        "afterMs": 3216
+      },
+      "still": "waiting for you",
+      "allowed": {
+        "found": "working",
+        "afterMs": 743
+      },
+      "done": {
+        "found": "idle",
+        "afterMs": 972
+      },
+      "askedAgain": {
+        "found": "waiting for you",
+        "afterMs": 3166
+      },
+      "refused": {
+        "found": "idle",
+        "afterMs": 6966
+      },
+      "stopped": {
+        "found": "interrupted",
+        "afterMs": 668
+      },
+      "events": [
+        "prompt.submitted",
+        "tool.started Shell",
+        "permission.requested Shell",
+        "permission.answered",
+        "tool.finished Shell",
+        "turn.completed",
+        "prompt.submitted",
+        "tool.started Shell",
+        "permission.requested Shell",
+        "tool.finished Shell failed",
+        "turn.completed",
+        "prompt.submitted",
+        "turn.interrupted",
+        "turn.failed"
+      ]
+    },
     "managed": {
       "begun": 0,
       "tracked": "idle, tracked, 2 events",
       "survives": true,
       "stopped": 0,
-      "nowhere": [1, 1, 0],
+      "nowhere": [1, 1, 1],
       "keptOutput": true,
       "upload": [
         1,
@@ -75,16 +118,17 @@
     "tracking": {
       "discovered": "idle, not tracked",
       "said": "not shown",
-      "asked": "working, tracked, N events",
+      "asked": "waiting for you, tracked, N events",
       "events": [
         "prompt.submitted",
         "tool.started Shell",
+        "permission.requested Shell",
         "tool.finished Shell",
         "turn.completed"
       ],
       "second": "idle, not tracked",
       "survivor": "idle, not tracked",
-      "end": "ended, was tracked, 5 events"
+      "end": "ended, was tracked, 6 events"
     },
     "uninstall": {
       "installed": true,
