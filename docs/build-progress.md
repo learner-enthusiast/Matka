@@ -223,3 +223,8 @@ Asked for by the owner between E13 and E14.
 - **Browser lab, real Clerk, Claude Code 2.1.358 and codex-cli 0.180.0 with a scripted model, Redis and two worker containers:** 43 of 43 journeys. The run before had three failures, all mistakes in the lab.
 - **Agent lab:** passed for both agents, over two connections, one before and one after an outage.
 - Afterwards a link to a machine's activity was found to open the wrong view, because the page read the browser's address before it had changed. The server reads it now.
+- **Phone lab, Android 15 emulator, real Clerk accounts and agents:** 28 of 28 journeys in one run, three of them new: a message that no agent asked for, following a run's output, and the activity of a machine. Earlier runs had stopped the app when output was opened, and showed that it did not follow the output to its end. Both are repaired. The first repair of the second one was a guess and did not help. See [mobile evidence](testing/mobile-evidence.md).
+- **A real nginx with TLS:** a daemon and a page connect through it, stay for 75 quiet seconds, and return after it was killed. See [running it](device-connection.md#running-it).
+- Repeated for both agents after the last change to the outbox: the cloud lab, with 17 and 19 rows and none of the other session.
+- Two rules of the owner were not followed until now: events and output that could not be delivered for 7 days were deleted. They now wait without a limit.
+- Unverified: a physical phone, iOS, a screen reader, and a server on the internet. Stopped after E18.

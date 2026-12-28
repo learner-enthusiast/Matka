@@ -494,7 +494,7 @@ Each has its full text and checks in the phase document. `[x]` means done, with 
 | [x] E15 New prompts and approvals                        | 31, 41, E14   | `pending_inputs`, `events`   |
 | [x] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
 | [x] E17 Live activity in the terminal                    | E08, E11      | None                         |
-| [ ] E18 Web, phone and desktop                           | 23, 34, 46, E08 | None                       |
+| [x] E18 Web, phone and desktop                           | 23, 34, 46, E08 | None                       |
 | [ ] E19 Campaign setup                                   | 45D           | None                         |
 | [ ] E20 More than 10,000 distinct scenarios              | E19           | None                         |
 | [ ] E21 Live sessions                                    | E18           | None                         |

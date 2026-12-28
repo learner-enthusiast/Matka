@@ -1,8 +1,8 @@
 # Mobile evidence
 
-Recorded on 2026-12-26 by `lab/mobile.ts --record` with Android 15, 2.1.358 (Claude Code) and codex-cli 0.180.0. **25 journeys passed, 0 failed.** The machine-readable report is [mobile-lab.json](results/mobile-lab.json). Failures of earlier runs are in the [journal](failure-journal.md#part-03-phone-app).
+Recorded on 2026-12-28 by `lab/mobile.ts --record` with Android 15, 2.1.358 (Claude Code) and codex-cli 0.180.0. **28 journeys passed, 0 failed.** The machine-readable report is [mobile-lab.json](results/mobile-lab.json). Failures of earlier runs are in the [journal](failure-journal.md#the-real-phone-and-the-campaign-of-the-extension).
 
-**Real:** the phone app as a standalone release build, the installed agents and their hooks, `matka` and its daemons, HTTP, SSE, WebSocket, the server, PostgreSQL in Docker, and two people who sign in to Clerk's development instance on the phone.
+**Real:** the phone app as a standalone release build, the installed agents and their hooks, `matka` and its daemons, HTTP, WebSocket, the server, PostgreSQL in Docker, and two people who sign in to Clerk's development instance on the phone.
 
 **Simulated:** the phone is an **emulator**, and the model's words come from a script, so no agent account was used and nothing was charged. The three machines are namespaces of one computer. The phone reaches the server through `adb` instead of a network. For that, the build may use plain HTTP to its own loopback address. Otherwise it is the product.
 
@@ -29,20 +29,23 @@ Where an answer went is checked outside Matka, as in the [other lab](live-eviden
 | M17 | the server restarts, and the phone recovers by itself            | audit: requested, answered, delivery_attempted, received, handed_off                           |
 | M18 | in the background nothing stays open, and coming back is current | open: 3; inBackground: 0; audit: requested, answered, delivery_attempted, received, handed_off |
 | M19 | a killed app keeps the sign-in and forgets the draft             | signedIn: true; draftKept: false                                                               |
-| M20 | large text on a small screen keeps everything reachable          | answered: true                                                                                 |
-| M21 | everything to touch is large enough and has a name               | inbox: 7; sessions: 12; devices: 6; account: 6; session: 2; question: 6                        |
-| M22 | revoking a machine on the phone stops it at once                 | audit: requested, cancelled                                                                    |
-| M23 | signing out and in as someone else shows nothing of before       | switched: true                                                                                 |
-| M24 | clearing the phone works without a connection                    | signedOut: true                                                                                |
-| M25 | nothing private is in the logs                                   | serverBytes: 183741; phoneBytes: 2690392                                                       |
+| M20 | a message that no agent asked for is sent from the phone         | reached: b                                                                                     |
+| M21 | what a run prints is followed on the phone                       | lines: 120                                                                                     |
+| M22 | the phone says when a machine is cut off, and what it did        | live: true                                                                                     |
+| M23 | large text on a small screen keeps everything reachable          | answered: true                                                                                 |
+| M24 | everything to touch is large enough and has a name               | inbox: 7; sessions: 13; devices: 10; account: 6; session: 3; question: 6                       |
+| M25 | revoking a machine on the phone stops it at once                 | audit: requested, cancelled                                                                    |
+| M26 | signing out and in as someone else shows nothing of before       | switched: true                                                                                 |
+| M27 | clearing the phone works without a connection                    | signedOut: true                                                                                |
+| M28 | nothing private is in the logs                                   | serverBytes: 146282; phoneBytes: 2379774                                                       |
 
-Afterwards the container `matka-lab-bd8e4b` was removed, both test people were deleted and the app was uninstalled. Screenshots of this run are in [part-03](../screenshots/part-03).
+Afterwards the container `matka-lab-67bb22` was removed, both test people were deleted and the app was uninstalled. Screenshots of this run are in [part-03](../screenshots/part-03).
 
 ## Also checked
 
 | Check                                                                 | Outcome    |
 | --------------------------------------------------------------------- | ---------- |
-| Tests of screens and logic, with a scripted server and scripted Clerk | 46 passed  |
+| Tests of screens and logic, with a scripted server and scripted Clerk | 51 passed  |
 | JavaScript for Android and iOS                                        | Both build |
 | Secret values from `.env` in the Android bundle                       | None found |
 | Versions against the Expo SDK                                         | Up to date |
