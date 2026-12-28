@@ -633,7 +633,9 @@ try {
       await phone.fill(text);
       phone.hideKeyboard();
       await phone.tap("Send message", true);
-      await phone.reach(/^The machine has it/u);
+      // First where it is said, since the words change while one scrolls.
+      await phone.reach(/^(?:Saved|Sent to the machine|The machine has it)/u);
+      await phone.waitFor(/^The machine has it/u);
       await one.prompt(b.name, "LAB:plain");
       await phone.waitFor(PASSED);
       shot("steer");
@@ -708,8 +710,11 @@ try {
       phone.shell("wm", "density", "320");
       phone.shell("settings", "put", "system", "font_scale", "2.0");
       try {
+        // Android starts the page again, which would swallow the link.
         await sleep(3_000);
+        await phone.waitFor("Account", 60_000);
         phone.open("matka:///");
+        await phone.waitFor("Inbox");
         await phone.reach("touch small");
         shot("large-text-inbox");
         await phone.tap("touch small", true);
@@ -753,16 +758,21 @@ try {
         else phone.open(`matka:///${path}`);
         await sleep(2_000);
         const { height } = phone.size();
-        const targets = (await phone.screen()).filter(
+        const nodes = await phone.screen();
+        const targets = nodes.filter(
           ({ clickable, box }) =>
             clickable && box.top > 0 && box.bottom < height - 1,
         );
         ok(targets.length > 0);
-        const bar = height * 0.88;
+        // A row that the bar at the bottom covers in part is not too small.
+        const tab = nodes.find(
+          ({ label, clickable }) => clickable && /^Account\b/u.test(label),
+        );
+        const bar = tab?.box.top ?? height * 0.88;
         for (const { box, text, label: name, kind } of targets) {
           const what = `${path}: ${text || name || kind}`;
           ok((text || name).trim(), what + " has no name");
-          const cut = box.bottom >= bar && box.top < bar;
+          const cut = box.bottom >= bar - 1 && box.top < bar;
           ok(cut || (box.bottom - box.top) / density >= 47.5, what + " height");
           ok((box.right - box.left) / density >= 47.5, what + " width");
         }

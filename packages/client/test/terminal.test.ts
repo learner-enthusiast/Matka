@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
 import type { TerminalPage, TerminalRecord } from "@matka/protocol";
 import { Output } from "../src/terminal.ts";
@@ -122,4 +123,25 @@ test("memory stays bounded", async () => {
   // The page has all it takes, and older output is not offered.
   expect(out.older).toBe(true);
   expect(out.first).toBeUndefined();
+});
+
+test("loads where nobody says which browser it is, as in React Native", () => {
+  // In a process of its own, because a module loads only once.
+  const file = new URL("../src/terminal.ts", import.meta.url).href;
+  const script = `
+    const { exit } = process;
+    const { log } = console;
+    Object.defineProperty(globalThis, "navigator", {
+      value: { product: "ReactNative" }, configurable: true,
+    });
+    globalThis.window = globalThis;
+    delete process.title;
+    import(${JSON.stringify(file)}).then(
+      ({ Output }) => { log(typeof Output); },
+      (error) => { log(String(error)); exit(1); },
+    );`;
+  const { stdout, status } = spawnSync(process.execPath, ["-e", script], {
+    encoding: "utf8",
+  });
+  expect([stdout.trim(), status]).toEqual(["function", 0]);
 });

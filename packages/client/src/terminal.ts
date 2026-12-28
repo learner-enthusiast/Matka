@@ -1,4 +1,6 @@
 import type { TerminalGap, TerminalPage, WatchedPage } from "@matka/protocol";
+// Before the library, which needs it while it loads.
+import "./browser-name.ts";
 import * as loaded from "@xterm/headless";
 
 // A CommonJS module: Node and bundlers differ in where they put its exports.

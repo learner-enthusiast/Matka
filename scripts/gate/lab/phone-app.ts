@@ -15,6 +15,9 @@ import { loadEnvFile } from "node:process";
  *
  *   ANDROID_HOME=… node lab/phone-app.ts <file.apk>
  *
+ * Gradle installs whatever is missing into ANDROID_HOME, so name a copy that is
+ * only for the lab and not the SDK that you work with.
+ *
  * It differs from the product in one thing: it may use plain HTTP to the
  * phone's own loopback address, which `adb reverse` connects to this computer.
  */
