@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { deepStrictEqual, equal, ok } from "node:assert/strict";
+import { deepStrictEqual, equal, notEqual, ok } from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -822,7 +822,7 @@ try {
     equal(await one.made("stop"), false);
     return { audit: await actions(question.id) };
   });
-  await journey("a resumed session needs new consent", async () => {
+  await journey("a resumed session goes on once that is chosen", async () => {
     const own = await session(one, "resume", "claude");
     await one.call("close", { name: "resume" });
     await until("end", async () => (await runOf(own.id)).endedAt !== null);
@@ -833,13 +833,25 @@ try {
     await until("own prompt", async () => (await one.state("again")).asked);
     equal((await runs(own.id)).length, 1);
     equal((await questions(own.runId)).length, 0);
+    notEqual((await runOf(own.id)).endedAt, null);
+    await one.call("reply", { name: "again", allow: false });
+    // Tracking goes on in the same entry. Answers need a choice of their own.
+    await one.consent(own.id, "track");
+    await page.getByText("Went on. Matka saw nothing since").waitFor();
+    await one.prompt("again", "LAB:touch FILE-more");
+    await until("own prompt", async () => (await one.state("again")).asked);
+    equal((await questions(own.runId)).length, 0);
     await one.call("reply", { name: "again", allow: false });
     await one.consent(own.id, "remote");
-    const all = await until("second run", async () => {
-      const found = await runs(own.id);
-      return found.length === 2 && found;
-    });
-    return { runs: all.length };
+    const question = await ask({ ...own, name: "again" }, "answered");
+    await approve(card(page, "touch answered"));
+    await until("answered", () => one.made("answered"));
+    const all = await runs(own.id);
+    deepStrictEqual(
+      all.map(({ id, endedAt }) => [id, endedAt]),
+      [[own.runId, null]],
+    );
+    return { runs: all.length, audit: await actions(question.id) };
   });
 
   for (const [title, agent] of [

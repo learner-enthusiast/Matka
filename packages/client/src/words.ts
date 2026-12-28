@@ -73,7 +73,8 @@ export const statusWords: Record<SessionSummary["status"], string> = {
 };
 const endWords: Record<string, string> = {
   session_ended: "The session ended.",
-  resumed: "The session was resumed, which starts a new entry once shared.",
+  resumed:
+    "It was resumed on the machine. It goes on here once it is tracked again.",
   untracked: "It was untracked on the machine.",
   unshared: "Sharing was stopped on the machine.",
   expired: "It was silent for too long.",
@@ -114,6 +115,8 @@ export function eventWords(event: RunEventBody): string {
   switch (event.type) {
     case "tracking.started":
       return "Sharing started";
+    case "tracking.resumed":
+      return `Went on. Matka saw nothing since ${moment(event.since)}`;
     case "session.started":
       return event.source === "compact"
         ? "Conversation compacted"

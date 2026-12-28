@@ -27,7 +27,7 @@ export const limits = {
   trackedMs: 24 * 3_600_000,
 } as const;
 
-/** One activation. It belongs to one live instance and never moves. */
+/** What was tracked of one conversation. It goes on when that is resumed. */
 type Run = {
   id: string;
   startedAt: number;
@@ -39,6 +39,7 @@ type Run = {
 type Session = {
   agent: AgentKind;
   sessionId: string;
+  profile: string | undefined;
   instanceId: string;
   project: string | undefined;
   status: AgentStatus;
@@ -46,7 +47,13 @@ type Session = {
   lastSeenAt: number;
   /** When the newest event that was applied happened. */
   statusAt: number;
+  /** When this instance was opened. Ends from before belong to another. */
+  openedAt: number;
+  /** Seen from its very first moment, so nobody can know it from before. */
+  isNew: boolean;
   run: Run | undefined;
+  /** What was tracked before it was resumed, until it is tracked again. */
+  past: Run | undefined;
   /** Bounded list used to drop repeated deliveries. */
   recent: string[];
 };
@@ -84,7 +91,12 @@ type Options = {
 export type Change = { session: SessionView; changed: boolean };
 
 const iso = (time: number) => new Date(time).toISOString();
-const keyOf = (agent: AgentKind, sessionId: string) => `${agent}:${sessionId}`;
+const keyOf = ({
+  agent,
+  sessionId,
+  profile = "",
+}: Pick<Observation, "agent" | "sessionId" | "profile">) =>
+  `${agent}:${profile}:${sessionId}`;
 
 /**
  * Knows every session that hooks reported and which of them a person chose to
@@ -113,9 +125,10 @@ export class SessionRegistry {
   /** An exact command given inside the session, so its identity is certain. */
   control(id: string, action: ControlAction, observation: Observation): Change {
     this.prune();
-    const { agent, sessionId, occurredAt, project } = observation;
+    const { agent, sessionId, occurredAt, project, profile } = observation;
     const session = this.apply(id, {
       ...{ agent, sessionId, occurredAt },
+      ...(profile ? { profile } : {}),
       ...(project ? { project } : {}),
     });
     if (!session) throw new TrackingError("limit_reached");
@@ -153,6 +166,20 @@ export class SessionRegistry {
     return this.view(this.find(selector));
   }
 
+  /** Names the session of a hook, also when another has the same ID. */
+  selectorOf(
+    one: Pick<Observation, "agent" | "sessionId" | "profile">,
+  ): SessionSelector {
+    const { agent, sessionId: id } = one;
+    const instanceId = this.sessions.get(keyOf(one))?.instanceId;
+    return { agent, id, ...(instanceId ? { instanceId } : {}) };
+  }
+
+  /** False when the conversation may have been known before this daemon. */
+  isNew(selector: SessionSelector): boolean {
+    return this.find(selector).isNew;
+  }
+
   untrack(selector: SessionSelector): Change {
     return this.stop(this.find(selector));
   }
@@ -173,21 +200,27 @@ export class SessionRegistry {
     if (session.run?.active) return this.changeOf(session, false);
     if (this.counts().tracked >= limits.tracked)
       throw new TrackingError("limit_reached");
-    session.run = {
-      id: this.newId(),
-      startedAt: this.now(),
-      active: true,
-      seq: 0n,
-      events: [],
-    };
+    // The same conversation goes on in the same run, with its events.
+    session.run = session.run ??
+      session.past ?? {
+        id: this.newId(),
+        startedAt: this.now(),
+        active: true,
+        seq: 0n,
+        events: [],
+      };
+    session.run.active = true;
+    session.past = undefined;
     return this.changeOf(session, true);
   }
 
   /** Forgets the run and everything collected for it, at once. */
   private stop(session: Session): Change {
+    session.run ??= session.past;
     const changed = session.run !== undefined;
     this.close(session, "untracked");
     session.run = undefined;
+    session.past = undefined;
     return this.changeOf(session, changed);
   }
 
@@ -198,12 +231,15 @@ export class SessionRegistry {
   }
 
   private apply(id: string, observation: Observation): Session | undefined {
-    const { agent, sessionId, event, toolCallId } = observation;
-    const key = keyOf(agent, sessionId);
+    const { event, toolCallId } = observation;
+    const key = keyOf(observation);
     const at = Date.parse(observation.occurredAt);
     let session = this.sessions.get(key);
 
     if (session && this.isRepeat(session, id, event?.type, toolCallId))
+      return session;
+    // The process before this one took long to say that it ended.
+    if (session && event?.type === "session.ended" && at < session.openedAt)
       return session;
     const reopened =
       session &&
@@ -216,7 +252,7 @@ export class SessionRegistry {
       // The same conversation in a new instance starts untracked.
       if (session) this.close(session, "resumed");
       else if (!this.makeRoom()) return undefined;
-      session = this.open(observation, at);
+      session = this.open(observation, at, session);
       this.isRepeat(session, id, event?.type, toolCallId);
       this.sessions.set(key, session);
     }
@@ -249,18 +285,26 @@ export class SessionRegistry {
     return session;
   }
 
-  private open(observation: Observation, at: number): Session {
+  private open(
+    { agent, sessionId, profile, event }: Observation,
+    at: number,
+    before: Session | undefined,
+  ): Session {
     const now = this.now();
     return {
-      agent: observation.agent,
-      sessionId: observation.sessionId,
+      ...{ agent, sessionId, profile },
       instanceId: this.newId(),
       project: undefined,
       status: "unknown",
       firstSeenAt: now,
       lastSeenAt: now,
-      statusAt: at,
+      ...{ statusAt: at, openedAt: at },
+      isNew:
+        !before &&
+        event?.type === "session.started" &&
+        ["startup", "clear", "fork"].includes(event.source),
       run: undefined,
+      past: before?.run ?? before?.past,
       recent: [],
     };
   }
@@ -283,7 +327,9 @@ export class SessionRegistry {
   private find(selector: SessionSelector): Session {
     this.prune();
     const candidates = [...this.sessions.values()].filter(
-      ({ agent }) => !selector.agent || agent === selector.agent,
+      ({ agent, instanceId }) =>
+        (!selector.agent || agent === selector.agent) &&
+        (!selector.instanceId || instanceId === selector.instanceId),
     );
     const exact = candidates.filter(
       ({ sessionId }) => sessionId === selector.id,
@@ -297,8 +343,6 @@ export class SessionRegistry {
     const [session] = matches;
     if (!session) throw new TrackingError("not_found");
     if (matches.length > 1) throw new TrackingError("ambiguous");
-    if (selector.instanceId && selector.instanceId !== session.instanceId)
-      throw new TrackingError("not_found");
     return session;
   }
 
@@ -340,10 +384,11 @@ export class SessionRegistry {
   }
 
   private view(session: Session): SessionView {
-    const { run, project } = session;
+    const { run, project, profile } = session;
     return {
       agent: session.agent,
       sessionId: session.sessionId,
+      ...(profile ? { profile } : {}),
       instanceId: session.instanceId,
       ...(project ? { project } : {}),
       status: session.status,

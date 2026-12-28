@@ -41,7 +41,7 @@ const outboxSteps = fc.array(
     {
       weight: 1,
       arbitrary: fc.record({
-        do: fc.constantFrom("finish", "discard", "share-again"),
+        do: fc.constantFrom("finish", "discard", "resume", "resume"),
         run: trackedRun,
       }),
     },
@@ -62,10 +62,13 @@ class Server {
   readonly runs = new Map<string, { ids: string[]; ended: boolean }>();
   ingest(runId: string, events: readonly RunEvent[]) {
     const run = this.runs.get(runId) ?? { ids: [], ended: false };
-    for (const { id, seq } of events) {
+    for (const { id, seq, event } of events) {
+      const { type } = event;
       const at = Number(seq) - 1;
       if (at < run.ids.length) same(run.ids[at], id, "A sequence was reused");
       else {
+        // Only the marker opens a run again.
+        if (type === "tracking.resumed") run.ended = false;
         check(!run.ended, "An event after the end");
         same(at, run.ids.length, "A hole in the sequence");
         run.ids.push(id);
@@ -147,8 +150,40 @@ function outboxScenario(steps: readonly Step[], directory: string) {
           if (!withdrawn.has(id))
             withdrawn.set(id, server.runs.get(id)?.ids.length ?? 0);
         run.open = false;
-      } else if (step.do === "share-again") {
-        if (!run.open) share(index);
+      } else if (step.do === "resume") {
+        const conversation = {
+          ...{ agent: "codex", agentSessionId: `session-${String(index)}` },
+        };
+        let memory = outbox.known(conversation, "a");
+        if (!memory) throw new Error("The conversation is forgotten");
+        same(memory.run, run.id, "The run of a conversation");
+        same(outbox.known(conversation, "b"), undefined, "Another account");
+        const isShared = outbox.agreed(conversation) !== undefined;
+        check(
+          !isShared || !(withdrawn.has(run.id) || refused.has(run.id)),
+          "Goes on by itself after it was withdrawn",
+        );
+        if (!memory.certain) {
+          // Only the server knows, and it takes nothing older any more.
+          const has = server.runs.get(run.id)?.ids ?? [];
+          if (!has.length) {
+            share(index);
+            continue;
+          }
+          memory = { ...memory, lastSeq: String(has.length) };
+          all.set(run.id, [...has]);
+        }
+        const id = uuid(++serial);
+        const goesOn = outbox.resume({
+          ...{ conversation, memory, tracked: `t${String(index)}` },
+          event: { id, status: "idle" },
+        });
+        same(goesOn, !run.open, "Going on");
+        if (!goesOn) continue;
+        withdrawn.delete(run.id);
+        refused.delete(run.id);
+        all.get(run.id)?.push(id);
+        run.open = true;
       } else if (step.do === "wait") {
         now += Number(step.days) * 24 * 3_600_000;
         outbox.expire();

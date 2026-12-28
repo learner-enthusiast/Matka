@@ -79,6 +79,7 @@ const results: {
   register: (value) => linkCalls.register.result.safeParse(value).data,
   report: (value) => linkCalls.report.result.safeParse(value).data,
   end_run: (value) => linkCalls.end_run.result.safeParse(value).data,
+  continue_run: (value) => linkCalls.continue_run.result.safeParse(value).data,
 };
 
 /**

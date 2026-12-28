@@ -45,9 +45,11 @@ async function start() {
     process.exitCode = result.stopped ? 0 : interrupted || result.code;
     if (result.code) console.error(result.message);
     else console.log(result.message);
-    if (result.attach) {
+    if (result.attach ?? result.takeOver) {
       const { attachTo } = await import("./runtime/manager.ts");
-      const ended = await attachTo(result.attach);
+      const ended = result.takeOver
+        ? await result.takeOver()
+        : await attachTo(result.attach ?? "");
       process.exitCode = ended.code;
       if (ended.code) console.error(ended.message);
       else console.log(ended.message);

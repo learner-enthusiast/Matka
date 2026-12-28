@@ -95,24 +95,39 @@ export async function cloudJourney(
   await b.close();
   await until("end", () => matka.run("status").text.includes("Sharing: off"));
   const journal = matka.run("events", idA).text.split("\n");
-  // Resuming needs new consent, both to track and to share.
-  const again = await agent.resume(idA);
-  await again.turn("LAB:plain");
-  const afterResume = matka.listed(idA);
-  matka.run("track", idA);
-  await again.turn("LAB:plain");
+  // Resuming needs a new choice to track. What was shared goes on with that.
+  const chosenAt: number[] = [];
+  const goOn = async () => {
+    const again = await agent.resume(idA);
+    await again.turn("LAB:plain");
+    const listed = matka.listed(idA);
+    chosenAt.push(Date.now());
+    matka.run("track", idA);
+    // The same command again must not begin anything else.
+    matka.run("track", idA);
+    await again.turn("LAB:plain");
+    await again.close();
+    await until("end", () => matka.run("status").text.includes("Sharing: off"));
+    return listed;
+  };
+  const afterResume = await goOn();
   const resumedJournal = matka.run("events", idA).text.split("\n").length;
-  await again.close();
+  // The next daemon knows it from what was kept on this machine.
+  await matka.stopDaemon();
+  await matka.startDaemon();
+  const afterRestart = await goOn();
   await matka.stopDaemon();
   network.kill("SIGKILL");
   writeFileSync(
     join(bridge, "observed.json"),
     JSON.stringify({
-      ...{ idA, idB, sharedAt, journal, project },
+      ...{ idA, idB, sharedAt, chosenAt, journal, project },
       hooks: bench.hooks().map(({ label, at, payload }) => ({
         ...{ label, at, session: payload?.["session_id"] },
       })),
     }),
   );
-  return { beforeSharing, outage, afterResume, resumedJournal };
+  return {
+    ...{ beforeSharing, outage, afterResume, resumedJournal, afterRestart },
+  };
 }

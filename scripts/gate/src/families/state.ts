@@ -99,6 +99,8 @@ const requests: Record<string, InterventionRequest> = {
 type ModelSession = {
   open: boolean;
   run: string | undefined;
+  /** What it was tracked as before it was resumed. */
+  past: string | undefined;
   seen: number;
   last: number;
 };
@@ -168,7 +170,8 @@ function run({ steps }: { steps: Step[] }) {
       event?.type === "session.started" && event.source === "resume";
     if (!session || resumed || (!session.open && now > session.last)) {
       if (session) forget(session.run);
-      session = { open: true, run: undefined, seen: now, last: now };
+      const past = session?.run ?? session?.past;
+      session = { open: true, run: undefined, past, seen: now, last: now };
       model.set(index, session);
     }
     if (!session.open) return undefined;
@@ -272,8 +275,10 @@ function run({ steps }: { steps: Step[] }) {
           !session ||
             (!(session.run && session.open) && (!session.open || stale)),
         );
-        if (session?.open && !session.run && !stale)
+        if (session?.open && !session.run && !stale) {
           session.run = registry.get({ agent, id: sessionId }).tracking?.runId;
+          if (session.past) same(session.run, session.past, "Going on");
+        }
         break;
       }
       case "start": {
@@ -286,9 +291,10 @@ function run({ steps }: { steps: Step[] }) {
         });
         const mine = model.get(index);
         if (mine) {
-          if (mine.run === undefined || !mine.open)
+          if (mine.run === undefined || !mine.open) {
             mine.run = session.tracking?.runId;
-          else same(session.tracking?.runId, mine.run, "Starting twice");
+            if (mine.past) same(mine.run, mine.past, "Going on by command");
+          } else same(session.tracking?.runId, mine.run, "Starting twice");
         }
         break;
       }
@@ -311,6 +317,7 @@ function run({ steps }: { steps: Step[] }) {
         if (session) {
           forget(session.run);
           session.run = undefined;
+          session.past = undefined;
         }
         break;
       }

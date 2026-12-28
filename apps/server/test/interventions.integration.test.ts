@@ -294,6 +294,38 @@ describe.runIf(ready)("remote answers with PostgreSQL", () => {
     });
   });
 
+  it("a resumed session brings back no question and no permission", async () => {
+    const { machine, api } = await setup();
+    const { id, runId } = await machine.ask();
+    const allowed = async () =>
+      (await api.messages.consent.query({ sessionId: runId })).enabled;
+    await api.messages.setConsent.mutate({ sessionId: runId, enabled: true });
+    expect(await allowed()).toBe(true);
+    const client = await connect(machine.token);
+    const since = new Date().toISOString();
+    // Its machine was killed, so nobody ever reported an end.
+    await machine.send(runId, [
+      { type: "tracking.resumed", since, after: "daemon_stopped" },
+    ]);
+    const view = await api.interventions.get.query({ id });
+    expect(view).toMatchObject({ state: "cancelled", reason: "session_ended" });
+    const late = await api.interventions.decide.mutate({
+      ...{ id, sessionId: runId, decision: approve },
+    });
+    expect(late.status).toBe("cancelled");
+    expect(client.decisions()).toEqual([]);
+    expect(await allowed()).toBe(false);
+    // What is asked from now on works as before.
+    const next = await machine.ask({ runId });
+    expect(
+      (
+        await api.interventions.decide.mutate({
+          ...{ id: next.id, sessionId: runId, decision: approve },
+        })
+      ).status,
+    ).not.toBe("cancelled");
+  });
+
   it("does not deliver an answer after consent ended", async () => {
     const { machine, api } = await setup();
     const { id, runId } = await machine.ask();

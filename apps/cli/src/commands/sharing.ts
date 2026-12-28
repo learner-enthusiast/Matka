@@ -1,5 +1,6 @@
 import type { SessionSelector, SyncStatus } from "@matka/protocol";
 import { existsSync } from "node:fs";
+import { z } from "zod";
 import { Store } from "../auth/store.ts";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { sessionLabel } from "../local/labels.ts";
@@ -22,7 +23,15 @@ export const share = (args: readonly string[], context: Context) =>
   guarded(async (): Promise<Result> => {
     const [target, flag, ...rest] = args;
     const selector = target && parseChoice(target);
-    if (!selector || rest.length || (flag !== undefined && flag !== "--yes"))
+    const [option, chosen, ...more] = rest;
+    const run =
+      option === "--into" ? z.uuid().safeParse(chosen).data : undefined;
+    if (
+      !selector ||
+      (option && !run) ||
+      more.length ||
+      (flag !== undefined && flag !== "--yes")
+    )
       return { code: 1, message: `Usage: ${usages.share}` };
     const refusal = refuseInsideAgent(context);
     if (refusal) return refusal;
@@ -36,11 +45,31 @@ export const share = (args: readonly string[], context: Context) =>
     const client = daemonClient(context);
     if (flag !== "--yes") return ask(client, selector, target, account.server);
     const { server, deviceId } = account;
-    const { session, changed } = await client.request(
+    const { session, changed, choose } = await client.request(
       "share",
-      { selector, destination: { server, deviceId } },
+      {
+        ...{ selector, destination: { server, deviceId } },
+        ...(run ? { run } : {}),
+      },
       { signal },
     );
+    if (choose) {
+      const day = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
+      const options = choose.map(({ runId, startedAt, lastEventAt }) => ({
+        label: `From ${day(startedAt)} to ${day(lastEventAt)}`,
+        args: ["share", target, "--yes", "--into", runId],
+      }));
+      return {
+        code: context.mode === "interactive" ? 0 : 1,
+        message: [
+          "Your dashboard already has this session, but it is not clear which history goes on. Nothing is shared yet. Choose one:",
+          ...options.map(
+            ({ label, args }) => `${label}: matka ${args.join(" ")}`,
+          ),
+        ].join("\n"),
+        choose: { title: "Which history goes on?", options },
+      };
+    }
     return {
       code: 0,
       kind: changed ? "success" : "info",
@@ -166,7 +195,7 @@ export function syncLine(sync: SyncStatus, now = Date.now()) {
       : []),
     ...(blocked
       ? [
-          ` ${plural(blocked, "session")} refused by the server and stopped. Share again to start over.`,
+          ` ${plural(blocked, "session")} refused by the server and stopped. Share again to go on.`,
         ]
       : []),
   ].join("");

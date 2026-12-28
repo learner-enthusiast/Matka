@@ -143,7 +143,7 @@ What follows for Matka:
 
 The hook should therefore do the work, using the session ID in its own payload. The skill makes the command discoverable. Selecting it through Codex's `/skills`, and how either terminal shows the feedback, are Unverified.
 
-With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID and a fork gets a new one. Matka starts both untracked. This experiment used the probe's parser on recorded payloads. [Matka itself](#matka-on-real-agents) was tested later.
+With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID and a fork gets a new one. Matka starts both untracked, unless `matka resume` chose the conversation. This experiment used the probe's parser on recorded payloads. [Matka itself](#matka-on-real-agents) was tested later.
 
 ### What must not activate
 
@@ -274,9 +274,26 @@ The lab started each agent with `matka run --detach` in Matka's private tmux 3.4
 | `/clear` and `/resume` report the end of the previous session   | Live                | No. The next start replaces it |
 | Output is kept for the chosen run only, with a token hidden     | Live                | Live                           |
 
+### Resumed
+
+`slowResume` resumes one conversation in the agents' own interfaces: with the agent's command, and with [`matka resume`](managed-runs.md#resume) by hand, in the background and in a terminal. The model is a script.
+
+|                                                    | Claude Code 2.1.358                                | Codex 0.180.0                                                       |
+| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| Command, which keeps the ID and makes no copy      | `claude --resume <ID>` (Live)                      | `codex resume <ID>` (Live)                                          |
+| `SessionStart` with `source: resume`               | At once (Live)                                     | With the first prompt (Live)                                        |
+| Environment of the hooks                           | Of the terminal that resumed it (Live)             | Of the first Codex, whose local server runs all hooks (Live)        |
+| Unknown ID                                         | Exit code 1, and a `SessionEnd` for that ID (Live) | Exit code 1, no hook (Live)                                         |
+| From another folder                                | Asks to trust that folder (Live)                   | Asks which folder to use (Live)                                     |
+| Opened a second time                               | Opens twice, with a warning (Live)                 | Both terminals show the one conversation of the local server (Live) |
+| Tells that it is open                              | `~/.claude/sessions/<pid>.json` (Live)             | No                                                                  |
+| End after leaving                                  | At once (Live)                                     | Late, because the local server keeps the conversation (Live)        |
+| Tracked again in the same history by all four ways | Live                                               | Live                                                                |
+| A documented way to read the earlier conversation  | Not in the CLI                                     | `thread/read` of the app server. Not used                           |
+
 ### Shared with the server
 
-In the [cloud lab](event-ingestion.md#tests), two real sessions of each agent worked in one directory and only the first was shared. Its rows in PostgreSQL matched the hooks the lab recorded and the local journal in number, order and time: 17 for Claude Code and 19 for Codex, including the first `tracking.started`. The second session appeared in no request. Evidence: `evidence-cloud.json` for each agent.
+In the [cloud lab](event-ingestion.md#tests), two real sessions of each agent worked in one directory and only the first was shared. Its rows in PostgreSQL matched the hooks the lab recorded and the local journal in number, order and time: 17 for Claude Code and 19 for Codex until it was resumed, including the first `tracking.started`. It was then resumed twice, with a restart of the daemon between, and stayed one session: 25 and 27 rows, numbered without a gap. The second session appeared in no request. Evidence: `evidence-cloud.json` for each agent.
 
 ## Installation
 

@@ -33,7 +33,7 @@ const START_MS = 10_000;
 const LAUNCH_MS = 10_000;
 const SETTLE_MS = 800;
 const DAEMON = "daemon";
-const programs: Record<AgentKind, string> = {
+export const programs: Record<AgentKind, string> = {
   claude_code: "claude",
   codex: "codex",
 };
@@ -85,7 +85,7 @@ async function reconcile(runs: Runs, home: string, tmux: Tmux | undefined) {
     const socket = socketFor(home, run.short);
     // Without tmux nobody can tell, so nothing is claimed to have ended.
     if (young || !tmux || (await isAlive(tmux, socket))) alive.push(run);
-    else runs.ended(run.id, null);
+    else runs.ended(run, null);
   }
   return alive;
 }
@@ -167,8 +167,10 @@ export async function startRun(
     size?: { columns: number; rows: number } | undefined;
     /** Keep on this computer what it prints. */
     keepOutput?: boolean;
+    /** Goes on with this conversation, in the run that it had. */
+    resume?: { sessionId: string; profile: string | undefined };
   },
-): Promise<Run> {
+): Promise<{ run: Run; isLive: boolean }> {
   const { matkaHome: home, env, node } = environment;
   const tmux = await obtainTmux(env);
   const program = await findBinary(programs[agent], env["PATH"]);
@@ -179,12 +181,19 @@ export async function startRun(
   const entry = builtEntry(environment);
   await privateSockets(home);
   return withRuns(home, async (runs) => {
-    const run = runs.create(agent);
-    const { cwd, size, keepOutput = false } = options;
+    const { cwd, size, keepOutput = false, resume } = options;
+    // Notices runs whose terminal is gone, so that they count as ended.
+    if (resume) await reconcile(runs, home, tmux);
+    const { run, isLive } = resume
+      ? runs.resume({ agent, ...resume })
+      : { run: runs.create(agent), isLive: false };
+    if (isLive) return { run, isLive };
     if (keepOutput)
       withLogs(home, (logs) => {
-        logs.keep(run.id, size ?? { columns: 120, rows: 40 });
+        logs.keep(run.id, size ?? { columns: 120, rows: 40 }, true);
       });
+    // Nobody chose to keep what is printed from now on.
+    else if (resume) readLogs(home, (logs) => logs.finish(run.id));
     await sweep(runs, home);
     const started = await host(tmux, {
       ...{ socket: socketFor(home, run.short), cwd, size },
@@ -199,11 +208,11 @@ export async function startRun(
       capture: keepOutput,
       command: [node, entry, "managed", home, run.id, program, ...args],
     }).catch((error: unknown) => {
-      runs.ended(run.id, null);
+      runs.ended(run, null);
       throw error;
     });
-    if (started) return run;
-    runs.ended(run.id, null);
+    if (started) return { run, isLive };
+    runs.ended(run, null);
     throw new StorageError("tmux could not start the agent.");
   });
 }
@@ -218,6 +227,10 @@ export const settle = async (run: Run, { matkaHome }: SetupEnvironment) => {
     Promise.resolve(runs.get(run.id) ?? run),
   );
 };
+
+/** As it is recorded now, whether it is alive or has ended. */
+export const runById = (id: string, { matkaHome }: SetupEnvironment) =>
+  withRuns(matkaHome, (runs) => Promise.resolve(runs.get(id)));
 
 /** Accepts the ID of a run or of its session, whole or its last eight. */
 export async function findRun(
@@ -247,7 +260,7 @@ export async function stopRun(run: Run, environment: SetupEnvironment) {
     while (runs.get(run.id)?.state !== "ended" && Date.now() < deadline)
       await delay(50);
     if (await isAlive(tmux, socket)) return false;
-    runs.ended(run.id, null);
+    runs.ended(run, null);
     return true;
   });
 }
@@ -324,7 +337,7 @@ export async function attachTo(
       const deadline = Date.now() + 1_000;
       while (runs.get(id)?.state !== "ended" && Date.now() < deadline)
         await delay(25);
-      runs.ended(id, null);
+      runs.ended(run, null);
       const code = runs.get(id)?.exitCode ?? null;
       return code === 0
         ? { code, message: `${name} ended.` }

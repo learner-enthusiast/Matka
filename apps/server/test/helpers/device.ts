@@ -78,7 +78,8 @@ export async function device(harness: Harness, owner: string) {
     const result = await call(paths.events, {
       ...{ v: 1, run: runs.get(runId) },
       events: bodies.map((event, index) => ({
-        ...{ id: randomUUID(), seq: String(index + 2), hook: "SessionStart" },
+        ...{ id: randomUUID(), seq: String(index + 2) },
+        ...(event.type.startsWith("tracking.") ? {} : { hook: "SessionStart" }),
         occurredAt: new Date().toISOString(),
         status: event.type === "session.ended" ? "ended" : "working",
         event,

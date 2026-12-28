@@ -353,6 +353,46 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
     expect(await rows(runId)).toEqual([]);
   });
 
+  it("goes on without bringing back what was withdrawn", async () => {
+    const { principal } = await person();
+    const service = new BatchService(database.db);
+    const store = (batch: Batch) => service.store(principal, batch);
+    const refused = { status: "rejected", reason: "not_allowed" };
+    const outcomes = [];
+    for (const reason of ["session_ended", "unshared"] as const) {
+      const request = events();
+      const { id: runId } = request.run;
+      await api.auth.ingestion.ingest(principal, request);
+      // Printed before the end, and still under way when it goes on.
+      const before = terminalStream(runId).batch({ text: "before" });
+      const endedAt = "2026-01-01T01:00:00.000Z";
+      await api.auth.ingestion.endRun(principal, {
+        ...{ v: 1, runId, endedAt, reason },
+      });
+      const occurredAt = "2026-01-01T02:00:00.000Z";
+      await api.auth.ingestion.ingest(principal, {
+        ...request,
+        events: [
+          {
+            ...{ id: randomUUID(), seq: "4", occurredAt, status: "idle" },
+            event: { type: "tracking.resumed", since: endedAt, after: reason },
+          },
+        ],
+      });
+      const next = terminalStream(runId, 2);
+      next.stream.startedAt = "2026-01-01T03:00:00.000Z";
+      outcomes.push([
+        await store(before),
+        await store(next.batch({ text: "after" })),
+      ]);
+    }
+    const persisted = { status: "persisted" };
+    expect(outcomes).toEqual([
+      [persisted, persisted],
+      [refused, persisted],
+    ]);
+  });
+
   it("accepts a stream in order only", async () => {
     const { principal } = await person();
     const runId = await sharedRun(principal);

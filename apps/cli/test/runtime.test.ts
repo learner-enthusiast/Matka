@@ -76,9 +76,12 @@ describe("which session a run has", () => {
     // An agent that A starts inherits A's environment.
     expect(runs.bind(seen(B, id, started))).toBe("refused");
     expect(runs.bind(seen(B, id, ended))).toBe("refused");
-    expect(runs.of("claude_code", A)).toMatchObject({ id, generation: 1 });
-    expect(runs.of("claude_code", B)).toBeUndefined();
-    expect(runs.of("codex", A)).toBeUndefined();
+    expect(runs.of({ agent: "claude_code", sessionId: A })).toMatchObject({
+      id,
+      generation: 1,
+    });
+    expect(runs.of({ agent: "claude_code", sessionId: B })).toBeUndefined();
+    expect(runs.of({ agent: "codex", sessionId: A })).toBeUndefined();
   });
 
   test("the next session of a run gets a new generation", () => {
@@ -86,20 +89,25 @@ describe("which session a run has", () => {
     runs.running(id);
     runs.bind(seen(A, id, started));
     expect(runs.bind(seen(A, id, ended))).toBe("known");
-    expect(runs.of("claude_code", A)).toBeUndefined();
+    expect(runs.of({ agent: "claude_code", sessionId: A })).toBeUndefined();
     expect(runs.bind(seen(B, id, started))).toBe("bound");
-    expect(runs.of("claude_code", B)).toMatchObject({ generation: 2 });
+    expect(runs.of({ agent: "claude_code", sessionId: B })).toMatchObject({
+      generation: 2,
+    });
     runs.bind(seen(B, id, ended));
     // The same conversation again is still another stretch of it.
     expect(runs.bind(seen(B, id, started))).toBe("bound");
-    expect(runs.of("claude_code", B)).toMatchObject({ generation: 3 });
+    expect(runs.of({ agent: "claude_code", sessionId: B })).toMatchObject({
+      generation: 3,
+    });
     expect(runs.takeAbandoned()).toEqual([]);
-    runs.ended(id, 0);
+    const own = runs.get(id);
+    if (own) runs.ended(own, 0);
     expect(runs.takeAbandoned()).toEqual([
       { agent: "claude_code", sessionId: B },
     ]);
     expect(runs.takeAbandoned()).toEqual([]);
-    expect(runs.of("claude_code", B)).toBeUndefined();
+    expect(runs.of({ agent: "claude_code", sessionId: B })).toBeUndefined();
     expect(runs.bind(seen(C, id, started))).toBe("refused");
     expect(runs.running(id)).toBe(false);
   });
@@ -117,7 +125,9 @@ describe("which session a run has", () => {
       expect(runs.bind(seen(A, codex, next, "codex"))).toBe("bound");
     }
     expect(runs.bind(seen(C, codex, started, "codex"))).toBe("refused");
-    expect(runs.of("codex", A)).toMatchObject({ generation: 5 });
+    expect(runs.of({ agent: "codex", sessionId: A })).toMatchObject({
+      generation: 5,
+    });
   });
 
   test("several processes can create the file at once", async () => {

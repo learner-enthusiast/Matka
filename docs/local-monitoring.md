@@ -41,8 +41,8 @@ For a tracked session, the daemon keeps the last 500 events: the time, the kind 
 For other sessions, the daemon knows the agent, the session ID, a status and the time of the last event. This is how it can offer them for tracking. Folder names are dropped unless you start it with `matka daemon --project-names`. They then appear in lists, never in events.
 
 - Untracking deletes the session's events at once, and ends sharing.
-- A resumed or forked conversation starts untracked, even if it was tracked before.
-- Restarting the daemon forgets everything, including what was tracked. Only events of shared sessions that were not yet delivered are in a file, `~/.matka/outbox.db`.
+- A resumed conversation is untracked until you choose it again. Then its earlier events are still there, and it goes on in the same history. A forked one is a new conversation. [`matka resume`](managed-runs.md#resume) is such a choice.
+- Restarting the daemon forgets everything, including what was tracked. Only two things are in a file, `~/.matka/outbox.db`: events of shared sessions that were not yet delivered, and which dashboard entry belongs to which session.
 - Untracked sessions are forgotten after 12 hours of silence, tracked ones after 24, and ended untracked ones after 10 minutes. At most 200 sessions are remembered and 32 tracked.
 
 ### Status

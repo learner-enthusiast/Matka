@@ -74,6 +74,8 @@ export async function projectRun(
     status: SessionRow["status"];
     lastEventAt: Date;
     endedAt?: Date | undefined;
+    /** The conversation goes on, so an earlier end no longer counts. */
+    reopened?: boolean;
   },
 ): Promise<void> {
   await tx
@@ -82,6 +84,9 @@ export async function projectRun(
       status: state.status,
       // Events are ordered by sequence, so an older time can come later.
       lastEventAt: sql`greatest(${sessions.lastEventAt}, ${state.lastEventAt.toISOString()}::timestamptz)`,
+      ...(state.reopened
+        ? { endedAt: null, trackingEndedAt: null, endReason: null }
+        : {}),
       ...(state.endedAt ? { endedAt: state.endedAt } : {}),
     })
     .where(onDevice(run));
@@ -102,6 +107,54 @@ export async function endRunTracking(
     .where(onDevice(run))
     .returning({ id: sessions.id });
   return rows.length > 0;
+}
+
+/**
+ * Every run of one conversation on one device, oldest first. The agent's ID
+ * alone proves nothing, so the device always belongs to the question.
+ */
+export async function listConversationRuns(
+  tx: DatabaseExecutor,
+  conversation: Pick<SessionRow, "deviceId" | "agent" | "agentSessionId">,
+  limit: number,
+): Promise<SessionRow[]> {
+  const { deviceId, agent, agentSessionId } = conversation;
+  return tx
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.deviceId, deviceId),
+        eq(sessions.agent, agent),
+        eq(sessions.agentSessionId, agentSessionId),
+      ),
+    )
+    .orderBy(sessions.startedAt, sessions.id)
+    .limit(limit)
+    .for("update");
+}
+
+/** When the run last went on, and what had ended it before. */
+export async function lastResumption(
+  tx: DatabaseExecutor,
+  runId: string,
+  after?: readonly string[],
+): Promise<Date | undefined> {
+  const [row] = await tx
+    .select({ occurredAt: events.occurredAt })
+    .from(events)
+    .where(
+      and(
+        eq(events.sessionId, runId),
+        eq(events.type, "tracking.resumed"),
+        after
+          ? inArray(sql`${events.payload} #>> '{data,after}'`, [...after])
+          : undefined,
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(1);
+  return row?.occurredAt;
 }
 
 /** For a machine that loses its access and so cannot end its runs itself. */

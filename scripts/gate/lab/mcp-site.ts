@@ -13,6 +13,7 @@ import {
   type Person,
 } from "./people.ts";
 import { API, Stack } from "./stack.ts";
+import { sleep } from "./world-client.ts";
 
 type Api = ReturnType<typeof createClient>;
 export type Someone = {
@@ -150,6 +151,9 @@ export async function standInSite(run: string): Promise<Site> {
     async restart() {
       await server.close();
       server = await harness.listen({}, 4_000);
+      // A new process would have forgotten how often each agent has asked for
+      // something. This is still the old one, so its minute has to pass.
+      await sleep(60_000);
     },
     async close() {
       await server.close();

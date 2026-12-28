@@ -45,7 +45,7 @@ async function start(
         undelivered: () => Promise.resolve([]),
         ...{ register: unused, report: unused, setRemote: unused },
       },
-      ingestion: { endRun: unused },
+      ingestion: { endRun: unused, continueRun: unused },
       batches: {
         connect: () => ({
           ...{ receive: () => Promise.resolve(true), close: () => undefined },

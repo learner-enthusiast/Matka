@@ -25,7 +25,7 @@ export const DAEMON_STOP_USAGE = "daemon stop [--yes]";
 
 const environmentOf = (context: Context) =>
   context.setup ?? systemEnvironment();
-const nameOf = ({ agent, short }: Run) =>
+export const nameOf = ({ agent, short }: Run) =>
   `${adapters[agent].name} run ${short}`;
 const sessionWords = ({ session }: Run) =>
   session ? `session ${shortId(session)}` : "session not identified yet";
@@ -42,7 +42,7 @@ const inUse: Result = {
     "A daemon in another terminal tracks sessions, which it would forget. Untrack them first, or stop it with Ctrl+C and try again. Nothing was changed.",
 };
 /** Turns the refusal of a daemon that is in use into advice. */
-const detaching = (action: () => Promise<Result>) =>
+export const detaching = (action: () => Promise<Result>) =>
   guarded(async () => {
     try {
       return await action();
@@ -71,7 +71,7 @@ export const detach = (context: Context) =>
     };
   });
 
-const agents: Record<string, AgentKind> = {
+export const agents: Record<string, AgentKind> = {
   claude: "claude_code",
   codex: "codex",
 };
@@ -94,7 +94,7 @@ export function parseRun(args: readonly string[]) {
 }
 
 const DETACH_KEYS = "Ctrl+B, then D";
-const howToLeave = (env: NodeJS.ProcessEnv) =>
+export const howToLeave = (env: NodeJS.ProcessEnv) =>
   env["TMUX"]
     ? `Leave it with Ctrl+B twice, then D, since you are in another tmux.`
     : `Leave it with ${DETACH_KEYS}.`;
@@ -114,7 +114,7 @@ export function run(args: readonly string[], context: Context) {
   return detaching(async () => {
     const environment = environmentOf(context);
     await ensureDetached(daemonClient(context), environment);
-    const started = await startRun(agent, options.args, environment, {
+    const { run: started } = await startRun(agent, options.args, environment, {
       cwd: context.cwd ?? process.cwd(),
       ...{ size: context.terminal, keepOutput },
     });

@@ -16,10 +16,27 @@ import {
 } from "./bench.ts";
 import { ClaudeHost, events, type ClaudeOptions } from "./claude-host.ts";
 import { cloudJourney } from "./cloud.ts";
-import { interfaceRun } from "./interface.ts";
+import { interfaceRun, type Terminal } from "./interface.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
+import { resumeRun } from "./resume.ts";
+
+/** Answers what the agent asks at its first start, as a person would. */
+const claudeSettlesIn = async (terminal: Terminal) => {
+  await terminal.shows("Trust this folder?");
+  // It ignores keys while it is still drawing.
+  await sleep(1_500);
+  terminal.key("Down");
+  await terminal.shows(/❯ Yes, I trust/u);
+  terminal.key("Enter");
+  await terminal.shows("Do you want to use this API key?");
+  await sleep(1_500);
+  terminal.key("Up");
+  await terminal.shows(/❯ Yes/u);
+  terminal.key("Enter");
+  await terminal.shows(/^❯/mu);
+};
 
 const collected: HookRecord[] = [];
 
@@ -333,6 +350,20 @@ await runLab(
         ),
       };
     },
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowResume() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      writeFileSync(
+        join(matka.home, ".claude.json"),
+        JSON.stringify({ hasCompletedOnboarding: true }),
+      );
+      return resumeRun({
+        ...{ bench, matka, agent: "claude", reply: /[●⏺] ok/u },
+        words: { start: "/matka start", quit: "/exit" },
+        settleIn: claudeSettlesIn,
+      });
+    },
     /** Needs tmux and an SSH server, in the system or LAB_TMUX and LAB_SSH. */
     async slowInterface() {
       const bench = new Bench();
@@ -345,20 +376,7 @@ await runLab(
       return interfaceRun({
         ...{ bench, matka, agent: "claude", reply: /[●⏺] ok/u },
         words: { status: "/matka status", quit: "/exit" },
-        settleIn: async (terminal) => {
-          await terminal.shows("Trust this folder?");
-          // It ignores keys while it is still drawing.
-          await sleep(1_500);
-          terminal.key("Down");
-          await terminal.shows(/❯ Yes, I trust/u);
-          terminal.key("Enter");
-          await terminal.shows("Do you want to use this API key?");
-          await sleep(1_500);
-          terminal.key("Up");
-          await terminal.shows(/❯ Yes/u);
-          terminal.key("Enter");
-          await terminal.shows(/^❯/mu);
-        },
+        settleIn: claudeSettlesIn,
       });
     },
     /** Needs tmux, on the PATH or in LAB_TMUX. */

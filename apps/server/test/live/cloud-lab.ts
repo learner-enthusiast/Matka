@@ -39,6 +39,8 @@ type Observed = {
   idA: string;
   idB: string;
   sharedAt: number;
+  /** When it was tracked again, each time after it had been resumed. */
+  chosenAt: number[];
   project: string;
   /** Lines of `matka events`: sequence, time, meaning. */
   journal: string[];
@@ -105,7 +107,7 @@ try {
       ...[agentSessionId, endReason, status],
     ]),
     [[seen.idA, "session_ended", "ended"]],
-    "Exactly one run, of session A, ended by the agent",
+    "Exactly one run, of session A, although it was resumed twice",
   );
   deepStrictEqual(
     rows.map((row) => row.events.seq),
@@ -118,19 +120,32 @@ try {
     ({ at, label, session }) =>
       at >= seen.sharedAt && session === seen.idA && installed.has(label),
   );
-  const beforeResume = hooks.slice(
-    0,
-    hooks.findIndex(({ label }) => label === "SessionEnd") + 1,
-  );
+  // From each choice until the agent said that the session ended.
+  const stretches = [seen.sharedAt, ...seen.chosenAt].map((from) => {
+    const later = hooks.filter(({ at }) => at >= from);
+    const end = later.findIndex(({ label }) => label === "SessionEnd");
+    return later.slice(0, end + 1).map(({ label }) => label);
+  });
+  const [beforeResume = []] = stretches;
   const sources = events.map(({ payload }) => payload.data["source"]);
+  // Nothing of the time between, and a mark where that is.
   deepStrictEqual(
     sources,
-    beforeResume.map(({ label }) => label),
+    stretches.flatMap((labels, index) =>
+      index ? ["matka", ...labels] : labels,
+    ),
+  );
+  const marks = events.filter(({ type }) => type === "tracking.resumed");
+  deepStrictEqual(
+    marks.map(({ payload }) => payload.data["after"]),
+    ["session_ended", "session_ended"],
   );
   // The local journal began earlier, so its end must be the same.
   deepStrictEqual(
-    seen.journal.slice(-events.length).map((line) => line.split("  ")[1]),
-    events.map(({ occurredAt }) => occurredAt.toISOString()),
+    seen.journal.slice(-beforeResume.length).map((line) => line.split("  ")[1]),
+    events
+      .slice(0, beforeResume.length)
+      .map(({ occurredAt }) => occurredAt.toISOString()),
   );
   const sent = frames
     .map((text) => JSON.parse(text) as { type: string; body: string })

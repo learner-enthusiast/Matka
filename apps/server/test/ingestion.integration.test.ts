@@ -564,4 +564,153 @@ describe.runIf(ready)("event ingestion with PostgreSQL", () => {
       );
     expect(owner?.clerk).toBe("carol");
   });
+
+  describe("a conversation that goes on", () => {
+    const resumed = (seq: number, since: number, changes = {}) => {
+      const body = { type: "tracking.resumed" as const, since: at(since) };
+      const made = event(seq, {
+        event: { ...body, after: "session_ended" },
+        ...{ status: "idle", occurredAt: at(100 + seq), ...changes },
+      });
+      delete made.hook;
+      return made;
+    };
+    const over = (seq: number, seconds = seq) =>
+      event(seq, {
+        ...{ status: "ended", occurredAt: at(seconds) },
+        event: { type: "session.ended" },
+      });
+    const at0 = (seconds: number) => new Date(at(seconds));
+    async function machine() {
+      const own = await device();
+      const principal = await api.auth.devices.authenticate(own.token);
+      const ask = (request: IngestRequest, runId?: string) =>
+        api.auth.ingestion.continueRun(principal, {
+          ...{ v: 1, agent: request.run.agent },
+          agentSessionId: request.run.agentSessionId,
+          ...(runId ? { runId } : {}),
+        });
+      return { ...own, principal, ask };
+    }
+
+    it("keeps its run, its start and its order", async () => {
+      const { token } = await machine();
+      const request = newRun(2);
+      request.events.push(over(3));
+      await send(token, request);
+      await end(token, request.run.id, "session_ended");
+      const before = await session(request.run.id);
+
+      const more = {
+        ...request,
+        events: [
+          resumed(4, 3),
+          event(5, { occurredAt: at(105), status: "working" }),
+        ],
+      };
+      // Sent twice at once, as after a lost answer.
+      const answers = await Promise.all([send(token, more), send(token, more)]);
+      expect(
+        answers.map(({ body }) => [body["status"], body["accepted"]]).sort(),
+      ).toEqual([
+        ["committed", 0],
+        ["committed", 2],
+      ]);
+      const after = await session(request.run.id);
+      expect(after).toMatchObject({
+        ...{ status: "working", endedAt: null },
+        ...{ trackingEndedAt: null, endReason: null },
+        ...{ startedAt: before?.startedAt, id: before?.id },
+      });
+      const rows = await stored(request.run.id);
+      expect(rows.map(({ seq }) => seq)).toEqual([1n, 2n, 3n, 4n, 5n]);
+
+      // The report of the earlier end took very long. It changes nothing.
+      expect((await end(token, request.run.id, "expired")).body).toEqual({
+        status: "ended",
+      });
+      expect((await session(request.run.id))?.trackingEndedAt).toBeNull();
+      await send(token, request);
+      expect((await session(request.run.id))?.status).toBe("working");
+      // The next real end counts again.
+      await call(paths.endRun, token, {
+        ...{ v: 1, runId: request.run.id, endedAt: at(200) },
+        reason: "daemon_stopped",
+      });
+      expect(await session(request.run.id)).toMatchObject({
+        ...{ endReason: "daemon_stopped", trackingEndedAt: at0(200) },
+      });
+    });
+
+    it("may end and go on in one delivery, and never without the marker", async () => {
+      const { token } = await machine();
+      const request = newRun(2);
+      request.events.push(over(3), resumed(4, 3), event(5), over(6, 200));
+      expect((await send(token, request)).body).toMatchObject({ accepted: 6 });
+      expect(await session(request.run.id)).toMatchObject({
+        ...{ status: "ended", endedAt: at0(200) },
+      });
+      for (const next of [event(7), over(7), { ...resumed(7, 6), seq: "8" }])
+        expect((await send(token, { ...request, events: [next] })).http).toBe(
+          409,
+        );
+      // Nobody begins a history with a resumption.
+      const strange = newRun(1);
+      strange.events = [{ ...resumed(1, 0) }];
+      expect((await send(token, strange)).http).toBe(400);
+      const forged = { ...resumed(7, 6), hook: "SessionStart" };
+      expect((await send(token, { ...request, events: [forged] })).http).toBe(
+        400,
+      );
+    });
+
+    it("is found by its machine only, and then closed for what was under way", async () => {
+      const [own, other] = [await machine(), await machine()];
+      const request = newRun(3);
+      expect(await own.ask(request)).toEqual({ status: "none" });
+      await send(own.token, part(request, 0, 2));
+      expect(await other.ask(request)).toEqual({ status: "none" });
+      expect(await other.ask(request, request.run.id)).toEqual({
+        status: "none",
+      });
+      expect((await session(request.run.id))?.trackingEndedAt).toBeNull();
+
+      const found = await own.ask(request);
+      expect(found).toEqual({
+        ...{ status: "found", runId: request.run.id, startedAt: at(0) },
+        ...{ lastSeq: "2", lastEventAt: at(2), endReason: "resumed" },
+      });
+      expect(await own.ask(request)).toEqual(found);
+      expect((await send(own.token, request)).body["reason"]).toBe(
+        "run_closed",
+      );
+      expect(
+        (await send(own.token, { ...request, events: [resumed(3, 2)] })).body,
+      ).toMatchObject({ status: "committed", committedSeq: "3" });
+      expect(
+        await own.ask({ ...request, run: { ...request.run, agent: "codex" } }),
+      ).toEqual({ status: "none" });
+    });
+
+    it("is not guessed when older versions made several runs of it", async () => {
+      const { token, ask } = await machine();
+      const [one, two] = [newRun(1), newRun(2)];
+      two.run.agentSessionId = one.run.agentSessionId;
+      for (const request of [one, two]) await send(token, request);
+      const answer = await ask(one);
+      expect(answer).toMatchObject({ status: "several" });
+      const ids = answer.status === "several" ? answer.runs : [];
+      expect(new Set(ids.map(({ runId }) => runId))).toEqual(
+        new Set([one.run.id, two.run.id]),
+      );
+      // Asking changes nothing before somebody has chosen.
+      for (const { run } of [one, two])
+        expect((await session(run.id))?.trackingEndedAt).toBeNull();
+      expect(await ask(one, two.run.id)).toMatchObject({
+        ...{ status: "found", runId: two.run.id, lastSeq: "2" },
+      });
+      expect((await session(one.run.id))?.trackingEndedAt).toBeNull();
+      expect(await ask(one, randomUUID())).toEqual({ status: "none" });
+    });
+  });
 });

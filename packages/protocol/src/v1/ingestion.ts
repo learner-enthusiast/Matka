@@ -30,6 +30,16 @@ const tool = {
 export const runEventBodySchema = z.discriminatedUnion("type", [
   /** Always the first event. Carries the status at that moment. */
   z.strictObject({ type: z.literal("tracking.started") }),
+  /**
+   * The same conversation goes on in the same run. Matka saw nothing of it
+   * between `since` and this event. Nothing else may follow the end of a run.
+   */
+  z.strictObject({
+    type: z.literal("tracking.resumed"),
+    since: time,
+    /** Why it was not followed any more. */
+    after: z.lazy(() => trackingEndReasonSchema),
+  }),
   z.strictObject({
     type: z.literal("session.started"),
     source: startSourceSchema,
@@ -57,19 +67,22 @@ export const runEventSchema = z
     id: z.uuid(),
     seq: sequenceSchema,
     occurredAt: time,
-    /** The hook that reported it. Never set for Matka's own first event. */
+    /** The hook that reported it. Never set for Matka's own events. */
     hook: hookNameSchema.optional(),
     /** The session's status after this event, as the machine saw it. */
     status: agentStatusSchema,
     event: runEventBodySchema,
   })
-  .refine(({ hook, event }) => !hook || event.type !== "tracking.started")
+  .refine(({ hook, event }) => !hook || !event.type.startsWith("tracking."))
   .refine(
     ({ status, event }) => status !== "ended" || event.type === "session.ended",
   );
 export type RunEvent = z.infer<typeof runEventSchema>;
 
-/** One activation of cloud sharing. Resuming or sharing again starts another. */
+/**
+ * One conversation that is shared. Resuming it or sharing it again goes on
+ * with the same run, so it keeps its ID, its start and its history.
+ */
 export const sharedRunSchema = z.strictObject({
   id: z.uuid(),
   agent: agentKindSchema,
@@ -153,3 +166,37 @@ export const endRunResponseSchema = z.object({
   status: z.enum(["ended", "unknown"]),
 });
 export type EndRunResponse = z.infer<typeof endRunResponseSchema>;
+
+/**
+ * Asks for the run of a conversation that this machine shared before but no
+ * longer knows enough about. The server then expects nothing for that run but
+ * `tracking.resumed`, so whatever is still under way for it comes too late.
+ */
+export const continueRunRequestSchema = z.strictObject({
+  v: z.literal(INGEST_VERSION),
+  agent: agentKindSchema,
+  agentSessionId: agentSessionIdSchema,
+  /** Chooses one of several. */
+  runId: z.uuid().optional(),
+});
+export type ContinueRunRequest = z.infer<typeof continueRunRequestSchema>;
+export const MAX_KNOWN_RUNS = 20;
+export const continueRunResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("none") }),
+  z.object({
+    status: z.literal("found"),
+    runId: z.uuid(),
+    startedAt: time,
+    lastSeq: sequenceSchema,
+    lastEventAt: time,
+    endReason: trackingEndReasonSchema,
+  }),
+  /** Older versions began a new run each time. A person has to choose. */
+  z.object({
+    status: z.literal("several"),
+    runs: z
+      .array(z.object({ runId: z.uuid(), startedAt: time, lastEventAt: time }))
+      .max(MAX_KNOWN_RUNS),
+  }),
+]);
+export type ContinueRunResponse = z.infer<typeof continueRunResponseSchema>;

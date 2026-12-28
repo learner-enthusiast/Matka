@@ -12,6 +12,7 @@ import {
   DaemonError,
   type DaemonClient,
 } from "./client.ts";
+import { profileOf } from "../runtime/history.ts";
 import { sessionLabel } from "./labels.ts";
 
 const MAX_INPUT_BYTES = 4 * 1024 * 1024;
@@ -61,13 +62,28 @@ function describe(
       : `Matka: ${label} was not tracked.`;
   if (!active)
     return `Matka: ${label} is not tracked. Use ${adapter.command} start.`;
-  return `Matka: ${changed ? "now tracking" : "tracking"} ${label}. Metadata only, kept on this machine. Use ${adapter.command} stop to end it.`;
+  const place =
+    session.sharing?.state === "active"
+      ? "shared with your dashboard"
+      : "kept on this machine";
+  return `Matka: ${changed ? "now tracking" : "tracking"} ${label}. Metadata only, ${place}. Use ${adapter.command} stop to end it.`;
 }
 
 /** The run that this agent was started in, for the daemon to check. */
 function withRun(observation: Observation, claim: string | undefined) {
   const run = z.uuid().safeParse(claim);
   return run.success ? { ...observation, managedRun: run.data } : observation;
+}
+
+/** Only when the agent does not use its usual settings directory. */
+function withProfile(observation: Observation, home: string) {
+  try {
+    const profile = profileOf(observation.agent, { env: process.env, home });
+    return profile ? { ...observation, profile } : observation;
+  } catch {
+    // A path that nobody can use. The agent decides what it does then.
+    return observation;
+  }
 }
 
 /** Links a permission request to its tool. The input stays in this process. */
@@ -125,7 +141,7 @@ export async function handleHook(
   const options = { timeoutMs: REQUEST_MS };
   if (outcome.kind === "observation") {
     const observation = withRun(
-      withToolKey(outcome.observation, payload),
+      withToolKey(withProfile(outcome.observation, home), payload),
       managedRun,
     );
     const interaction = adapter.describe(event, payload, { home });
@@ -169,7 +185,8 @@ export async function handleHook(
       written: () => client.request("handed", { interventionId }, options),
     };
   }
-  const { observation, action } = outcome;
+  const { action } = outcome;
+  const observation = withProfile(outcome.observation, home);
   const say = (message: string) => ({ text: adapter.controlReply(message) });
   if (!action)
     return say(

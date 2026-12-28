@@ -20,7 +20,7 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
 - `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer or a message that was given under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
 - Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a field for prompts, commands, output, paths or transcripts to events. Only a question of a session with remote answers may carry what it asks about.
-- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked.
+- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked. `matka run` and `matka resume` are such a choice, once the agent's own hook has confirmed the session. A conversation keeps one run: after a resumption it goes on there, with `tracking.resumed` first. That never brings back remote answers, messages or terminal upload.
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 

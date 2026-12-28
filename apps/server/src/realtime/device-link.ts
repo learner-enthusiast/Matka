@@ -22,7 +22,7 @@ export type LinkServices = {
     InterventionService,
     "deliver" | "undelivered" | "register" | "report" | "setRemote"
   >;
-  ingestion: Pick<IngestionService, "endRun">;
+  ingestion: Pick<IngestionService, "endRun" | "continueRun">;
   batches: Pick<BatchIngress, "connect">;
 };
 /** What one connection offers to whoever speaks on it. */
@@ -147,6 +147,11 @@ export function speakLink(
         logger.info("run ended", {
           ...{ runId: body.runId, outcome: result.status },
         });
+        return result;
+      }
+      case "continue_run": {
+        const result = await ingestion.continueRun(principal, body);
+        logger.info("run continued", { outcome: result.status });
         return result;
       }
     }

@@ -91,7 +91,7 @@ export function mailboxes(
     const selectorOf = ({ kind, id }: (typeof sessions)[number]) => ({
       ...{ agent: kind, id },
     });
-    /** A new run of a session whose last one ended. Its mail stays behind. */
+    /** A session goes on in its run. Mail and permission of before do not. */
     const again = async (to: (typeof sessions)[number]) => {
       const before = to.runId;
       await until(
@@ -107,8 +107,18 @@ export function mailboxes(
       await one.client.request("share", {
         ...{ selector, destination: one.destination },
       });
+      const { enabled } = await until(async () => {
+        const { tracking } = await api.sessions.get.query({
+          sessionId: before,
+        });
+        return (
+          tracking === "active" &&
+          (await api.messages.consent.query({ sessionId: before }))
+        );
+      }, "the run to go on");
+      check(!enabled, "The permission came back by itself");
       to.runId = await share(to.id);
-      check(to.runId !== before, "The same run began again");
+      same(to.runId, before, "The run of a session");
     };
     const send = async (to: (typeof sessions)[number], raw: string) => {
       const text = `#${String(++n)}# ${raw}\nFrom Nobody:`;

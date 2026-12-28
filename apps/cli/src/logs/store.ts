@@ -236,11 +236,19 @@ export class LogStore {
 
   // Keeping output on this computer
 
-  /** Starts, or goes on after a pause. */
-  keep(run: string, size: Size) {
+  /**
+   * Starts, or goes on after a pause. When the program was started again, its
+   * output follows the earlier one, and the receiver of that one is out.
+   */
+  keep(run: string, size: Size, isRestart = false) {
     this.run(
-      "INSERT INTO captures (run, state, columns, rows, started_at) VALUES (?, 'on', ?, ?, ?) ON CONFLICT (run) DO UPDATE SET state = 'on', columns = excluded.columns, rows = excluded.rows WHERE state <> 'ended'",
-      ...[run, size.columns, size.rows, this.now()],
+      `INSERT INTO captures (run, state, columns, rows, started_at) VALUES (?1, 'on', ?2, ?3, ?4)
+       ON CONFLICT (run) DO UPDATE SET state = 'on', columns = excluded.columns, rows = excluded.rows,
+         receiver = CASE WHEN ?5 OR state = 'ended' THEN NULL ELSE receiver END,
+         missing = CASE WHEN ?5 OR state = 'ended' THEN coalesce(missing, 'paused') ELSE missing END,
+         noted = CASE WHEN ?5 OR state = 'ended' THEN NULL ELSE noted END,
+         ended_at = NULL`,
+      ...[run, size.columns, size.rows, this.now(), Number(isRestart)],
     );
   }
   pause(run: string): boolean {
@@ -439,17 +447,28 @@ export class LogStore {
     generation: number;
     shared: string;
     account: string;
-  }): boolean {
+  }): "agreed" | "not_kept" | "still_sending" {
     const { run, generation, shared, account } = options;
     return transaction(this.db, () => {
-      if (this.capture(run)?.state !== "on") return false;
+      if (this.capture(run)?.state !== "on") return "not_kept";
+      // A session that was resumed keeps its run on the server. What it
+      // printed before has to arrive first, and is never given up for this.
+      const row = this.one("SELECT * FROM uploads WHERE shared = ?", shared);
+      const before = row && uploadRow.parse(row);
+      if (
+        before &&
+        (before.state !== "active" ||
+          before.run !== run ||
+          before.generation !== generation)
+      )
+        return "still_sending";
       this.run(
         "INSERT INTO uploads (stream, run, generation, shared, account, state, started_at) VALUES (?, ?, ?, ?, ?, 'active', ?) ON CONFLICT (shared) DO NOTHING",
         ...[randomUUID(), run, generation, shared, account, this.now()],
       );
       // The first piece says how large the terminal is.
       this.run("UPDATE captures SET noted = NULL WHERE run = ?", run);
-      return true;
+      return "agreed";
     });
   }
   upload(run: string): Upload | undefined {

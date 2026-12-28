@@ -39,7 +39,7 @@ const rejected = (reason: BatchRejection): BatchOutcome => ({
   ...{ status: "rejected", reason },
 });
 /** The person took back their consent, whatever was still under way. */
-const withdrawn = new Set<string | null>(["untracked", "unshared"]);
+const withdrawn = ["untracked", "unshared"];
 
 export const batchDigest = (batch: { kind: BatchKind; body: string }) =>
   createHash("sha256").update(digestInput(batch)).digest("hex");
@@ -179,6 +179,10 @@ export class BatchService {
     if (!run) return { status: "later", reason: "unknown_run" };
     const { terminalOutput } = await models.getLogSettings(tx, userId);
     if (!terminalOutput || isWithdrawn(run)) return rejected("not_allowed");
+    // Going on with a run does not bring back what was withdrawn before.
+    const again = await models.lastResumption(tx, runId, [...withdrawn]);
+    if (again && again > new Date(stream.startedAt))
+      return rejected("not_allowed");
 
     const [first, last] = [records[0], records.at(-1)];
     if (!first || !last) return rejected("invalid");
@@ -231,4 +235,4 @@ export class BatchService {
   }
 }
 const isWithdrawn = ({ trackingEndedAt, endReason }: SessionRow) =>
-  trackingEndedAt !== null && withdrawn.has(endReason);
+  trackingEndedAt !== null && withdrawn.includes(endReason ?? "");

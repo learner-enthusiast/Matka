@@ -109,6 +109,7 @@ export type AgentStatus = z.infer<typeof agentStatusSchema>;
 export const sessionViewSchema = z.strictObject({
   agent: agentKindSchema,
   sessionId: agentSessionIdSchema,
+  profile: z.string().optional(),
   /** One stretch of the conversation being open. Resuming starts another. */
   instanceId: z.uuid(),
   project: z.string().min(1).max(40).optional(),
@@ -161,8 +162,16 @@ export const sessionSelectorSchema = z.strictObject({
 });
 export type SessionSelector = z.infer<typeof sessionSelectorSchema>;
 
+/**
+ * Set when the agent does not use its usual settings directory. The same
+ * conversation ID in two directories means two conversations.
+ */
+const profile = z
+  .string()
+  .regex(/^[a-f0-9]{16}$/u)
+  .optional();
 const identity = {
-  agent: agentKindSchema,
+  ...{ agent: agentKindSchema, profile },
   sessionId: agentSessionIdSchema,
   project: z.string().min(1).max(40).optional(),
 };
@@ -269,6 +278,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("share"),
     selector: sessionSelectorSchema,
     destination: destinationSchema,
+    /** Goes on with this run of the server, which the person chose. */
+    run: z.uuid().optional(),
   }),
   z.strictObject({
     ...envelope,
@@ -313,6 +324,19 @@ export const localRequestSchema = z.discriminatedUnion("type", [
   /** This machine was just paired, so the daemon can connect. */
   z.strictObject({ ...envelope, type: z.literal("paired") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
+  /**
+   * An agent is about to resume this conversation in the caller's terminal.
+   * It is tracked once its own hook has said so. Repeated while it runs, and
+   * refused while somebody else does the same.
+   */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("expect"),
+    ...{ agent: agentKindSchema, sessionId: agentSessionIdSchema, profile },
+    claim: z.uuid(),
+    /** To `ask` changes nothing. */
+    step: z.enum(["ask", "wait", "over"]),
+  }),
   /** Terminal output was stored that somebody agreed to send. */
   z.strictObject({ ...envelope, type: z.literal("logged") }),
   /** Also sends the terminal output of a shared session, from now on. */
@@ -448,7 +472,12 @@ export const localResults = {
   }),
   track: change,
   untrack: change,
-  share: change,
+  share: change.extend({
+    /** Several runs of this conversation exist, so nothing was changed yet. */
+    choose: z
+      .array(z.object({ runId: z.uuid(), startedAt: time, lastEventAt: time }))
+      .optional(),
+  }),
   unshare: change,
   remote: change,
   unremote: change,
@@ -464,6 +493,7 @@ export const localResults = {
   unupload: z.strictObject({ changed: z.boolean() }),
   withdraw: z.strictObject({ runs: z.int().nonnegative() }),
   paired: z.strictObject({}),
+  expect: z.strictObject({ tracked: z.boolean() }),
   status: z.strictObject({
     startedAt: time,
     mode: daemonModeSchema,
@@ -495,6 +525,7 @@ export const localErrorCodeSchema = z.enum([
   ...["not_found", "ambiguous", "not_live", "not_tracked", "limit_reached"],
   ...["not_paired", "destination_changed", "storage_failed"],
   ...["not_shared", "unreachable", "in_use", "not_kept", "unavailable"],
+  "still_sending",
 ] as const);
 export type LocalErrorCode = z.infer<typeof localErrorCodeSchema>;
 

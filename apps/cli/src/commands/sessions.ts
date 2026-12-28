@@ -53,6 +53,8 @@ const failures: Record<ClientFailure, string> = {
     "The server could not confirm it, so nothing was changed. Check that it is running and try again.",
   in_use: "The daemon is in use, so nothing was changed.",
   not_kept: "The output of that run is not kept, so there is nothing to send.",
+  still_sending:
+    "Earlier output of this session is still kept to be sent, so nothing was changed. Try again once it arrived, or delete it with logs <run> unupload.",
   unavailable: "This version of Matka cannot do that yet.",
 };
 
@@ -246,7 +248,7 @@ export async function sessionCommand(
 ): Promise<Result> {
   const [target, ...rest] = args;
   if (!target && context.mode === "interactive") return choose(kind, context);
-  const allowed = { share: 1, remote: 2 }[kind as string] ?? 0;
+  const allowed = { share: 3, remote: 2 }[kind as string] ?? 0;
   const selector =
     target && rest.length <= allowed ? parseChoice(target) : undefined;
   if (!selector) return { code: 1, message: `Usage: ${usages[kind]}` };
@@ -301,7 +303,7 @@ export async function sessionCommand(
       };
     const message =
       kind === "track"
-        ? `${changed ? "Tracking" : "Already tracking"} ${label}. Metadata only, kept on this machine.`
+        ? `${changed ? "Tracking" : "Already tracking"} ${label}. Metadata only, ${session.sharing?.state === "active" ? "and shared as before. Its history goes on in your dashboard" : "kept on this machine"}.`
         : changed
           ? `Stopped tracking ${label} and deleted its events.`
           : `${label} was not tracked.`;

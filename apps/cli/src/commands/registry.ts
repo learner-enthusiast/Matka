@@ -66,6 +66,8 @@ export interface Result {
   choose?: Choice;
   /** Give the terminal to this managed run, then carry on. */
   attach?: string;
+  /** Runs a program in this terminal, then ends with its code. */
+  takeOver?: () => Promise<{ code: number; message: string }>;
   /** Show what this managed run printed. */
   logs?: string;
 }
@@ -270,6 +272,14 @@ const commands: readonly Command[] = [
     usage: "run <claude|codex> [--detach] [--keep-output] [agent arguments]",
     execute: async (args, context) =>
       (await import("./runs.ts")).run(args, context),
+  },
+  {
+    name: "resume",
+    description: "Go on with an agent's earlier session, in the same history",
+    usage:
+      "resume <claude|codex> <session ID> [--detach | --manual] [--keep-output]",
+    execute: async (args, context) =>
+      (await import("./resume.ts")).resume(args, context),
   },
   {
     name: "attach",

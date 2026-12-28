@@ -48,6 +48,8 @@ const OWNERSHIP_CHECK_MS = 2_000;
 const FLUSH_MS = 2_000;
 /** For the answer to whoever asked the daemon to stop. */
 const FAREWELL_MS = 20;
+/** How long an announced conversation is awaited, unless it is repeated. */
+const EXPECT_MS = 10_000;
 
 export type DaemonOptions = {
   home: string;
@@ -102,7 +104,7 @@ function handler(parts: Parts) {
   const { mode, projectNames } = parts;
   const startedAt = new Date().toISOString();
   const withRun = (session: SessionView): SessionView => {
-    const run = runs?.of(session.agent, session.sessionId);
+    const run = runs?.of(session);
     if (!run) return session;
     const { id: runId, generation } = run;
     return { ...session, managed: { runId, generation } };
@@ -110,21 +112,68 @@ function handler(parts: Parts) {
   const decorate = (session: SessionView) =>
     withRun(remote.decorate(sharing.decorate(session)));
   const follow = (change: Change) => {
-    if (change.changed)
+    if (change.changed) {
       feed.tracking(change.session, change.session.tracking !== null);
+      // Shared until it was last closed, so its history goes on there too.
+      sharing.goOn(change.session);
+    }
     return change;
   };
+  /** Conversations that somebody is about to resume in a terminal. */
+  const expected = new Map<
+    string,
+    { claim: string; until: number; tracked: boolean }
+  >();
+  const expectedKey = (one: {
+    agent: AgentKind;
+    sessionId: string;
+    profile?: string | undefined;
+  }) => JSON.stringify([one.agent, one.profile, one.sessionId]);
+  const expect = (request: Extract<LocalRequest, { type: "expect" }>) => {
+    const now = Date.now();
+    for (const [key, { until }] of expected)
+      if (until < now) expected.delete(key);
+    const key = expectedKey(request);
+    const { claim, step } = request;
+    const known = expected.get(key);
+    if (known && known.claim !== claim) throw new TrackingError("in_use");
+    const tracked = known?.tracked ?? false;
+    if (step === "over") expected.delete(key);
+    else if (step === "wait")
+      expected.set(key, { claim, tracked, until: now + EXPECT_MS });
+    return { tracked };
+  };
+  /**
+   * Whether this is the very conversation that was announced. Codex runs its
+   * hooks in one server for all terminals, so they cannot know the claim.
+   */
+  const isExpected = ({ event, managedRun, ...one }: Observation) => {
+    const found = expected.get(expectedKey(one));
+    if (
+      !found ||
+      found.until < Date.now() ||
+      event?.type !== "session.started" ||
+      event.source !== "resume" ||
+      (one.agent === "claude_code" && managedRun !== found.claim)
+    )
+      return false;
+    found.tracked = true;
+    return true;
+  };
   /** For a session that is known to be over without having said so. */
-  const close = (session: { agent: AgentKind; sessionId: string }) => {
-    const open = registry
+  const close = (
+    session: Pick<Observation, "agent" | "sessionId" | "profile">,
+  ) => {
+    const isOpen = registry
       .list()
       .some(
-        ({ agent, sessionId, status }) =>
+        ({ agent, sessionId, profile, status }) =>
           agent === session.agent &&
           sessionId === session.sessionId &&
+          profile === session.profile &&
           status !== "ended",
       );
-    if (!open) return;
+    if (!isOpen) return;
     const occurredAt = new Date().toISOString();
     const event = { type: "session.ended" } as const;
     observe(randomUUID(), { ...session, occurredAt, event });
@@ -132,8 +181,8 @@ function handler(parts: Parts) {
   /** Everything that follows from one report of a hook. */
   const observe = (id: string, observation: Observation) => {
     registry.observe(id, observation);
-    const { agent, sessionId } = observation;
-    const selector = { agent, id: sessionId };
+    const { agent, profile } = observation;
+    const selector = registry.selectorOf(observation);
     const stored = parts.takeEvent();
     let view: SessionView;
     try {
@@ -148,9 +197,14 @@ function handler(parts: Parts) {
     // Whoever starts an agent with Matka has chosen this very session.
     const { managedRun } = observation;
     const before = managedRun ? runs?.get(managedRun) : undefined;
-    if (runs?.bind(observation) === "bound") {
-      if (before?.sessionOpen && before.session)
-        close({ agent, sessionId: before.session });
+    const announced = isExpected(observation);
+    const bound = !announced && runs?.bind(observation);
+    if (announced || bound === "bound" || bound === "resumed") {
+      if (bound === "bound" && before?.sessionOpen && before.session)
+        close({
+          ...{ agent, sessionId: before.session },
+          ...(profile ? { profile } : {}),
+        });
       try {
         follow(registry.track(selector));
       } catch (error) {
@@ -188,10 +242,16 @@ function handler(parts: Parts) {
         };
       case "track":
         return decorated(follow(registry.track(request.selector)));
-      case "untrack":
-        return follow(registry.untrack(request.selector));
+      case "untrack": {
+        const change = follow(registry.untrack(request.selector));
+        sharing.forget(change.session);
+        return change;
+      }
       case "share":
-        return sharing.share(registry, request.selector, request.destination);
+        return sharing.share(
+          ...([registry, request.selector, request.destination] as const),
+          request.run,
+        );
       case "unshare": {
         const { tracking } = registry.get(request.selector);
         if (tracking) remote.revoke(tracking.runId, "sharing_ended");
@@ -229,6 +289,8 @@ function handler(parts: Parts) {
       case "paired":
         await link.refresh();
         return {};
+      case "expect":
+        return expect(request);
       case "status":
         return {
           ...{ startedAt, mode, ...registry.counts() },
@@ -244,14 +306,18 @@ function handler(parts: Parts) {
         const run = runs?.get(request.run);
         if (!run?.session || !run.sessionOpen)
           throw new TrackingError("not_found");
-        const selector = { agent: run.agent, id: run.session };
+        const selector = registry.selectorOf({
+          ...{ agent: run.agent, sessionId: run.session },
+          ...(run.profile ? { profile: run.profile } : {}),
+        });
         const { tracking } = registry.get(selector);
         const shared = tracking && sharing.sharedRun(tracking.runId);
         if (!shared) throw new TrackingError("not_shared");
         const { generation } = run;
         const account = logAccount(request.destination);
         const consent = { run: run.id, generation, shared, account };
-        if (!logs.agree(consent)) throw new TrackingError("not_kept");
+        const outcome = logs.agree(consent);
+        if (outcome !== "agreed") throw new TrackingError(outcome);
         return { changed: true };
       }
       case "unupload":
@@ -537,9 +603,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     });
     const feed = new ActivityFeed();
     const answers = new RemoteAnswers(options.home, share, {
-      watch: ({ agent, sessionId }, step) => {
+      watch: (session, step) => {
         try {
-          feed.remote(registry.get({ agent, id: sessionId }), step);
+          feed.remote(registry.get(registry.selectorOf(session)), step);
         } catch (error) {
           // The session is gone, and so is its place in the list.
           if (!(error instanceof TrackingError)) throw error;

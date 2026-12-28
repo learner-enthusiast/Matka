@@ -240,3 +240,21 @@ Finished on 2026-12-28. The full report is in [managed sessions](verification/ma
 - Attempts that failed on the way are in the [journal](testing/failure-journal.md). They led to four repairs of the product: a hook's event could be lost when the disk stood still, a command could be sent twice, a person's command gave up too early, and one MCP tool used another error code.
 - No migration. Nothing was pushed, published or deployed.
 - **Afterwards on 2026-12-28**, because the owner asked: the worker containers (13 of 13), nginx (7 of 7), the browser lab with Redis and two worker containers (43 of 43), and connected agents with the two new scopes and tokens of the real Clerk (31 of 31). One check of the containers was out of date and was corrected. Only labs and checks changed, not the product.
+
+## Session resume
+
+Asked for in `plan/Matka-Session-Resume-Extension.md`, built on 2026-12-28 on top of E01–E23.
+
+- **Built:** `matka resume claude|codex <session ID>`, in a managed run, in the background (`--detach`) or in the terminal itself (`--manual`). It uses the agents' own resume and nothing else. Resuming in the agent and then typing `/matka start` or `$matka start` leads to the same result. See [resume](managed-runs.md#resume).
+- **A conversation keeps one run.** Before, each resumption made a new entry in the dashboard. Now its ID, start and numbering stay, and `tracking.resumed` marks the gap. This also holds after a restart of the daemon and without a connection. See [when it goes on](event-ingestion.md#when-it-goes-on).
+- Entries of older versions are never merged or guessed. If there are several, a person chooses.
+- What was asked, answered or sent before the end cannot reach what came after it. Remote answers, messages of other agents and terminal upload each need a new choice. The permission for messages is kept on the server and would have come back by itself. That was found while reviewing the change, and the marker now switches it off.
+- **No migration**, neither in PostgreSQL nor in the local files. `runs.db` now keeps a run for 90 days if its session is known.
+- **Not built:** importing the earlier conversation. Matka sends no prompts or answers, so this needs a decision of its own.
+- **Real agents, scripted model (`slowResume`):** Claude Code 2.1.358 and codex-cli 0.180.0 passed: the agent's own command, by hand with a daemon in a terminal, in the background, and in a terminal.
+- **Cloud lab:** both agents, with PostgreSQL. Two resumptions with a restart of the daemon between them stay one session, with 25 and 27 rows numbered without a gap, and none of the other session.
+- **Browser lab, one journey and what it needs (4 of 4):** real Clerk accounts, the real dashboard and Claude Code.
+- **MCP lab with a test identity instead of Clerk:** 30 of 30, one journey new: no message and no permission outlives a restart of the daemon. Two runs before failed after the restart of the server. The lab restarts it in the same process, which still counted the agent's 30 changes per minute. The lab now waits for that minute.
+- **Tests:** 241 of the command line, 0 skipped with tmux, and 358 of the server with PostgreSQL and Redis. The agents in these are scripts. One older test of the server expected a receipt within 60 ms and failed once on a busy computer. It now checks only that nothing is sent after the report.
+- No paid model was called. The large campaigns of E19 were not repeated. Only the families that this touches were run again: state and storage, runs, messages and delivery over MCP, with about 1,500 scenarios and 0 failures.
+- Unverified: `matka resume` on macOS.

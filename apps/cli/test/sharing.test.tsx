@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type {
+  ContinueRunRequest,
+  ContinueRunResponse,
   EndRunRequest,
   IngestRequest,
   LifecycleEvent,
@@ -34,6 +36,24 @@ let context: Context;
 let online: boolean;
 let batches: IngestRequest[];
 let ends: EndRunRequest[];
+let asked: ContinueRunRequest[];
+/** What the server says about a conversation. */
+let known: (body: ContinueRunRequest) => ContinueRunResponse;
+
+/** Finds the run among what was delivered, as the real server does. */
+function fromBatches(body: ContinueRunRequest): ContinueRunResponse {
+  const mine = batches.filter(
+    ({ run: shared }) => shared.agentSessionId === body.agentSessionId,
+  );
+  const last = mine.at(-1);
+  const event = last?.events.at(-1);
+  if (!last || !event) return { status: "none" };
+  return {
+    ...{ status: "found", runId: last.run.id, lastSeq: event.seq },
+    ...{ startedAt: last.run.startedAt, lastEventAt: event.occurredAt },
+    endReason: ends.at(-1)?.reason ?? "resumed",
+  };
+}
 afterEach(cleanup);
 
 const api = () => ({
@@ -50,6 +70,11 @@ const api = () => ({
     if (!online) return Promise.reject(new ApiError("unreachable"));
     ends.push(body);
     return Promise.resolve({ status: "ended" as const });
+  },
+  continueRun: (_token: string, body: ContinueRunRequest) => {
+    if (!online) return Promise.reject(new ApiError("unreachable"));
+    asked.push(body);
+    return Promise.resolve(known(body));
   },
 });
 async function restart() {
@@ -69,7 +94,8 @@ const pair = (deviceId: string = randomUUID()) =>
 beforeEach(async () => {
   home = join(temporaryHome(), "m");
   store = new Store(home);
-  [online, batches, ends] = [true, [], []];
+  [online, batches, ends, asked] = [true, [], [], []];
+  known = fromBatches;
   await restart();
   await pair();
   client = createDaemonClient(home);
@@ -174,50 +200,157 @@ test("unshare deletes what waits, ends the run and keeps local tracking", async 
   expect((await run("events", A)).message.split("\n")).toHaveLength(2);
   expect(events()).toHaveLength(1);
 
-  // Sharing again is a new run that starts over.
+  // Sharing again goes on in the same run, and says what is missing.
   online = true;
   await run("share", A, "--yes");
   await vi.waitFor(
     () => {
-      expect(batches).toHaveLength(2);
+      expect(events()).toHaveLength(2);
     },
     { timeout: 4_000 },
   );
-  expect(batches[1]?.events[0]?.seq).toBe("1");
-  expect(batches[1]?.run.id).not.toBe(batches[0]?.run.id);
+  expect(asked).toMatchObject([
+    { agentSessionId: A, runId: batches[0]?.run.id },
+  ]);
+  expect(batches[1]?.run).toEqual(batches[0]?.run);
+  expect(events()[1]).toMatchObject({
+    ...{ seq: "2", status: "working" },
+    event: {
+      ...{ type: "tracking.resumed", after: "unshared" },
+      since: events()[0]?.occurredAt,
+    },
+  });
+  // The late end of before must not be sent after it went on.
+  expect(ends).toEqual([]);
+});
+
+test("a conversation keeps one shared run through ends and resumptions", async () => {
+  await shareA();
+  await delivered(1);
+  await observe(A, { type: "session.ended" });
   await vi.waitFor(() => {
-    expect(ends).toMatchObject([
-      { runId: batches[0]?.run.id, reason: "unshared" },
-    ]);
+    expect(ends.at(-1)?.reason).toBe("session_ended");
+  });
+  expect(events().at(-1)).toMatchObject({ seq: "2", status: "ended" });
+
+  // Resumed, but nobody has said that it is to be followed again.
+  await observe(A, { type: "session.started", source: "resume" });
+  await observe(A, tool);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(events()).toHaveLength(2);
+  expect((await run("track", A)).message).toContain("shared as before");
+  await observe(A, tool);
+  await delivered(4);
+  expect(new Set(batches.map(({ run: shared }) => shared.id)).size).toBe(1);
+  expect(events().map(({ seq }) => seq)).toEqual(["1", "2", "3", "4"]);
+  expect(events()[2]?.event).toEqual({
+    ...{ type: "tracking.resumed", after: "session_ended" },
+    since: events()[1]?.occurredAt,
+  });
+  // The machine knew all of it, so it asked nobody.
+  expect(asked).toEqual([]);
+
+  // Repeated activations change nothing.
+  expect((await run("track", A)).message).toMatch(/^Already tracking/u);
+  expect((await run("share", A, "--yes")).message).toMatch(/^Already sharing/u);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(events()).toHaveLength(4);
+});
+
+test("a resumed session goes on after a restart and without a connection", async () => {
+  await shareA();
+  await observe(A, tool);
+  await delivered(2);
+  await daemon.close();
+  online = false;
+  await restart();
+  await observe(A, { type: "session.started", source: "resume" });
+  await run("track", A);
+  await observe(A, tool);
+  expect((await sync()).queued).toBe(2);
+  online = true;
+  await vi.waitFor(
+    () => {
+      expect(events()).toHaveLength(4);
+    },
+    { timeout: 4_000 },
+  );
+  expect(new Set(batches.map(({ run: shared }) => shared.id)).size).toBe(1);
+  expect(events().map(({ seq }) => seq)).toEqual(["1", "2", "3", "4"]);
+  expect(events()[2]?.event).toMatchObject({
+    ...{ type: "tracking.resumed", after: "daemon_stopped" },
   });
 });
 
-test("untracking, ending and resuming each end the shared run", async () => {
+test("what an owner withdrew does not come back by itself", async () => {
   await shareA();
   await delivered(1);
   await run("untrack", A);
   await vi.waitFor(() => {
     expect(ends.map(({ reason }) => reason)).toEqual(["untracked"]);
   });
-  await run("track", A);
-  await run("share", A, "--yes");
-  await observe(A, { type: "session.ended" });
-  await vi.waitFor(() => {
-    expect(ends.at(-1)?.reason).toBe("session_ended");
-  });
-  expect(events().at(-1)).toMatchObject({ status: "ended" });
-
   await observe(A, { type: "session.started", source: "resume" });
-  await run("track", A);
-  await run("share", A, "--yes");
-  await observe(A, { type: "session.started", source: "resume" });
-  await vi.waitFor(() => {
-    expect(ends.at(-1)?.reason).toBe("resumed");
-  });
-  const count = events().length;
+  expect((await run("track", A)).message).toContain("kept on this machine");
   await observe(A, tool);
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(events()).toHaveLength(count);
+  expect(events()).toHaveLength(1);
+
+  // Nobody but the server knows what it has, so a choice has to wait for it.
+  online = false;
+  expect(await run("share", A, "--yes")).toMatchObject({ code: 1 });
+  expect((await sync()).shared).toBe(0);
+  online = true;
+  await run("share", A, "--yes");
+  await delivered(2);
+  expect(batches[1]?.run.id).toBe(batches[0]?.run.id);
+});
+
+test("a session from before asks, and never guesses between histories", async () => {
+  const [one, two] = [randomUUID(), randomUUID()];
+  const [startedAt, lastEventAt] = [
+    ...["2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"],
+  ] as [string, string];
+  const runs = [one, two].map((runId) => ({ runId, startedAt, lastEventAt }));
+  known = ({ runId }) =>
+    runId
+      ? {
+          ...{ status: "found", runId, startedAt, lastEventAt, lastSeq: "7" },
+          endReason: "resumed",
+        }
+      : { status: "several", runs };
+  await observe(A, { type: "session.started", source: "resume" });
+  await run("track", A);
+  const answer = await run("share", A, "--yes");
+  expect(answer).toMatchObject({ code: 1 });
+  expect(answer.message).toContain("not clear which history");
+  expect(answer.message).toContain(`--into ${two}`);
+  expect((await sync()).shared).toBe(0);
+  await run("share", A, "--yes", "--into", two);
+  await delivered(1);
+  expect(batches[0]?.run).toMatchObject({ id: two, startedAt });
+  expect(events()).toMatchObject([
+    { seq: "8", event: { type: "tracking.resumed", since: lastEventAt } },
+  ]);
+});
+
+test("the same ID in another settings directory is another conversation", async () => {
+  await shareA();
+  await delivered(1);
+  await observe(A, { type: "session.ended" });
+  await delivered(2);
+  await client.request("observe", {
+    observation: {
+      ...{ agent: "codex", sessionId: A, profile: "0123456789abcdef" },
+      event: { type: "session.started", source: "resume" },
+      occurredAt: new Date().toISOString(),
+    },
+  });
+  const { sessions } = await client.request("sessions", {});
+  expect(sessions).toHaveLength(2);
+  const other = sessions.find(({ profile }) => profile);
+  await run("track", `${A}@${other?.instanceId ?? ""}`);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(events()).toHaveLength(2);
 });
 
 test("logout deletes everything first, with or without a daemon", async () => {

@@ -85,6 +85,9 @@ type Grant = {
   runId: string;
   agent: AgentKind;
   sessionId: string;
+  profile?: string | undefined;
+  /** A session that was resumed needs a new permission. */
+  instanceId: string;
   account: string;
   /** Its owner also allows messages that it did not ask for. */
   prompts: boolean;
@@ -284,7 +287,11 @@ export class RemoteAnswers {
       await this.setConsent(account);
       // The session may have ended or changed while the server answered.
       const now = this.shared(registry, selector);
-      if (now.tracked !== before.tracked || now.runId !== before.runId)
+      if (
+        now.tracked !== before.tracked ||
+        now.runId !== before.runId ||
+        now.instanceId !== before.instanceId
+      )
         throw new TrackingError("not_shared");
       // Whoever tried again meanwhile shares one grant. A second one would
       // orphan the questions and messages of the first.
@@ -309,12 +316,13 @@ export class RemoteAnswers {
   /** The session, if its events reach the server. Anything else is refused. */
   private shared(registry: SessionRegistry, selector: SessionSelector) {
     const session = this.sharing.decorate(registry.get(selector));
-    const { tracking, sharing, agent, sessionId } = session;
+    const { tracking, sharing, agent, sessionId, profile, instanceId } =
+      session;
     if (!tracking?.active || sharing?.state !== "active")
       throw new TrackingError("not_shared");
     return {
       ...{ tracked: tracking.runId, runId: sharing.runId },
-      ...{ agent, sessionId },
+      ...{ agent, sessionId, profile, instanceId },
     };
   }
   private view = (registry: SessionRegistry, selector: SessionSelector) =>
@@ -403,12 +411,13 @@ export class RemoteAnswers {
   /** Decides at once whether a hook should wait. Never throws. */
   ask(
     registry: SessionRegistry,
-    { agent, sessionId, toolKey }: Observation,
+    observation: Observation,
     request: InterventionRequest,
   ): LocalResult<"ask"> {
     const no = { interventionId: null, waitMs: 0 };
+    const { agent, toolKey } = observation;
     try {
-      const { tracking } = registry.get({ agent, id: sessionId });
+      const { tracking } = registry.get(registry.selectorOf(observation));
       const grant = tracking?.active && this.grants.get(tracking.runId);
       if (!grant || isOffer(request.kind)) return no;
       const waitMs = this.options.waitMs ?? adapters[agent].waitMs;
@@ -536,12 +545,14 @@ export class RemoteAnswers {
    * The agent has the answer. What it does with it is a separate matter.
    * Returns the session if a message keeps it from finishing its turn.
    */
-  handed(id: string): Pick<Grant, "agent" | "sessionId"> | undefined {
+  handed(
+    id: string,
+  ): Pick<Observation, "agent" | "sessionId" | "profile"> | undefined {
     const grant = this.questions.get(id)?.grant;
     this.finish(id, { outcome: "handed_off" });
-    return this.continuing.delete(id) && grant
-      ? { agent: grant.agent, sessionId: grant.sessionId }
-      : undefined;
+    if (!this.continuing.delete(id) || !grant) return undefined;
+    const { agent, sessionId, profile } = grant;
+    return { agent, sessionId, ...(profile ? { profile } : {}) };
   }
 
   private closed({ id, status }: LinkClosed) {
@@ -633,9 +644,10 @@ export class RemoteAnswers {
   }
 
   /** The next message for a session whose hook can pass it on right now. */
-  next(registry: SessionRegistry, { agent, sessionId, hook }: Observation) {
+  next(registry: SessionRegistry, observation: Observation) {
+    const { hook } = observation;
     try {
-      const { tracking } = registry.get({ agent, id: sessionId });
+      const { tracking } = registry.get(registry.selectorOf(observation));
       const grant = tracking && this.grants.get(tracking.runId);
       const question = grant && this.held(grant)[0];
       if (!question || !this.begin(question)) return undefined;
@@ -815,9 +827,10 @@ export class RemoteAnswers {
       return;
     }
   }
-  private isIdle({ agent, sessionId, tracked }: Grant) {
+  private isIdle(grant: Grant) {
+    const { tracked } = grant;
     try {
-      const session = this.registry?.get({ agent, id: sessionId });
+      const session = this.registry?.get(this.registry.selectorOf(grant));
       return (
         session?.tracking?.runId === tracked &&
         ["idle", "interrupted"].includes(session.status)

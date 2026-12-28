@@ -8,8 +8,12 @@ import {
 } from "@matka/db";
 import {
   INGEST_VERSION,
+  MAX_KNOWN_RUNS,
+  trackingEndReasonSchema,
   type AgentStatus,
   type Change,
+  type ContinueRunRequest,
+  type ContinueRunResponse,
   type EndRunRequest,
   type EndRunResponse,
   type IngestRequest,
@@ -107,10 +111,16 @@ export class IngestionService {
     try {
       return await publish(this.db, this.signals, async (tx, tell) => {
         await lockAccess(tx, principal);
-        const answer = await this.store(tx, principal.deviceId, request);
-        // Nobody can answer a session that has ended.
-        const ended = request.events.at(-1)?.status === "ended";
-        const closed = ended
+        const { answer, fresh } = await this.store(
+          ...([tx, principal.deviceId, request] as const),
+        );
+        // Nobody can answer a session that has ended, and a process that
+        // went on with it knows nothing of what the one before had asked. An
+        // end that is only repeated must not touch what came after it.
+        const moved = fresh.some(
+          ({ type }) => type === "session.ended" || type === "tracking.resumed",
+        );
+        const closed = moved
           ? await cancelWaiting(
               tx,
               { runId: request.run.id },
@@ -118,8 +128,15 @@ export class IngestionService {
               "device",
             )
           : [];
-        if (ended) await models.cancelMessages(tx, { runId: request.run.id });
-        if (answer.status === "committed" && answer.accepted > 0)
+        if (moved) await models.cancelMessages(tx, { runId: request.run.id });
+        // Whoever allowed messages allowed them until that end, no longer.
+        if (fresh.some(({ type }) => type === "tracking.resumed"))
+          await models.setMessageConsent(
+            tx,
+            { userId: principal.userId, sessionId: request.run.id },
+            false,
+          );
+        if (fresh.length)
           tell(...runChanges(principal, request.run.id, closed));
         return answer;
       });
@@ -138,6 +155,14 @@ export class IngestionService {
       await lockAccess(tx, principal);
       const run = { deviceId: principal.deviceId, runId };
       const end = { endedAt: new Date(endedAt), reason };
+      // From before the run went on, so it only took very long to get here.
+      const resumedAt = await models.lastResumption(tx, runId);
+      if (
+        resumedAt &&
+        resumedAt > end.endedAt &&
+        (await models.hasRun(tx, run))
+      )
+        return { status: "ended" };
       const found = await models.endRunTracking(tx, run, end);
       if (!found) return { status: "unknown" };
       const why = reason === "session_ended" ? reason : "sharing_ended";
@@ -148,11 +173,63 @@ export class IngestionService {
     });
   }
 
+  /**
+   * The one run of a conversation, for its machine to go on with. It is closed
+   * first, so nothing that is still under way for it can be stored any more.
+   */
+  continueRun(
+    principal: DevicePrincipal,
+    { agent, agentSessionId, runId }: ContinueRunRequest,
+  ): Promise<ContinueRunResponse> {
+    return publish(this.db, this.signals, async (tx, tell) => {
+      await lockAccess(tx, principal);
+      const { deviceId } = principal;
+      const all = await models.listConversationRuns(
+        tx,
+        { deviceId, agent, agentSessionId },
+        MAX_KNOWN_RUNS,
+      );
+      const [row, ...others] = runId
+        ? all.filter(({ id }) => id === runId)
+        : all;
+      if (!row) return { status: "none" };
+      if (others.length)
+        return {
+          status: "several",
+          runs: [row, ...others].map(({ id, startedAt, lastEventAt }) => ({
+            runId: id,
+            startedAt: startedAt.toISOString(),
+            lastEventAt: lastEventAt.toISOString(),
+          })),
+        };
+      const reason = row.status === "ended" ? "session_ended" : "resumed";
+      const run = { deviceId, runId: row.id };
+      if (!row.trackingEndedAt) {
+        const end = { endedAt: row.lastEventAt, reason };
+        await models.endRunTracking(tx, run, end);
+        const closed = await cancelWaiting(
+          ...([tx, { runId: row.id }, "session_ended", "device"] as const),
+        );
+        await models.cancelMessages(tx, { runId: row.id });
+        tell(...runChanges(principal, row.id, closed));
+      }
+      return {
+        status: "found",
+        runId: row.id,
+        startedAt: row.startedAt.toISOString(),
+        lastSeq: String(await models.lastEventSeq(tx, row.id)),
+        lastEventAt: row.lastEventAt.toISOString(),
+        endReason:
+          trackingEndReasonSchema.safeParse(row.endReason).data ?? reason,
+      };
+    });
+  }
+
   private async store(
     tx: DatabaseExecutor,
     deviceId: string,
     request: IngestRequest,
-  ): Promise<IngestResponse> {
+  ): Promise<{ answer: IngestResponse; fresh: readonly NewRow[] }> {
     const { run, events } = request;
     const rows = events.map((event) => toRow(run.id, event));
     const target = { deviceId, runId: run.id };
@@ -181,10 +258,13 @@ export class IngestionService {
       await this.append(tx, deviceId, request, fresh, stored);
     }
     return {
-      status: "committed",
-      committedSeq: String(rows.at(-1)?.seq),
-      accepted: fresh.length,
-      duplicates: repeated.length,
+      fresh,
+      answer: {
+        status: "committed",
+        committedSeq: String(rows.at(-1)?.seq),
+        accepted: fresh.length,
+        duplicates: repeated.length,
+      },
     };
   }
 
@@ -197,14 +277,16 @@ export class IngestionService {
     stored: SessionRow | undefined,
   ) {
     const added = events.slice(-fresh.length);
-    const ending = added.findIndex(({ status }) => status === "ended");
-    // Nothing may follow the end, whether it was stored earlier or comes here.
-    if (
-      stored?.trackingEndedAt ||
-      stored?.status === "ended" ||
-      (ending !== -1 && ending < added.length - 1)
-    )
-      throw conflict("run_closed");
+    // Only the same conversation going on may follow the end, whether that
+    // was stored earlier or comes here.
+    let closed =
+      stored !== undefined &&
+      (stored.trackingEndedAt !== null || stored.status === "ended");
+    for (const { status, event } of added) {
+      if (closed && event.type !== "tracking.resumed")
+        throw conflict("run_closed");
+      closed = status === "ended";
+    }
     const status = projected[added.at(-1)?.status ?? "unknown"];
     const lastEventAt = new Date(
       Math.max(...fresh.map(({ occurredAt }) => occurredAt.getTime())),
@@ -226,6 +308,7 @@ export class IngestionService {
       { deviceId, runId: run.id },
       {
         ...{ status, lastEventAt },
+        reopened: added.some(({ event }) => event.type === "tracking.resumed"),
         endedAt: status === "ended" ? fresh.at(-1)?.occurredAt : undefined,
       },
     );

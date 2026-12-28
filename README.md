@@ -41,6 +41,7 @@ Run `pnpm dev:cli` from the root. With the built `matka` executable on your path
 | `/daemon`    | `matka daemon [status\|stop]` | Receive agent events, check or stop that    |
 | `/detach`    | `matka --detach`              | Keep the daemon in the background           |
 | `/run`       | `matka run claude`            | Start an agent that needs no terminal       |
+| `/resume`    | `matka resume claude <ID>`    | Go on with an earlier session               |
 | `/attach`    | `matka attach <run>`          | Open it again                               |
 | `/stop`      | `matka stop <run>`            | End it                                      |
 | `/logs`      | `matka logs [run]`            | Output that is kept of a run                |

@@ -39,7 +39,22 @@ In interactive mode, `/share` shows the same information and asks. Nothing is pr
 
 **Events that can still be delivered are never deleted because of their age.** They wait until PostgreSQL has them, also for months without a connection. Only you delete them, as in the first two rows. What the server refuses for good can never be delivered. It is kept with the reason for 7 days, takes no space from other events, and is not sent again.
 
-Sharing never resumes by itself. Sharing again starts a new run without the events in between. Events the server already has stay there when you stop sharing.
+Events the server already has stay there when you stop sharing.
+
+### When it goes on
+
+A conversation has one entry in the dashboard, however often it is resumed. Its ID, start and history stay, and the numbering goes on. The first event after a gap is `tracking.resumed`. It says since when Matka saw nothing, and why. Nothing is filled in afterwards.
+
+| What you do                                                                                                      | Sharing                                                        |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Track the session again, or resume it [with Matka](managed-runs.md#resume), after it ended or the daemon stopped | Goes on at once, also offline. The command says so             |
+| The same after `unshare`, `untrack`, `logout` or pairing again                                                   | Stays off until `matka share`, which goes on in the same entry |
+| Resume it in the agent and do nothing else                                                                       | Nothing is tracked or sent                                     |
+
+- Remote answers, messages from other agents and terminal output are never switched on again by this. Each needs a new choice. An agent that you gave access to this one session [over MCP](mcp.md) keeps it until you remove it.
+- After a withdrawal only the server knows what it has. `matka share` therefore needs a connection then, and says so if there is none.
+- Versions before this one made a new entry each time. If there are several, `matka share` lists them and you choose one. Nothing is merged, moved or guessed.
+- Update the server before the command line. An older server refuses the new event.
 
 `matka status` and `matka doctor` show whether delivery works, how many events wait and for how long, the last confirmation, and runs the server refused.
 
@@ -66,8 +81,8 @@ hook ─► daemon ─► outbox.db ─► uploader ══ the machine's connect
 | ---------------- | ------------------------------------------------------------- |
 | Agent session ID | Chosen by the agent. Stays the same when a session is resumed |
 | Instance         | One opening of that session, as the daemon saw it             |
-| Tracking run     | One local activation. Never leaves the machine                |
-| Shared run       | One activation of sharing. `sessions.id` in the database      |
+| Tracking run     | What is tracked of it locally. Never leaves the machine       |
+| Shared run       | The shared conversation. `sessions.id` in the database        |
 | Event ID, `seq`  | `seq` counts from 1 within a shared run, without gaps         |
 
 The device and its owner come from the credential, never from the body. `seq` is decimal text in JSON, because PostgreSQL's `bigint` does not fit in a JSON number.
@@ -136,7 +151,7 @@ node --env-file=.env apps/server/test/live/cloud-lab.ts claude
 node --env-file=.env apps/server/test/live/cloud-lab.ts codex
 ```
 
-Two sessions read, write and test in the same directory at the same time, and one is shared. The script compares the hooks that the lab saw, the local journal, the requests and the rows. It also cuts the network once and resumes the session at the end. `--record` replaces the evidence for [Claude Code](../scripts/agent-probe/fixtures/claude/evidence-cloud.json) and [Codex](../scripts/agent-probe/fixtures/codex/evidence-cloud.json).
+Two sessions read, write and test in the same directory at the same time, and one is shared. The script compares the hooks that the lab saw, the local journal, the requests and the rows. It also cuts the network once, and resumes the session twice, the second time with a new daemon. `--record` replaces the evidence for [Claude Code](../scripts/agent-probe/fixtures/claude/evidence-cloud.json) and [Codex](../scripts/agent-probe/fixtures/codex/evidence-cloud.json).
 
 ## Known limits
 

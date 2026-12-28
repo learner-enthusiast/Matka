@@ -74,8 +74,8 @@ export class TerminalLogs {
     return this.options.link !== undefined;
   }
   /** False when its output is not kept, so there is nothing to send. */
-  agree(consent: Parameters<LogStore["agree"]>[0]): boolean {
-    return this.attempt((store) => store.agree(consent)) ?? false;
+  agree(consent: Parameters<LogStore["agree"]>[0]) {
+    return this.attempt((store) => store.agree(consent)) ?? "not_kept";
   }
   wake() {
     this.attempt(() => {

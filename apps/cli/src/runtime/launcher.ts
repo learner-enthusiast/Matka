@@ -32,17 +32,27 @@ export async function runManaged(args: readonly string[]): Promise<number> {
   if (!home || !program || !z.uuid().safeParse(id).success || !id) return 2;
   const runs = new Runs(home);
   if (!runs.running(id)) return 2;
+  const own = runs.get(id);
   const env: NodeJS.ProcessEnv = { ...process.env, MATKA_RUN: id };
   for (const name of Object.values(captureVariables))
     Reflect.deleteProperty(env, name);
   process.stdout.on("resize", () => {
     noteSize(home, id);
   });
-  const code = await new Promise<number>((resolve) => {
-    const agent = spawn(program, rest, {
-      stdio: "inherit",
-      env,
-    });
+  const code = await runHere(program, rest, { env });
+  if (own) runs.ended(own, code);
+  runs.close();
+  return code;
+}
+
+/** Runs an agent on this terminal. Returns how it ended. */
+export function runHere(
+  program: string,
+  args: readonly string[],
+  options: { env: NodeJS.ProcessEnv; cwd?: string },
+) {
+  return new Promise<number>((resolve) => {
+    const agent = spawn(program, args, { ...options, stdio: "inherit" });
     let timer: NodeJS.Timeout | undefined;
     const pass = (signal: NodeJS.Signals) => () => {
       agent.kill(signal);
@@ -61,7 +71,4 @@ export async function runManaged(args: readonly string[]): Promise<number> {
       resolve(status ?? 128 + (signal ? constants.signals[signal] : 0));
     });
   });
-  runs.ended(id, code);
-  runs.close();
-  return code;
 }

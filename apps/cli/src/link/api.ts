@@ -5,6 +5,8 @@ import {
   type Batch,
   type BatchReply,
   type BatchStatus,
+  type ContinueRunRequest,
+  type ContinueRunResponse,
   type IngestRequest,
   type IngestResponse,
 } from "@matka/protocol";
@@ -16,7 +18,13 @@ import type { DeviceLink } from "./connection.ts";
 export type DaemonApi = Pick<
   Api,
   "ingest" | "endRun" | "remote" | "register" | "report"
->;
+> & {
+  continueRun: (
+    token: string,
+    body: ContinueRunRequest,
+    signal: AbortSignal,
+  ) => Promise<ContinueRunResponse>;
+};
 
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -163,6 +171,10 @@ export const linkApi =
       async endRun(token, body, signal) {
         check(token);
         return link.call("end_run", body, signal);
+      },
+      async continueRun(token, body, signal) {
+        check(token);
+        return link.call("continue_run", body, signal);
       },
       async remote(token, body, signal) {
         check(token);

@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { batchReplySchema, batchRequestSchema } from "./batch.ts";
 import { decideInputSchema } from "./dashboard.ts";
-import { endRunRequestSchema, endRunResponseSchema } from "./ingestion.ts";
+import {
+  continueRunRequestSchema,
+  continueRunResponseSchema,
+  endRunRequestSchema,
+  endRunResponseSchema,
+} from "./ingestion.ts";
 import {
   interventionDecisionSchema,
   MAX_OPEN_INTERVENTIONS,
@@ -43,6 +48,10 @@ export const linkCalls = {
   /** What became of a command: received, applied, refused or unknown. */
   report: { body: reportRequestSchema, result: reportResponseSchema },
   end_run: { body: endRunRequestSchema, result: endRunResponseSchema },
+  continue_run: {
+    body: continueRunRequestSchema,
+    result: continueRunResponseSchema,
+  },
 } as const;
 export type LinkCall = keyof typeof linkCalls;
 export type LinkBody<T extends LinkCall> = z.infer<
@@ -66,6 +75,7 @@ export const linkRequestSchema = z.discriminatedUnion("call", [
   call("register", linkCalls.register.body),
   call("report", linkCalls.report.body),
   call("end_run", linkCalls.end_run.body),
+  call("continue_run", linkCalls.continue_run.body),
 ]);
 export type LinkRequest = z.infer<typeof linkRequestSchema>;
 
@@ -99,7 +109,7 @@ export const commandSchema = z.object({
   /** Of this attempt. */
   deliveryId: z.uuid(),
   deviceId: z.uuid(),
-  /** The shared run. A session that was resumed has another one. */
+  /** The shared run. It stays the same when the session is resumed. */
   runId: z.uuid(),
   issuedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),

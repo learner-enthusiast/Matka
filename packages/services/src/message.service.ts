@@ -45,7 +45,7 @@ const digest = (sessionId: string, text: string) =>
 /**
  * A mailbox for each run whose owner allows messages. A message waits until
  * the session's side fetches it. Nothing here types into an agent, wakes one
- * or passes a message on to a later run. Locks are taken in the order
+ * or keeps a message for when its session is resumed. Locks are taken in the order
  * connection, device, session, message.
  */
 export class MessageService {

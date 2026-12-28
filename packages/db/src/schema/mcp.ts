@@ -100,7 +100,7 @@ export const mcpAssignments = pgTable(
   ],
 );
 
-/** A person lets one run receive messages. Never carried to another run. */
+/** A person lets one run receive messages, until that is resumed. */
 export const sessionMessageConsents = pgTable("session_message_consents", {
   sessionId: uuid("session_id")
     .primaryKey()

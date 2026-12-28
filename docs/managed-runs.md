@@ -12,6 +12,7 @@ It needs [tmux](https://github.com/tmux/tmux/wiki) 3.2 or later, which `npm inst
 | `matka --detach`                       | Keeps the daemon running in the background                        |
 | `matka run claude`, `matka run codex`  | Starts an agent in this folder and opens it                       |
 | `matka run claude --detach "a prompt"` | Starts it without opening it                                      |
+| `matka resume claude <session ID>`     | [Goes on](#resume) with an earlier session, also with `codex`     |
 | `matka sessions`                       | Lists sessions, with the run they belong to                       |
 | `matka attach <run>`                   | Opens a run again, from any terminal                              |
 | `matka stop <run> --yes`               | Ends that agent and nothing else                                  |
@@ -32,6 +33,31 @@ The session is tracked once the agent's own `SessionStart` hook has named the ru
 
 `/clear` and `/resume` inside the agent begin a new session of the same run, which is tracked anew. Codex does not report that the previous one ended, so Matka closes it when the next one starts. For Claude Code, a start that reaches the daemon before the end of the previous session stays untracked. Track it by hand.
 
+## Resume
+
+`matka resume claude <session ID>` and `matka resume codex <session ID>` go on with a conversation that the agent has on this computer. They use the agent's own way to do that, `claude --resume` and `codex resume`, in the folder the conversation belongs to. No copy is made and no text is replayed.
+
+| Command                             | Where the agent runs                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `matka resume claude <ID>`          | In a managed run, which opens                                                                            |
+| `matka resume claude <ID> --detach` | In a managed run in the background                                                                       |
+| `matka resume claude <ID> --manual` | In this terminal, without tmux. Ends with it. Needs a running daemon, in a terminal or in the background |
+
+- The ID is the agent's own, in full. `matka sessions` shows only its end. Claude Code and Codex print the whole ID when you leave them.
+- This is a choice to track the session. It is tracked once the agent's hook has confirmed that it is this one. Codex does that with the first prompt.
+- What was tracked before goes on: the same entry, the same run, the same numbering, with a [mark for the gap](event-ingestion.md#when-it-goes-on). A session that was never tracked begins now. Its earlier conversation is not read.
+- `--keep-output` keeps what it prints, as for `matka run`. Without it nothing is kept, even if it was before.
+- You can also resume in the agent itself, then type `/matka start` or `$matka start`. The result is the same.
+
+Nothing is started if the ID is unknown, belongs to the other agent or to another settings directory (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), or if its folder is gone. If the session is open in a managed run, that one is opened instead of a second one. If Claude Code has it open elsewhere, Matka names the process.
+
+Known limits:
+
+- Codex tells nobody that a conversation is open in another terminal while it is idle. A second terminal then shows the same conversation, not a copy.
+- Codex runs the hooks of all terminals in one local server, with the environment of the first. Matka therefore recognises a resumed Codex session by its ID. If you use `/resume` in a Codex that you started without Matka while a managed one is running, the hook can name the managed run. Matka then tracks that session as part of it. Untrack it if you do not want that.
+- Codex reports the end of a session late, up to 30 minutes after you leave it. Until then it is listed as idle, and a daemon in a terminal does not give way by itself.
+- The earlier conversation is not imported into the dashboard. The agents' files are [not a stable interface](terminal-output.md), and Matka sends no prompts or answers. Codex does offer a way to read a conversation (`thread/read`), so an import with its own consent is possible later.
+
 ## One daemon
 
 There is one daemon for each Matka directory. It belongs either to a terminal or to the background.
@@ -47,7 +73,7 @@ matka run ──► private tmux ──► matka managed ──► agent ── 
 
 - Every run has a tmux server of its own, with a socket in `~/.matka/run/t` (folder 0700). Matka never reads your tmux settings or touches your servers.
 - Arguments go to the agent as they are, without a shell. The folder is inherited, because tmux would expand special characters in a path. The agent gets the environment of the terminal that started it.
-- `~/.matka/runs.db` holds the ID, agent, times, exit code and session ID of each run for a day after it ended. It does not hold arguments, folders or output. What an agent prints is kept only if you [ask for it](terminal-output.md).
+- `~/.matka/runs.db` holds the ID, agent, times, exit code and session ID of each run. That is kept for a day after it ended, or for 90 days if its session is known, so that `matka resume` can go on in the same run. It does not hold arguments, folders or output. What an agent prints is kept only if you [ask for it](terminal-output.md).
 - A killed agent sends no hook. Its launcher saw it end, so the daemon closes the session within about 2 seconds.
 - The agent's permissions, sandbox and trust questions are unchanged. You answer them in the agent.
 
@@ -70,6 +96,8 @@ pnpm --filter @matka/agent-probe lab claude slowManagedRun   # the real agent, a
 ```
 
 `slowInterface` types into the real interfaces, in a disposable home: a prompt, `/clear`, `/resume`, and work over a real SSH connection that is then killed. It needs an SSH server. If tmux or that is not installed, put a folder that contains `bin/tmux` in `LAB_TMUX`, and one with the server in `LAB_SSH`.
+
+`slowResume` does everything from [Resume](#resume) in the real interfaces, in terminals of their own.
 
 The first suite uses real tmux and a script in place of the agent. `slowManagedRun` uses the real agents in their headless modes.
 

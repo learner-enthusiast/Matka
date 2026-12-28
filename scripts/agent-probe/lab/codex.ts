@@ -26,10 +26,22 @@ import {
   type CodexOptions as Options,
   type Transport,
 } from "./codex-client.ts";
-import { interfaceRun } from "./interface.ts";
+import { interfaceRun, type Terminal } from "./interface.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
+import { resumeRun } from "./resume.ts";
+
+/** Answers what the agent asks at its first start, as a person would. */
+const codexSettlesIn = async (terminal: Terminal) => {
+  await terminal.shows("Hooks need review");
+  terminal.key("2");
+  await terminal.shows(/› 2\. Trust all/u);
+  terminal.key("Enter");
+  await terminal.shows("Use existing model");
+  terminal.key("2");
+  await terminal.shows("Ask Codex to do anything");
+};
 
 const collected: HookRecord[] = [];
 function script({ marker, results, tools }: ModelRequest): Step {
@@ -272,6 +284,18 @@ await runLab(
      * The same commands as managed policy, because a review needs a person.
      * This proves the commands and the daemon, not the review.
      */
+    /** Needs tmux, on the PATH or in LAB_TMUX. */
+    async slowResume() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, hooks: "none" } as const;
+      Object.assign(matka.env, configure(bench, options).env);
+      return resumeRun({
+        ...{ bench, matka, agent: "codex", reply: /• (?:ok|title)/u },
+        words: { start: "$matka start", quit: "/quit" },
+        settleIn: codexSettlesIn,
+      });
+    },
     /**
      * Needs tmux and an SSH server, in the system or LAB_TMUX and LAB_SSH.
      * Uses the hooks as setup installed them, trusted on Codex's own screen.
@@ -284,15 +308,7 @@ await runLab(
       return interfaceRun({
         ...{ bench, matka, agent: "codex", reply: /• (?:ok|title)/u },
         words: { status: "$matka status", quit: "/quit" },
-        settleIn: async (terminal) => {
-          await terminal.shows("Hooks need review");
-          terminal.key("2");
-          await terminal.shows(/› 2\. Trust all/u);
-          terminal.key("Enter");
-          await terminal.shows("Use existing model");
-          terminal.key("2");
-          await terminal.shows("Ask Codex to do anything");
-        },
+        settleIn: codexSettlesIn,
       });
     },
     /** Needs tmux, on the PATH or in LAB_TMUX. */

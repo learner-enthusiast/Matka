@@ -24,6 +24,8 @@ const { end, findTmux, host, isAlive, socketFor } = (await import(
   dist("runtime/tmux.js")
 )) as typeof import("../../../../../apps/cli/src/runtime/tmux.ts");
 
+type ManagedRun = Parameters<InstanceType<typeof Runs>["ended"]>[0];
+
 const some = <T extends string>(...values: T[]) => fc.constantFrom(...values);
 const index = (max: number) => fc.nat({ max });
 const agent = some("claude_code", "codex");
@@ -68,10 +70,16 @@ const identity = fc.record({
         }),
       },
       {
+        weight: 4,
+        arbitrary: fc.record({
+          ...{ do: some("resume"), agent, by: index(2), session: index(3) },
+        }),
+      },
+      {
         weight: 1,
         arbitrary: fc.record({
           do: some("wait"),
-          hours: fc.constantFrom(1, 23, 24, 25),
+          hours: fc.constantFrom(1, 23, 24, 25, 2_159, 2_161),
         }),
       },
       {
@@ -118,6 +126,8 @@ type Model = {
   exitCode: number | null;
   session: string | null;
   open: boolean;
+  /** Started to resume its session, which has not confirmed that yet. */
+  expected: boolean;
   generation: number;
 };
 const HOUR = 3_600_000;
@@ -142,13 +152,33 @@ function identityScenario({ steps }: Of<typeof identity>, home: string) {
   ) =>
     at(by).bind({
       ...{ agent: kind, sessionId, event },
+      // Never before the start of a run, whose clock may be a little ahead.
+      occurredAt: new Date(now + 60_000).toISOString(),
       ...(managedRun === undefined ? {} : { managedRun }),
     } as unknown as Observation);
   /** The rules of docs/architecture for a claim, in the order of the text. */
   function claim(run: Model, agent: AgentKind, session: string, event: string) {
+    // All terminals of Codex share the hooks of the first one's server.
+    const own =
+      agent === "codex"
+        ? runs.find(
+            (one) =>
+              one.agent === agent &&
+              one.state === "running" &&
+              (one.open || one.expected) &&
+              one.session === session,
+          )
+        : undefined;
+    run = own ?? run;
     if (run.state !== "running" || run.agent !== agent) return "refused";
     const starts = event !== "other" && event !== "ended";
     const isItsOwn = run.session === session;
+    if (run.expected) {
+      if (event !== "resume" || !isItsOwn) return "refused";
+      Object.assign(run, { expected: false, open: true });
+      run.generation++;
+      return "resumed";
+    }
     if (isItsOwn && run.open) {
       if (event === "ended") run.open = false;
       return "known";
@@ -166,8 +196,9 @@ function identityScenario({ steps }: Of<typeof identity>, home: string) {
       const run = "run" in step ? runs[step.run % runs.length] : undefined;
       if (step.do === "create" && "agent" in step) {
         runs = runs.filter(
-          ({ state, endedAt }) =>
-            state !== "ended" || endedAt >= now - 24 * HOUR,
+          ({ state, endedAt, session }) =>
+            state !== "ended" ||
+            endedAt >= now - (session === null ? 24 : 90 * 24) * HOUR,
         );
         const made = at(step.by).create(step.agent);
         same([made.state, made.agent], ["starting", step.agent], "A new run");
@@ -175,7 +206,7 @@ function identityScenario({ steps }: Of<typeof identity>, home: string) {
         runs.push({
           ...{ id: made.id, agent: step.agent, state: "starting" },
           ...{ startedAt: now, endedAt: 0, exitCode: null },
-          ...{ session: null, open: false, generation: 0 },
+          ...{ session: null, open: false, expected: false, generation: 0 },
         });
       } else if (step.do === "wait" && "hours" in step)
         now += step.hours * HOUR;
@@ -218,11 +249,65 @@ function identityScenario({ steps }: Of<typeof identity>, home: string) {
           "Started once, and never after it was stopped",
         );
         if (run.state === "starting") run.state = "running";
+      } else if (step.do === "resume" && "session" in step && "agent" in step) {
+        const { agent } = step;
+        const session = `s${String(step.session)}`;
+        const alike = runs.filter(
+          (one) => one.agent === agent && one.session === session,
+        );
+        const live = alike.filter(
+          ({ state, open, expected }) =>
+            state !== "ended" && (open || expected),
+        );
+        const { run: made, isLive } = at(step.by).resume({
+          ...{ agent, sessionId: session },
+        });
+        same(isLive, live.length > 0, "One that is open is not started again");
+        if (isLive) {
+          check(
+            live.some(({ id }) => id === made.id),
+            "Another run is open",
+          );
+          continue;
+        }
+        const known = alike
+          .filter(({ state }) => state === "ended")
+          .sort((a, b) => b.startedAt - a.startedAt);
+        const newest = known.filter(
+          ({ startedAt }) => startedAt === known[0]?.startedAt,
+        );
+        let mine = newest.find(({ id }) => id === made.id);
+        if (known.length) check(mine !== undefined, "It has another run now");
+        else {
+          // Making a new one also forgets what is very old.
+          runs = runs.filter(
+            ({ state, endedAt, session: of }) =>
+              state !== "ended" ||
+              endedAt >= now - (of === null ? 24 : 90 * 24) * HOUR,
+          );
+          mine = {
+            ...{ id: made.id, agent, state: "starting", startedAt: 0 },
+            ...{ endedAt: 0, exitCode: null, session, open: false },
+            ...{ expected: true, generation: 0 },
+          };
+          runs.push(mine);
+        }
+        check(made.startedAt >= now, "A start that looks like the one before");
+        if (mine)
+          Object.assign(mine, {
+            ...{ state: "starting", startedAt: made.startedAt, session },
+            ...{ exitCode: null, open: false, expected: true },
+          });
       } else if (run && step.do === "end" && "code" in step) {
-        at(step.by).ended(run.id, step.code);
+        // A launcher from before the last start has nothing to say any more.
+        const old = { ...at(step.by).get(run.id), id: run.id } as ManagedRun;
+        at(step.by).ended({ ...old, startedAt: run.startedAt - 1 }, 99);
+        same(at(step.by).get(run.id)?.state, run.state, "An old launcher");
+        at(step.by).ended(old, step.code);
         if (run.state !== "ended")
           Object.assign(run, {
             ...{ state: "ended", endedAt: now, exitCode: step.code },
+            expected: false,
           });
       } else if (run && step.do === "hook" && "event" in step) {
         const other = run.agent === "codex" ? "claude_code" : "codex";
@@ -269,7 +354,7 @@ function identityScenario({ steps }: Of<typeof identity>, home: string) {
                 one.agent === agent &&
                 one.session === session,
             );
-            const found = user.of(agent, session)?.id;
+            const found = user.of({ agent, sessionId: session })?.id;
             if (live.length)
               check(
                 live.some(({ id }) => id === found),

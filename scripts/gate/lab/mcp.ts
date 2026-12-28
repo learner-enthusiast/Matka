@@ -708,8 +708,8 @@ try {
     async () => {
       const target = await ask(c, "restart");
       await site.restart();
-      const { data } = await actor.ask("approve_input", target);
-      equal(data?.["status"], "recorded");
+      const { data, error } = await actor.ask("approve_input", target);
+      equal(data?.["status"] ?? error, "recorded");
       await until("file", () => c.world.made("restart"));
       equal((await reader.ask("list_sessions")).error, undefined);
       return { answered: await who(target.inputId) };
@@ -752,35 +752,44 @@ try {
     },
   );
   await journey(
-    "a message does not move on to the next run after a daemon restart",
+    "no message and no permission outlives a daemon restart",
     async () => {
       const setConsent = (sessionId: string) =>
         bob.api.messages.setConsent.mutate({ sessionId, enabled: true });
-      await setConsent(foreign.runId);
+      const { runId } = foreign;
+      await setConsent(runId);
       const text = sentinel();
-      const post = (sessionId: string, idempotencyKey: string) =>
+      const post = (idempotencyKey: string) =>
         stranger.ask("send_message", {
-          ...{ sessionId, text, idempotencyKey },
+          ...{ sessionId: runId, text, idempotencyKey },
         });
-      equal((await post(foreign.runId, "old")).error, undefined);
+      equal((await post("old")).error, undefined);
       await three.call("stopDaemon", { signal: "SIGKILL" });
       await three.call("startDaemon");
       // The new daemon knows a session once it does something.
       await three.turn(foreign.name, "LAB:plain");
       await three.consent(foreign.id, "remote");
-      const next = await until("next run", async () =>
-        (
-          await db
-            .select()
-            .from(sessions)
-            .where(eq(sessions.agentSessionId, foreign.id))
-        ).find(({ id }) => id !== foreign.runId),
+      const all = () =>
+        db
+          .select()
+          .from(sessions)
+          .where(eq(sessions.agentSessionId, foreign.id));
+      await until("the run to go on", async () =>
+        (await all()).every(({ trackingEndedAt }) => trackingEndedAt === null),
       );
       ok(!(await three.matka("messages", foreign.id)).includes(text));
-      const { error } = await post(next.id, "new");
-      ok(["CONFLICT", "NOT_FOUND"].includes(error ?? ""), error);
-      await setConsent(next.id);
-      return { runs: 2, newRun: error };
+      const error = await until(
+        "the permission to end",
+        async () => (await post("new")).error,
+      );
+      ok(["CONFLICT", "NOT_FOUND"].includes(error), error);
+      const rows = await all();
+      deepStrictEqual(
+        rows.map(({ id }) => id),
+        [runId],
+      );
+      await setConsent(runId);
+      return { runs: rows.length, withoutPermission: error };
     },
   );
   await journey("the owner sees what the agents did", async () => {
