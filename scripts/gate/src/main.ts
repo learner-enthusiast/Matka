@@ -12,7 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { families as core, mcpFamilies } from "./families/index.ts";
+import {
+  extensionFamilies,
+  families as core,
+  mcpFamilies,
+} from "./families/index.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { startPostgres } from "./postgres.ts";
 
@@ -28,7 +32,7 @@ const { values } = parseArgs({
     "max-attempts": { type: "string", default: "1000000" },
     parallel: { type: "string", default: "4" },
     family: { type: "string", multiple: true },
-    /** The core gate, or the one for MCP. Each counts for itself. */
+    /** One of `gates` below. Each counts for itself. */
     gate: { type: "string", default: "core" },
     out: { type: "string" },
     resume: { type: "boolean", default: false },
@@ -42,9 +46,18 @@ const number = (name: string, text: string, least: number, most: number) => {
     );
   return value;
 };
-if (!["core", "mcp"].includes(values.gate))
-  throw new Error("--gate must be core or mcp");
-const families = values.gate === "mcp" ? mcpFamilies : core;
+const gates: Record<
+  string,
+  { families: typeof core; report: string } | undefined
+> = {
+  core: { families: core, report: "campaign" },
+  mcp: { families: mcpFamilies, report: "mcp-campaign" },
+  extension: { families: extensionFamilies, report: "extension-campaign" },
+};
+const gate = gates[values.gate];
+if (!gate)
+  throw new Error("--gate must be one of " + Object.keys(gates).join(", "));
+const { families } = gate;
 const batchSize = number("batch-size", values["batch-size"], 1, 500);
 const target = number("max-scenarios", values["max-scenarios"], 1, 1_000_000);
 const maxAttempts = number(
@@ -56,11 +69,7 @@ const maxAttempts = number(
 const parallel = number("parallel", values.parallel, 1, 6);
 const root = resolve(import.meta.dirname, "../../..");
 const out = resolve(
-  values.out ??
-    join(
-      root,
-      `docs/testing/results/${values.gate === "mcp" ? "mcp-campaign" : "campaign"}.json`,
-    ),
+  values.out ?? join(root, `docs/testing/results/${gate.report}.json`),
 );
 const chosen = families.filter(
   ({ id }) => !values.family || values.family.includes(id),

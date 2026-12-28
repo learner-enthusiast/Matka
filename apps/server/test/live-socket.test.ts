@@ -31,12 +31,13 @@ it("a slow page that closes with much unread does not stop the server", async ()
       },
       // More than the system keeps for a connection, so it stays unread here.
       terminal: {
+        isThere: () => Promise.resolve(true),
         read: () =>
           Promise.resolve({ items: [], more: false, x: "x".repeat(2 ** 25) }),
       },
       webOrigins: [],
     } as unknown as Parameters<typeof attachLiveSocket>[1],
-    createLogger({ level: "silent" }),
+    createLogger({ service: "test", level: "error" }),
   );
   await once(server.listen(0, "127.0.0.1"), "listening");
   const { port } = server.address() as AddressInfo;

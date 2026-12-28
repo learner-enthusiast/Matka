@@ -1,8 +1,10 @@
 import type { Family } from "../family.ts";
 import { api } from "./api.ts";
 import { delivery } from "./delivery.ts";
+import { lifetime } from "./extension/lifetime.ts";
 import { output } from "./extension/output.ts";
 import { prompts } from "./extension/prompts.ts";
+import { queue } from "./extension/queue.ts";
 import { runs } from "./extension/runs.ts";
 import { upgrade } from "./extension/upgrade.ts";
 import { mcpBrowser } from "./mcp/browser.ts";
@@ -27,7 +29,9 @@ export const mcpFamilies: readonly Family[] = [
 export const extensionFamilies: readonly Family[] = [
   runs,
   output,
+  queue,
   upgrade,
+  lifetime,
   prompts,
 ];
 export const allFamilies = [...families, ...mcpFamilies, ...extensionFamilies];

@@ -54,8 +54,8 @@ export class Signals {
   readonly source = randomUUID();
   readonly users = new Topic<Signal>();
   readonly devices = new Topic<DeviceNotice>();
-  /** By session. */
-  readonly terminals = new Topic<"stored" | "deleted">();
+  /** By session. After `missed`, either of the others may have happened. */
+  readonly terminals = new Topic<"stored" | "deleted" | "missed">();
   /** Machines that are connected to this process. */
   readonly online = new Set<string>();
 
@@ -82,7 +82,7 @@ export class Signals {
   /** Something may have been missed, so everyone reads again. */
   missed() {
     this.users.emitAll({ type: "ready" });
-    this.terminals.emitAll("stored");
+    this.terminals.emitAll("missed");
   }
 }
 

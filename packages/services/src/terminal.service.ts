@@ -60,6 +60,23 @@ export class TerminalService {
     };
   }
 
+  /**
+   * Whether the output that a reader has got up to here still exists. Someone
+   * who was away while it was deleted would show it for ever.
+   */
+  async isThere(
+    reader: Reader,
+    { sessionId, cursor }: { sessionId: string; cursor: string },
+  ): Promise<boolean> {
+    if (cursor === OUTPUT_START) return true;
+    const seq = decodeSequence(cursor);
+    if (seq === undefined) return false;
+    const [row] = await models.listTerminalEntries(this.db, reader, sessionId, {
+      ...{ after: seq - 1n, limit: 1 },
+    });
+    return row?.seq === seq && !readEntry(row.content).removed;
+  }
+
   /** The same page as words, short enough for a model. */
   async log(reader: Reader, input: TerminalInput): Promise<SessionLog> {
     const { items, more } = await this.read(reader, input);

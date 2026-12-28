@@ -44,7 +44,7 @@ type Limits = { [K in keyof typeof liveLimits]: number };
 
 type Services = {
   tickets: Pick<LiveTickets, "redeem">;
-  terminal: Pick<TerminalService, "read">;
+  terminal: Pick<TerminalService, "read" | "isThere">;
   signals: Pick<Signals, "users" | "terminals">;
   webOrigins: readonly string[];
 };
@@ -159,6 +159,8 @@ export function attachLiveSocket(
       let cursor = after;
       /** Counts deletions, so that nothing read before one is shown. */
       let version = 0;
+      /** What the page has may have been deleted while nobody told it. */
+      let isDoubtful = after !== undefined;
       let over = false;
       let reading = false;
       let again = false;
@@ -169,8 +171,20 @@ export function attachLiveSocket(
         forget();
       };
       const once = async (behind: number): Promise<number> => {
-        const from = cursor;
         const read = version;
+        if (isDoubtful && cursor !== undefined) {
+          isDoubtful = false;
+          const has = { sessionId, cursor };
+          const isThere = await terminal
+            .isThere(userId, has)
+            .catch((error: unknown) => {
+              isDoubtful = true;
+              throw error;
+            });
+          if (over || read !== version) return 0;
+          if (!isThere) cursor = undefined;
+        }
+        const from = cursor;
         const page = await terminal.read(userId, {
           sessionId,
           ...(from === undefined ? {} : { after: from }),
@@ -221,7 +235,7 @@ export function attachLiveSocket(
         if (what === "deleted") {
           version++;
           cursor = undefined;
-        }
+        } else if (what === "missed") isDoubtful = true;
         void read();
       });
       watches.set(sessionId, stop);

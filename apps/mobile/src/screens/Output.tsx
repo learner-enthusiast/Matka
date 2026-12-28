@@ -24,6 +24,7 @@ export function OutputScreen({ id }: { id: string }) {
   const cursor = useRef<string>(undefined);
   const list = useRef<FlatList<OutputLine>>(null);
   const atEnd = useRef(true);
+  const offset = useRef(0);
 
   useEffect(() => {
     let closed = false;
@@ -95,14 +96,19 @@ export function OutputScreen({ id }: { id: string }) {
   return (
     <FlatList
       ref={list}
+      testID="output"
       data={lines}
       keyExtractor={({ key }) => `${stream?.id ?? ""} ${String(key)}`}
       renderItem={({ item }) => <Line line={item} />}
       initialNumToRender={60}
       onScroll={({ nativeEvent }) => {
         const { contentSize, contentOffset, layoutMeasurement } = nativeEvent;
-        atEnd.current =
-          contentSize.height - contentOffset.y - layoutMeasurement.height < 60;
+        const left =
+          contentSize.height - contentOffset.y - layoutMeasurement.height;
+        // Only a person scrolls up. New lines make the way down longer too.
+        if (left < 60) atEnd.current = true;
+        else if (contentOffset.y < offset.current) atEnd.current = false;
+        offset.current = contentOffset.y;
       }}
       // Stays at the end while the person is there, and nowhere else.
       onContentSizeChange={() => {

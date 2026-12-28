@@ -486,6 +486,40 @@ describe.runIf(await postgresReady())("the connection of a page", () => {
     await until(() => output.text() === "new", "continues");
   });
 
+  it.each(["the page was not connected", "the notice was lost"])(
+    "takes away what was deleted while %s",
+    async (how) => {
+      const { server } = await process();
+      const { name, person, printing } = await machine();
+      const run = await printing();
+      await run.print("secret plan ", "more ");
+      const remove = () =>
+        person.sessions.removeTerminal.mutate({ sessionId: run.runId });
+      if (how === "the notice was lost") {
+        const output = page(server, name).follow(run.runId);
+        await until(() => output.text() === "secret plan more ", "shown");
+        await database.db.execute(
+          sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+              WHERE datname = current_database() AND query LIKE 'LISTEN%'`,
+        );
+        await remove();
+        await until(() => output.text() === "", "gone");
+        return;
+      }
+      const { items } = await person.sessions.terminal.query({
+        sessionId: run.runId,
+      });
+      await remove();
+      // Goes on after the last output that it got, which is no longer there.
+      const again = page(server, name).follow(run.runId, items.at(-1)?.cursor);
+      await until(() => again.pages.length, "an answer");
+      expect(again.pages.map(({ reset }) => reset)).toEqual([true]);
+      expect(again.text()).toBe("");
+      await run.print("new");
+      await until(() => again.text() === "new", "continues");
+    },
+  );
+
   it("limits how many sessions one page follows", async () => {
     const { server } = await process({ watched: 2 });
     const { name, printing } = await machine();

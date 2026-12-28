@@ -1,4 +1,4 @@
-import { AppState } from "react-native";
+import { AppState, FlatList } from "react-native";
 import {
   act,
   cleanup,
@@ -456,6 +456,62 @@ describe("terminal output", () => {
     await waitFor(() => {
       expect(stream.last().sent).toEqual([{ ...watch, after: "b" }]);
     });
+  });
+});
+
+describe("following terminal output", () => {
+  const scroll = (y: number, height: number) =>
+    fireEvent.scroll(screen.getByTestId("output"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        contentSize: { width: 300, height },
+        layoutMeasurement: { width: 300, height: 600 },
+      },
+    });
+  const grow = (height: number) =>
+    fireEvent(screen.getByTestId("output"), "contentSizeChange", 300, height);
+  test("stays at the end until the person scrolls up", async () => {
+    const toEnd = jest
+      .spyOn(FlatList.prototype, "scrollToEnd")
+      .mockImplementation(() => undefined);
+    const { api } = fakeApi();
+    await show(api, <OutputScreen id={uuid(1)} />);
+    await waitFor(() => {
+      expect(stream.last().sent).toHaveLength(1);
+    });
+    const at = new Date().toISOString();
+    const text = "line\r\n";
+    const record = { kind: "output", seq: 1, offset: 0, at, text };
+    await stream.say({
+      ...{ type: "terminal", sessionId: uuid(1), reset: true, cursor: "a" },
+      page: {
+        ...{ more: false, collecting: true },
+        items: [
+          {
+            ...{ cursor: "a", streamId: uuid(7), generation: 1 },
+            ...{ removed: false, receivedAt: at, records: [record] },
+          },
+        ],
+      },
+    });
+    await screen.findByText("line");
+    await scroll(400, 1_000);
+    // Much arrives at once, and the list says where it was before it moved.
+    await scroll(400, 1_500);
+    toEnd.mockClear();
+    await grow(1_500);
+    expect(toEnd).toHaveBeenCalled();
+    await scroll(900, 1_500);
+    // The person looks at something further up.
+    await scroll(500, 1_500);
+    toEnd.mockClear();
+    await grow(1_800);
+    expect(toEnd).not.toHaveBeenCalled();
+    // Back at the end, it goes on.
+    await scroll(1_200, 1_800);
+    await grow(2_000);
+    expect(toEnd).toHaveBeenCalled();
+    toEnd.mockRestore();
   });
 });
 
