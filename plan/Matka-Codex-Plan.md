@@ -495,11 +495,11 @@ Each has its full text and checks in the phase document. `[x]` means done, with 
 | [x] E16 The same over MCP                                | 44, 45, E15   | Scopes are text              |
 | [x] E17 Live activity in the terminal                    | E08, E11      | None                         |
 | [x] E18 Web, phone and desktop                           | 23, 34, 46, E08 | None                       |
-| [ ] E19 Campaign setup                                   | 45D           | None                         |
-| [ ] E20 More than 10,000 distinct scenarios              | E19           | None                         |
-| [ ] E21 Live sessions                                    | E18           | None                         |
-| [ ] E22 Speed, failures and cleanup                      | 39, E20       | Measures the audit's options |
-| [ ] E23 Release gate                                     | 40, E19–E22   | None                         |
+| [x] E19 Campaign setup                                   | 45D           | None                         |
+| [x] E20 More than 10,000 distinct scenarios              | E19           | None                         |
+| [x] E21 Live sessions                                    | E18           | None                         |
+| [x] E22 Speed, failures and cleanup                      | 39, E20       | Measures the audit's options |
+| [x] E23 Release gate. Partial, not for production        | 40, E19–E22   | None                         |
 
 ### Order and gates
 

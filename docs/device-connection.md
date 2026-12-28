@@ -102,16 +102,16 @@ Each connection takes one file descriptor. The usual limit of 1,024 is too low f
 
 ## Measured
 
-`node --expose-gc apps/server/test/live/link-load.ts`, on 2026-12-26 on one computer with 12 threads and 31 GiB. PostgreSQL 17 was real, the machines were simulated in another process, without TLS. Pings were sent every second instead of every 30.
+`node --expose-gc apps/server/test/live/link-load.ts`, on 2026-12-28 on one computer with 12 threads and 31 GiB. PostgreSQL 17 was real, the machines were simulated in another process, without TLS. Pings were sent every second instead of every 30.
 
 | Machines | All connected | Memory each    | Processor, idle | Answer, median / 95% / 99% | Everybody back |
 | -------- | ------------- | -------------- | --------------- | -------------------------- | -------------- |
-| 1        | 11 ms         | Not measurable | 0.6%            | 21 / 21 / 21 ms            | 11 ms          |
-| 10       | 19 ms         | 26.1 KiB       | 0.7%            | 58.9 / 75.8 / 75.8 ms      | 27 ms          |
-| 50       | 71 ms         | 5.1 KiB        | 0.9%            | 101.7 / 128.6 / 136.8 ms   | 79 ms          |
-| 100      | 137 ms        | 9.2 KiB        | 1.2%            | 112 / 135.2 / 138.5 ms     | 140 ms         |
-| 500      | 1,135 ms      | 6.6 KiB        | 3.4%            | 107.5 / 233 / 250.7 ms     | 568 ms         |
-| 1,000    | 1,436 ms      | 6.9 KiB        | 6.2%            | 109.9 / 228.3 / 240.8 ms   | 1,627 ms       |
+| 1        | 11 ms         | Not measurable | 0.5%            | 20.9 / 20.9 / 20.9 ms      | 15 ms          |
+| 10       | 44 ms         | Not measurable | 0.7%            | 81.7 / 88.8 / 88.8 ms      | 47 ms          |
+| 50       | 99 ms         | Not measurable | 0.8%            | 101.5 / 136.3 / 148.3 ms   | 83 ms          |
+| 100      | 140 ms        | 1.8 KiB        | 1.2%            | 117.3 / 166 / 179.6 ms     | 171 ms         |
+| 500      | 1,166 ms      | 6.6 KiB        | 4.4%            | 112.9 / 266.1 / 289.6 ms   | 676 ms         |
+| 1,000    | 1,565 ms      | 6.5 KiB        | 5.9%            | 148.4 / 348 / 364.6 ms     | 1,838 ms       |
 
 The processor time is the share of one thread, and the memory is a rough value. "Answer" is the time from a person's click to the machine, for 20 at once and up to 200 machines. "Everybody back" is after all connections broke at the same moment. One thousand idle connections caused no database query at all.
 

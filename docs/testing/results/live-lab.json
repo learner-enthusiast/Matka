@@ -11,7 +11,7 @@
     {
       "id": "J01",
       "title": "pair two machines of one account in the browser",
-      "ms": 16789,
+      "ms": 17843,
       "passed": true,
       "evidence": {
         "machines": [
@@ -24,7 +24,7 @@
     {
       "id": "J02",
       "title": "pair a machine of a second account",
-      "ms": 15551,
+      "ms": 14899,
       "passed": true,
       "evidence": {
         "accounts": 2
@@ -33,7 +33,7 @@
     {
       "id": "J03",
       "title": "only sessions that were shared appear, and appear live",
-      "ms": 5814,
+      "ms": 5872,
       "passed": true,
       "evidence": {
         "empty": true,
@@ -44,7 +44,7 @@
     {
       "id": "J04",
       "title": "the hooks of plain turns of Claude Code reach the timeline in order",
-      "ms": 3350,
+      "ms": 3157,
       "passed": true,
       "evidence": {
         "hooks": [
@@ -65,7 +65,7 @@
     {
       "id": "J05",
       "title": "the hooks of plain turns of Codex reach the timeline in order",
-      "ms": 3731,
+      "ms": 3892,
       "passed": true,
       "evidence": {
         "hooks": [
@@ -83,7 +83,7 @@
     {
       "id": "J06",
       "title": "approve a command of Claude Code on the dashboard",
-      "ms": 3690,
+      "ms": 3493,
       "passed": true,
       "evidence": {
         "commandRan": true,
@@ -99,7 +99,7 @@
     {
       "id": "J07",
       "title": "deny a command of Claude Code on the dashboard",
-      "ms": 3750,
+      "ms": 3701,
       "passed": true,
       "evidence": {
         "commandRan": false,
@@ -115,7 +115,7 @@
     {
       "id": "J08",
       "title": "approve a command of Codex on the dashboard",
-      "ms": 3530,
+      "ms": 3734,
       "passed": true,
       "evidence": {
         "commandRan": true,
@@ -131,7 +131,7 @@
     {
       "id": "J09",
       "title": "deny a command of Codex on the dashboard",
-      "ms": 3502,
+      "ms": 3646,
       "passed": true,
       "evidence": {
         "commandRan": false,
@@ -147,7 +147,7 @@
     {
       "id": "J10",
       "title": "free text reaches exactly the Claude Code session that asked",
-      "ms": 3682,
+      "ms": 3888,
       "passed": true,
       "evidence": {
         "reached": [
@@ -165,7 +165,7 @@
     {
       "id": "J11",
       "title": "free text reaches exactly the idle Codex session",
-      "ms": 2318,
+      "ms": 2581,
       "passed": true,
       "evidence": {
         "reached": [
@@ -177,7 +177,7 @@
     {
       "id": "J12",
       "title": "two waiting sessions in one directory, answered in reverse",
-      "ms": 4733,
+      "ms": 4706,
       "passed": true,
       "evidence": {
         "order": [
@@ -194,7 +194,7 @@
     {
       "id": "J13",
       "title": "sessions on two machines ask at the same time",
-      "ms": 1132,
+      "ms": 1226,
       "passed": true,
       "evidence": {
         "machines": 2
@@ -203,7 +203,7 @@
     {
       "id": "J14",
       "title": "sessions of both agents in two projects run only their own command",
-      "ms": 3893,
+      "ms": 3911,
       "passed": true,
       "evidence": {
         "projects": 2
@@ -212,7 +212,7 @@
     {
       "id": "J15",
       "title": "both agents wait at once on one connection",
-      "ms": 1141,
+      "ms": 1371,
       "passed": true,
       "evidence": {
         "agents": 2,
@@ -223,7 +223,7 @@
     {
       "id": "J16",
       "title": "a session without remote answers asks only at the machine",
-      "ms": 3448,
+      "ms": 3584,
       "passed": true,
       "evidence": {
         "storedQuestions": 0
@@ -232,7 +232,7 @@
     {
       "id": "J17",
       "title": "answering at the machine wins, and the page says so",
-      "ms": 3688,
+      "ms": 3423,
       "passed": true,
       "evidence": {
         "audit": [
@@ -244,7 +244,7 @@
     {
       "id": "J18",
       "title": "two browser pages answer differently, the first one counts",
-      "ms": 2613,
+      "ms": 2680,
       "passed": true,
       "evidence": {
         "audit": [
@@ -259,7 +259,7 @@
     {
       "id": "J19",
       "title": "an answer given while the machine is cut off arrives later",
-      "ms": 4805,
+      "ms": 5087,
       "passed": true,
       "evidence": {
         "audit": [
@@ -274,7 +274,7 @@
     {
       "id": "J20",
       "title": "the server restarts between question and answer",
-      "ms": 6172,
+      "ms": 4691,
       "passed": true,
       "evidence": {
         "audit": [
@@ -289,7 +289,7 @@
     {
       "id": "J21",
       "title": "the database fails and returns while a question waits",
-      "ms": 4260,
+      "ms": 4458,
       "passed": true,
       "evidence": {
         "audit": [
@@ -304,7 +304,7 @@
     {
       "id": "J22",
       "title": "another account sees and answers nothing of the first",
-      "ms": 4963,
+      "ms": 3312,
       "passed": true,
       "evidence": {
         "statuses": [
@@ -316,7 +316,7 @@
     {
       "id": "J23",
       "title": "a foreign machine cannot touch another machine's question",
-      "ms": 1867,
+      "ms": 1616,
       "passed": true,
       "evidence": {
         "register": 409,
@@ -331,7 +331,7 @@
     {
       "id": "J24",
       "title": "secrets in a command are hidden before they leave",
-      "ms": 2298,
+      "ms": 2434,
       "passed": true,
       "evidence": {
         "stored": "API_TOKEN=[hidden] touch secret"
@@ -340,7 +340,7 @@
     {
       "id": "J25",
       "title": "unremote while a question waits hands it back to the terminal",
-      "ms": 5341,
+      "ms": 5568,
       "passed": true,
       "evidence": {
         "audit": [
@@ -352,7 +352,7 @@
     {
       "id": "J26",
       "title": "unshare while a question waits hands it back to the terminal",
-      "ms": 5274,
+      "ms": 5240,
       "passed": true,
       "evidence": {
         "audit": [
@@ -364,7 +364,7 @@
     {
       "id": "J27",
       "title": "untrack while a question waits hands it back to the terminal",
-      "ms": 5381,
+      "ms": 5016,
       "passed": true,
       "evidence": {
         "audit": [
@@ -376,7 +376,7 @@
     {
       "id": "J28",
       "title": "interrupting the agent closes its question",
-      "ms": 3068,
+      "ms": 3184,
       "passed": true,
       "evidence": {
         "audit": [
@@ -388,7 +388,7 @@
     {
       "id": "J29",
       "title": "a resumed session needs new consent",
-      "ms": 4018,
+      "ms": 3457,
       "passed": true,
       "evidence": {
         "runs": 2
@@ -397,7 +397,7 @@
     {
       "id": "J30",
       "title": "every hook that Matka installs in Claude Code is kept for its session",
-      "ms": 10338,
+      "ms": 10225,
       "passed": true,
       "evidence": {
         "installed": 13,
@@ -425,7 +425,7 @@
     {
       "id": "J31",
       "title": "every hook that Matka installs in Codex is kept for its session",
-      "ms": 9006,
+      "ms": 9525,
       "passed": true,
       "evidence": {
         "installed": 10,
@@ -449,7 +449,7 @@
     {
       "id": "J32",
       "title": "the connection stays when nothing waits and nobody may answer",
-      "ms": 70262,
+      "ms": 70251,
       "passed": true,
       "evidence": {
         "now": 1,
@@ -460,7 +460,7 @@
     {
       "id": "J33",
       "title": "an unanswered Codex question returns to its own prompt",
-      "ms": 121338,
+      "ms": 121379,
       "passed": true,
       "evidence": {
         "seconds": 120,
@@ -473,7 +473,7 @@
     {
       "id": "J34",
       "title": "a message that no agent asked for reaches exactly one session",
-      "ms": 8105,
+      "ms": 7978,
       "passed": true,
       "evidence": {
         "reached": {
@@ -489,7 +489,7 @@
     {
       "id": "J35",
       "title": "the pages say at once when a machine is cut off, and what it did",
-      "ms": 8409,
+      "ms": 7398,
       "passed": true,
       "evidence": {
         "events": 50
@@ -498,7 +498,7 @@
     {
       "id": "J36",
       "title": "a killed daemon leaves the prompt at the machine",
-      "ms": 2881,
+      "ms": 2856,
       "passed": true,
       "evidence": {
         "audit": [
@@ -510,7 +510,7 @@
     {
       "id": "J37",
       "title": "logging out ends the machine's questions",
-      "ms": 1575,
+      "ms": 1657,
       "passed": true,
       "evidence": {
         "audit": [
@@ -522,7 +522,7 @@
     {
       "id": "J38",
       "title": "revoking a machine in the browser stops it at once",
-      "ms": 2779,
+      "ms": 2636,
       "passed": true,
       "evidence": {
         "audit": [
@@ -534,7 +534,7 @@
     {
       "id": "J39",
       "title": "what a run prints is followed live, as text, by its owner only",
-      "ms": 11707,
+      "ms": 11927,
       "passed": true,
       "evidence": {
         "lines": 200
@@ -543,7 +543,7 @@
     {
       "id": "J40",
       "title": "the history shows every step",
-      "ms": 1127,
+      "ms": 1677,
       "passed": true,
       "evidence": {
         "stored": 184
@@ -552,7 +552,7 @@
     {
       "id": "J41",
       "title": "pages pass automated accessibility checks, also when narrow",
-      "ms": 19501,
+      "ms": 19308,
       "passed": true,
       "evidence": {
         "pages": 10,
@@ -563,7 +563,7 @@
     {
       "id": "J42",
       "title": "signing out and in as someone else shows nothing of before",
-      "ms": 7635,
+      "ms": 9326,
       "passed": true,
       "evidence": {
         "redirected": true
@@ -572,16 +572,16 @@
     {
       "id": "J43",
       "title": "nothing private is in the logs or in web addresses",
-      "ms": 2,
+      "ms": 1,
       "passed": true,
       "evidence": {
-        "logBytes": 265110,
+        "logBytes": 264206,
         "batchesStoredByWorkers": 0
       }
     }
   ],
   "cleanup": {
-    "container": "matka-lab-759c96",
+    "container": "matka-lab-d803da",
     "removed": true,
     "testUsers": [
       "deleted",

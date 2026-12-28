@@ -228,3 +228,14 @@ Asked for by the owner between E13 and E14.
 - Repeated for both agents after the last change to the outbox: the cloud lab, with 17 and 19 rows and none of the other session.
 - Two rules of the owner were not followed until now: events and output that could not be delivered for 7 days were deleted. They now wait without a limit.
 - Unverified: a physical phone, iOS, a screen reader, and a server on the internet. Stopped after E18.
+
+## E19–E23 · Verification of the extension
+
+Finished on 2026-12-28. The full report is in [managed sessions](verification/managed-sessions-extension.md).
+
+- **E19, E20 passed.** Extension: **12,129 distinct scenarios passed** in 59 batches, with 12,177 attempts and 0 failures. Seed 20261231. The core and MCP campaigns passed on the same source, with 12,084 and 12,087 scenarios. 29 of 29 planted defects were noticed.
+- **E21 passed on this computer.** 43 browser and 28 phone journeys, and the agent lab for both agents. The agents are real and the model is a script, except for the run with real models on 2026-12-26.
+- **E22 passed.** 1 to 1,000 machines, a flooded queue with a killed worker, 15 quiet minutes, and the package. Months of uptime are not claimed.
+- **E23 partial.** Everything that can be tried here passes. **Not ready for production:** a server on the internet, two physical computers, macOS, iOS and a physical phone were not tried, and nobody independent has reviewed the security.
+- Attempts that failed on the way are in the [journal](testing/failure-journal.md). They led to four repairs of the product: a hook's event could be lost when the disk stood still, a command could be sent twice, a person's command gave up too early, and one MCP tool used another error code.
+- No migration. Nothing was pushed, published or deployed.
