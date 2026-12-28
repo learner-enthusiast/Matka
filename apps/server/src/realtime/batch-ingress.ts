@@ -156,12 +156,34 @@ export class BatchIngress {
     if (result === "persisted")
       return { v: BATCH_VERSION, type: "batch_persisted", id, digest };
     if (result === "not_yet") return later(batch, "unknown_run", 1_000);
-    if (result === "conflict") return refuse(batch, "conflict");
+    if (result === "conflict")
+      // Perhaps a refused copy of this one is still in the queue. PostgreSQL
+      // knows which of them it has.
+      return (await this.isStored(principal, batch, content))
+        ? { v: BATCH_VERSION, type: "batch_persisted", id, digest }
+        : refuse(batch, "conflict");
     if (result === "full")
       return later(batch, "queue_full", this.options.busyMs);
     if (result === "unavailable")
       return later(batch, "unavailable", this.options.busyMs);
     return refuse(batch, result.rejected);
+  }
+
+  private isStored(
+    principal: DevicePrincipal,
+    { v, id, digest }: Batch,
+    content: NonNullable<ReturnType<typeof readBatch>>,
+  ): Promise<boolean> {
+    // Events are not found by their content, so nothing is claimed for them.
+    if (content.kind !== "terminal") return Promise.resolve(false);
+    const { runId, stream, records } = content.body;
+    return this.deps.batches.isStored(principal, {
+      ...{ type: "batch_status", v, id, digest, runId },
+      last: {
+        ...{ kind: "terminal", streamId: stream.id },
+        seq: records.at(-1)?.seq ?? 1,
+      },
+    });
   }
 
   /** PostgreSQL first, since its answer is the only final one. */

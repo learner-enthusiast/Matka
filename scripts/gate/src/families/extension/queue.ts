@@ -242,21 +242,26 @@ async function open() {
         } else if (step.do === "forge" && stream) {
           const known = stream.sent.find(({ state }) => state === "stored");
           if (!known || stream.of === "events") continue;
-          const other = terminalStream(stream.runId).batch({ text: "forged" });
-          const id = known.batch.id;
+          const forger = terminalStream(stream.runId);
+          const { id } = known.batch;
+          const other = { ...forger.batch({ text: "forged" }), id };
           const before = line.about(id).length;
-          await line.receive({ ...other, id });
-          await until(
-            () =>
-              line
-                .about(id)
-                .slice(before)
-                .some((said) => /conflict|unavailable/u.test(said)) ||
-              !workers.length ||
-              isLost,
-            "a refusal of other content",
-            15_000,
-          );
+          const isRefused = () =>
+            line
+              .about(id)
+              .slice(before)
+              .some((said) => /conflict|unavailable/u.test(said));
+          const isOver = () => isRefused() || !workers.length || isLost;
+          // The job of the real one may leave Redis just now. Then the queue
+          // takes neither, and a machine that hears nothing has to ask.
+          for (let tries = 3; tries && !isOver(); tries--) {
+            await line.receive(other);
+            await until(isOver, "a refusal", 1_500).catch(() => undefined);
+            if (isOver()) break;
+            const said = await line.say({ ...forger.status(other), id });
+            check(said !== "batch_persisted", "Forged content was stored");
+          }
+          check(isOver(), "Other content under a used ID was not refused");
         } else if (step.do === "steal" && one && stream) {
           // Nobody can know the random ID of a run before it is stored.
           if (stream.of === "events" && stream.sent[0]?.state !== "stored")

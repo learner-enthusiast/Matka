@@ -201,11 +201,20 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
       expect(await machine.say(status)).toBe("batch_persisted");
     }, soon);
     // The queue has forgotten it. PostgreSQL has not.
+    const isEmpty = async () => {
+      expect((await made.producer.counts())["terminal"]).toMatchObject({
+        ...{ waiting: 0, active: 0, delayed: 0 },
+      });
+    };
+    await vi.waitFor(isEmpty, soon);
     await machine.say(batch);
+    await vi.waitFor(isEmpty, soon);
     await machine.say(forged);
     await vi.waitFor(() => {
       expect(machine.about(batch.id).at(-1)).toBe("batch_rejected:conflict");
     }, soon);
+    // The refused copy stays in the queue, but does not decide about this one.
+    expect(await machine.say(batch)).toBe("batch_persisted");
     expect(await rows(runId)).toHaveLength(1);
     expect(await machine.receive({ type: "batch" })).toBe(false);
     expect(await machine.say({ ...batch, body: batch.body + " " })).toBe(
