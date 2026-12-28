@@ -1,0 +1,57 @@
+{
+  "note": "Two worker processes, one of them killed halfway. The gateway, the machines and the measuring share one process, so real numbers are somewhat better. Not a statement about production.",
+  "computer": {
+    "cpu": "AMD Ryzen 5 5600H with Radeon Graphics",
+    "cores": 12,
+    "memoryGb": 31
+  },
+  "load": {
+    "machines": 40,
+    "runsOfEach": 4,
+    "bytesOfEach": 8000
+  },
+  "measured": {
+    "batches": 4000,
+    "storedRows": 4000,
+    "retries": 0,
+    "distinctRows": 4000,
+    "megabytes": 31,
+    "seconds": 60.2,
+    "batchesPerSecond": 66,
+    "workerKilledAfterSeconds": 5.4,
+    "receipt": {
+      "n": 4000,
+      "p50": 446,
+      "p95": 536.8,
+      "p99": 660.6
+    },
+    "messageDuringFlood": {
+      "n": 380,
+      "p50": 20,
+      "p95": 181.3,
+      "p99": 234.2
+    },
+    "eventLoopP99Ms": 12.4,
+    "highest": {
+      "waiting": 149,
+      "redisMb": 5,
+      "connections": 31,
+      "workerRssMb": 274
+    },
+    "leftInQueue": {
+      "waiting": 0,
+      "active": 0,
+      "delayed": 0,
+      "failed": 0,
+      "bytes": 0
+    }
+  },
+  "within": {
+    "nothingLost": true,
+    "nothingTwice": true,
+    "messages": true,
+    "redis": true,
+    "connections": true
+  },
+  "passed": true
+}

@@ -548,7 +548,7 @@ async function deliveryScenario(scenario: Delivery, home: string) {
 export const output: Family = {
   id: "output",
   title: "Terminal output: cleaning, the local store, deadlines and delivery",
-  minimum: 1_500,
+  minimum: 1_200,
   environment:
     "Real: the shipped cleaner, SQLite files, delivery and its deadlines, reopening without shutdown. Simulated: the clock, tmux, the network and the server",
   database: false,

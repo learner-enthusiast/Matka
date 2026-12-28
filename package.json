@@ -17,6 +17,7 @@
     "build": "turbo run build",
     "test:matka:gate": "turbo run build --filter=@matka/cli --filter=@matka/server --filter=@matka/web && pnpm --filter @matka/gate gate",
     "test:mcp:gate": "turbo run build --filter=@matka/cli --filter=@matka/server --filter=@matka/web && pnpm --filter @matka/gate gate --gate mcp",
+    "test:extension:gate": "turbo run build --filter=@matka/cli --filter=@matka/server --filter=@matka/web --filter=@matka/worker && pnpm --filter @matka/gate gate --gate extension",
     "check": "node scripts/workspaces.mjs && pnpm format:check && turbo run lint typecheck test build --concurrency=4",
     "check:cli:package": "node scripts/cli-package.mjs",
     "check:desktop:native": "cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check && cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml",

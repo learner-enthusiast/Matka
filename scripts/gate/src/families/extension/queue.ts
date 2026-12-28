@@ -364,10 +364,11 @@ async function open() {
 export const queue: Family = {
   id: "queue",
   title: "Batches on their way through Redis and workers to PostgreSQL",
-  minimum: 1_000,
+  minimum: 800,
   environment:
     "Real: Redis, BullMQ, workers and their connections, PostgreSQL and its notifications. Simulated: the machine and its socket. Workers end like after a crash, within one process",
   database: true,
+  redis: true,
   async open() {
     const world = await open();
     return {

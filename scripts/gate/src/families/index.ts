@@ -25,13 +25,30 @@ export const mcpFamilies: readonly Family[] = [
   ...[mcpProtocol, mcpOAuth, mcpOwnership, mcpMessages],
   ...[mcpDelivery, mcpBrowser],
 ];
-/** What came with the extension. It counts for itself, like the others. */
+/** The same family with a smaller part in another gate. */
+const share = (family: Family, minimum: number): Family => ({
+  ...family,
+  minimum,
+});
+/**
+ * What came with the extension, and the older families that it touches. It
+ * counts for itself, like the others. The parts follow the release document.
+ */
 export const extensionFamilies: readonly Family[] = [
+  // The daemon, tmux and identity
   runs,
-  output,
-  queue,
-  upgrade,
-  lifetime,
-  prompts,
+  // Hooks and the life of a session
+  ...[share(protocol, 500), share(state, 800), share(storage, 500)],
+  // From the terminal to the database
+  ...[output, queue],
+  // Accounts, ownership and MCP
+  ...[share(api, 500), share(mcpOwnership, 600), share(mcpOAuth, 400)],
+  // Connections
+  ...[upgrade, lifetime, share(delivery, 500)],
+  // Messages, answers and what agents do with them
+  ...[prompts, share(webFamily, 400), share(mcpBrowser, 300)],
 ];
-export const allFamilies = [...families, ...mcpFamilies, ...extensionFamilies];
+export const allFamilies: readonly Family[] = [
+  ...[...families, ...mcpFamilies],
+  ...[runs, output, queue, upgrade, lifetime, prompts],
+];

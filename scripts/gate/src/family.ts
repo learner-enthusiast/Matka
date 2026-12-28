@@ -27,6 +27,7 @@ export type Family = {
   /** What is real and what is simulated. */
   environment: string;
   database: boolean;
+  redis?: true;
   open: () => Promise<Open> | Open;
 };
 

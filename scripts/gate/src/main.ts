@@ -19,6 +19,7 @@ import {
 } from "./families/index.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { startPostgres } from "./postgres.ts";
+import { startRedis } from "./redis.ts";
 
 /**
  * The campaign: many small batches, each with its own seed, process, database
@@ -182,6 +183,12 @@ const inMemory = existsSync("/dev/shm")
 const postgres = chosen.some(({ database }) => database)
   ? await startPostgres(run)
   : undefined;
+const redis = chosen.some(({ redis }) => redis)
+  ? await startRedis(run).catch((error: unknown) => {
+      postgres?.remove();
+      throw error;
+    })
+  : undefined;
 const children = new Set<ReturnType<typeof spawn>>();
 let stopping = false;
 // Either way everything of this run is removed before it ends.
@@ -216,6 +223,7 @@ const next = () => {
 const weight = (id: string) =>
   ({
     ...{ delivery: 8, web: 8, api: 2 },
+    ...{ prompts: 8, queue: 4, lifetime: 5 },
     ...{ "mcp-delivery": 8, "mcp-browser": 8, "mcp-ownership": 3 },
   })[id] ?? 1;
 
@@ -240,6 +248,7 @@ async function batch(family: string, count: number) {
         TMPDIR: temporary,
         NODE_NO_WARNINGS: "1",
         ...(postgres ? { MATKA_TEST_DATABASE_URL: postgres.url } : {}),
+        ...(redis ? { MATKA_TEST_REDIS_URL: redis.url } : {}),
       },
       stdio: ["ignore", "ignore", "pipe"],
     },
@@ -321,10 +330,12 @@ try {
   await Promise.all(Array.from({ length: parallel }, lane));
 } finally {
   const container = postgres?.remove();
+  const queue = redis?.remove();
   for (const directory of [scratch, inMemory])
     rmSync(directory, { recursive: true, force: true });
   report.cleanup = {
     ...(container ? { container } : {}),
+    ...(queue ? { redis: queue } : {}),
     temporaryFilesLeft: existsSync(scratch) || existsSync(inMemory),
   };
   report.finishedAt = new Date().toISOString();

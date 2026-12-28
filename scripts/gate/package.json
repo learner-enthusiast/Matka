@@ -8,6 +8,7 @@
     "lab:mcp": "node lab/mcp.ts",
     "load": "node --expose-gc src/load.ts",
     "load:mcp": "node --expose-gc src/load-mcp.ts",
+    "load:queue": "node src/load-queue.ts",
     "sensitivity": "node src/sensitivity.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
