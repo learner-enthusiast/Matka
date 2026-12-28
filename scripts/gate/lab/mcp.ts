@@ -165,14 +165,14 @@ const ids = (data: Record<string, unknown> | undefined) =>
     .map(({ id }) => String(id))
     .sort();
 
-async function pair(world: World, owner: Someone) {
+async function pair(world: World, owner: Someone, starts = true) {
   const userCode = await world.call<string>("login");
   const found = await owner.api.deviceAuth.lookup.mutate({ userCode });
   if (found.status !== "pending") throw new Error("Pairing: " + found.status);
   const { requestId } = found.request;
   await owner.api.deviceAuth.approve.mutate({ requestId, userCode });
   equal((await world.call<{ code: number }>("loggedIn")).code, 0);
-  await world.call("startDaemon");
+  if (starts) await world.call("startDaemon");
 }
 async function connect(
   owner: Someone,
@@ -633,6 +633,74 @@ try {
       return { offline: code };
     },
   );
+
+  // At any time, and what a run printed. Both need a scope of their own.
+  await journey("Codex steers a session that asked for nothing", async () => {
+    const place = async () =>
+      (await actor.ask("get_session", { sessionId: b.runId })).data?.[
+        "promptInputId"
+      ] as string | null | undefined;
+    equal(await place(), null);
+    await one.matka("remote", b.id, "--prompts", "--yes");
+    const inputId = await until("place", place);
+    const text = `LAB:plain ${sentinel()}`;
+    const input = { inputId, sessionId: b.runId, text };
+    equal((await reader.ask("send_prompt", input)).error, "NOT_OFFERED");
+    equal((await stranger.ask("send_prompt", input)).error, "NOT_FOUND");
+    const { data, text: said } = await actor.ask("send_prompt", input);
+    equal(data?.["status"], "recorded", said.slice(0, 300));
+    const reached = await until("model", async () => {
+      const all = await one.reached(text);
+      return all.length > 0 && all;
+    });
+    deepStrictEqual(reached, [b.name]);
+    equal(await who(inputId), "supervisor");
+    return { reached };
+  });
+  await journey("Codex reads what a run printed, and nobody else", async () => {
+    // Its daemon runs in the background, as a run in tmux needs.
+    const four = new World("lab-four", root);
+    worlds.push(four);
+    bridges.push(await site.bridge(four.bridge));
+    await four.ready();
+    await pair(four, alice, false);
+    const { run: short, session: id } = await four.call<{
+      run: string;
+      session: string;
+    }>("printer", { name: "shown", lines: 50 });
+    await until("printer", async () =>
+      (await four.matka("sessions")).includes(id.slice(-8)),
+    );
+    await four.matka("track", id);
+    await four.matka("share", id, "--yes");
+    const printed = await until("run", async () =>
+      (
+        await db.select().from(sessions).where(eq(sessions.agentSessionId, id))
+      ).at(-1),
+    );
+    await alice.api.sessions.setLogSettings.mutate({
+      ...{ terminalOutput: true, retentionDays: 1 },
+    });
+    await alice.api.connections.update.mutate({
+      ...{ connectionId: actor.id, scopes: [...mcpScopeList] },
+      access: {
+        ...only(a, b, c),
+        sessionIds: [a.runId, b.runId, c.runId, printed.id],
+      },
+    });
+    await four.matka("logs", short, "upload", "--yes");
+    await four.call("print", { name: "shown" });
+    const input = { sessionId: printed.id, limit: 8 };
+    const text = await until("output", async () => {
+      const answer = await actor.ask("get_session_log", input);
+      return answer.text.includes("PRINTED shown 49 .") && answer.text;
+    });
+    for (let n = 0; n < 50; n++)
+      ok(text.includes(`PRINTED shown ${String(n)} .`), String(n));
+    equal((await reader.ask("get_session_log", input)).error, "NOT_OFFERED");
+    equal((await stranger.ask("get_session_log", input)).error, "NOT_FOUND");
+    return { lines: 50 };
+  });
 
   // The end of access
   await journey(

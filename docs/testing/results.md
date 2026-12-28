@@ -64,12 +64,12 @@ Not tested: a physical phone, iOS, two physical computers, macOS, Windows, sever
 
 For the same product code. The conditions of the MCP gate are met, with the limits named below.
 
-| Check                         | Outcome                                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MCP campaign                  | **12,087 distinct scenarios passed** in 58 batches, with 12,346 attempts and 0 failures. Seed 20261229                                                                          |
-| Live lab, on 2026-12-26       | **28 of 28 journeys passed** with real Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. **The lab handed out the tokens**                                  |
-| Lab with Clerk, on 2026-12-26 | **29 of 29 journeys passed.** Claude Code 2.1.358 and codex-cli 0.180.0 signed in through the real Clerk development instance with the 11 custom scopes. The model was a script |
-| Load                          | Within all limits                                                                                                                                                               |
+| Check                   | Outcome                                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP campaign            | **12,087 distinct scenarios passed** in 58 batches, with 12,346 attempts and 0 failures. Seed 20261229                                                                                                                                      |
+| Live lab, on 2026-12-26 | **28 of 28 journeys passed** with real Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. **The lab handed out the tokens**                                                                                              |
+| Lab with Clerk          | **31 of 31 journeys passed** on 2026-12-28. Claude Code 2.1.358 and codex-cli 0.180.0 signed in through the real Clerk development instance with the 13 custom scopes, and used `send_prompt` and `get_session_log`. The model was a script |
+| Load                    | Within all limits                                                                                                                                                                                                                           |
 
 | Family          | Least | Passed | Kinds of scenario                                                                     |
 | --------------- | ----: | -----: | ------------------------------------------------------------------------------------- |
