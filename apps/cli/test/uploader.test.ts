@@ -297,9 +297,11 @@ test.each([
   begin(account);
   await delivered();
   expect(outbox.summary("t1")).toEqual({
-    ...{ runId: refused, state: "blocked", queued: 0 },
+    ...{ runId: refused, state: "blocked", queued: 2 },
   });
   expect(outbox.summary("t2")).toMatchObject({ runId: other, state: "active" });
+  // Kept with the reason, but no longer waiting.
+  expect(outbox.totals().queued).toBe(0);
   expect(seen).toHaveLength(2);
 });
 

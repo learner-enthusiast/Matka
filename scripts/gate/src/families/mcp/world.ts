@@ -39,6 +39,7 @@ export const scopeOfTool: Record<string, string> = {
   get_session: "sessions:read",
   get_session_summary: "sessions:read",
   list_session_events: "events:read",
+  get_session_log: "logs:read",
   list_pending_inputs: "inputs:read",
   get_pending_input: "inputs:read",
   reply_to_input: "inputs:reply",

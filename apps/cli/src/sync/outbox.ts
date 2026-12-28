@@ -15,8 +15,11 @@ import { openDatabase, transaction } from "./database.ts";
 export const outboxLimits = {
   /** For all runs together. An event is well below 1 KiB. */
   events: 10_000,
-  /** What was not delivered by then is deleted, and its run ends. */
-  retentionMs: 7 * 24 * 3_600_000,
+  /**
+   * How long refused events are kept, which can never be delivered. What can
+   * still be delivered waits for as long as it takes.
+   */
+  refusedMs: 7 * 24 * 3_600_000,
   /** A cancelled request may still be running on the server. */
   recheckMs: 15_000,
 } as const;
@@ -42,6 +45,8 @@ export type RunSummary = {
 };
 type NewEvent = Omit<RunEvent, "seq">;
 
+/** Events that can still be delivered. */
+const WAITING = "run NOT IN (SELECT id FROM runs WHERE state = 'blocked')";
 const SCHEMA_VERSION = 1;
 const SCHEMA = `
   CREATE TABLE runs (
@@ -141,11 +146,6 @@ export class Outbox {
     // Refused here, because an invalid row would stop all delivery later.
     const run = sharedRunSchema.parse(options.run);
     this.write(() => {
-      // A new start replaces what was reported about an earlier failure.
-      this.run(
-        "DELETE FROM runs WHERE tracked = ? AND state='blocked'",
-        tracked,
-      );
       this.run(
         "INSERT INTO runs (id, tracked, account, agent, session, started_at, state, last_seq, last_at) VALUES (?, ?, ?, ?, ?, ?, 'active', '0', ?)",
         ...[run.id, tracked, account, run.agent, run.agentSessionId],
@@ -178,7 +178,10 @@ export class Outbox {
       const run = runRow.parse(row);
       if (this.count("SELECT count(*) n FROM events WHERE id = ?", event.id))
         return "ignored";
-      if (this.count("SELECT count(*) n FROM events") >= outboxLimits.events) {
+      if (
+        this.count(`SELECT count(*) n FROM events WHERE ${WAITING}`) >=
+        outboxLimits.events
+      ) {
         this.markClosing("id = ?", "queue_full", run.id);
         return "full";
       }
@@ -251,21 +254,13 @@ export class Outbox {
     return runs;
   }
 
-  /** Ends runs whose events waited too long, and forgets finished reports. */
+  /** Forgets what the server refused a while ago. Age removes nothing else. */
   expire() {
-    const limit = this.now() - outboxLimits.retentionMs;
-    const old = z
-      .array(z.object({ run: z.string() }))
-      .parse(
-        this.db
-          .prepare("SELECT DISTINCT run FROM events WHERE queued_at < ?")
-          .all(limit),
-      );
-    const removed = this.write(() => {
-      for (const { run } of old) this.drop(run, "expired");
-      return this.run("DELETE FROM runs WHERE closed_at < ?", limit);
-    });
-    if (old.length || removed) this.scrub();
+    const removed = this.run(
+      "DELETE FROM runs WHERE state = 'blocked' AND closed_at < ?",
+      this.now() - outboxLimits.refusedMs,
+    );
+    if (removed) this.scrub();
   }
 
   isEmpty(): boolean {
@@ -347,15 +342,15 @@ export class Outbox {
       });
   }
 
-  /** Later events depend on the refused one, so none of them can be sent. */
+  /**
+   * Later events depend on the refused one, so none of them can be sent. They
+   * are kept with the reason for a while and take no space from the others.
+   */
   block(runId: string, reason: BlockReason) {
-    this.write(() => {
-      this.run("DELETE FROM events WHERE run = ?", runId);
-      this.run(
-        "UPDATE runs SET state = 'blocked', reason = ?, closed_at = ? WHERE id = ?",
-        ...[reason, this.now(), runId],
-      );
-    });
+    this.run(
+      "UPDATE runs SET state = 'blocked', reason = ?, closed_at = ? WHERE id = ?",
+      ...[reason, this.now(), runId],
+    );
   }
 
   /** The latest sharing of a tracking run, if there is any left to report. */
@@ -377,9 +372,9 @@ export class Outbox {
       .prepare(
         `SELECT
           (SELECT count(*) FROM runs WHERE state = 'active') shared,
-          (SELECT count(*) FROM runs WHERE state = 'blocked') blocked,
-          (SELECT count(*) FROM events) queued,
-          (SELECT min(queued_at) FROM events) oldest,
+          (SELECT count(*) FROM runs old WHERE state = 'blocked' AND NOT EXISTS (SELECT 1 FROM runs WHERE tracked = old.tracked AND n > old.n)) blocked,
+          (SELECT count(*) FROM events WHERE ${WAITING}) queued,
+          (SELECT min(queued_at) FROM events WHERE ${WAITING}) oldest,
           (SELECT value FROM facts WHERE name = 'acknowledged') acknowledged`,
       )
       .get();

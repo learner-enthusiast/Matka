@@ -123,14 +123,33 @@ describe("what is kept", () => {
     });
   });
 
-  test("forgets ended runs and undelivered output after a week", () => {
-    const store = open();
-    started(store)("old");
+  test("forgets its own copy and refused output after a week, never what waits", () => {
+    let store = open();
+    started(store)("waits");
+    started(store, OTHER, randomUUID())("refused");
+    clock += 500;
+    store.form(4);
+    const refused = store.open().find(({ body }) => body.includes("refused"));
+    if (!refused) throw new Error("no batch");
+    clock += 30 * 24 * 3_600_000;
+    store.sent(refused.id);
+    store.quarantine(refused.id, refused.digest, "conflict");
     store.finish(RUN);
-    clock += 7 * 24 * 3_600_000 + 1;
+    store.finish(OTHER);
+    clock += 7 * 24 * 3_600_000;
+    store.expire();
+    expect(store.totals()).toMatchObject({ streams: 1, blocked: 1 });
+    clock += 60_001;
     store.expire();
     expect(store.captures()).toEqual([]);
-    expect(store.totals()).toMatchObject({ streams: 0, records: 0, bytes: 0 });
+    expect(store.totals()).toMatchObject({ streams: 1, blocked: 0 });
+    clock += 400 * 24 * 3_600_000;
+    store.close();
+    store = open();
+    store.expire();
+    expect(store.open()).toMatchObject([
+      { body: expect.stringContaining("waits") as string },
+    ]);
   });
 });
 

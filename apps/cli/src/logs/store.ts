@@ -28,7 +28,10 @@ export const logLimits = {
   outgoingRecords: 50_000,
   /** For the whole file, whatever is in it. */
   fileBytes: 192 * MIB,
-  /** After a run has ended, and for what could not be delivered. */
+  /**
+   * The local copy after its run has ended, and what the server refused. What
+   * can still be delivered waits for as long as it takes.
+   */
   retentionMs: 7 * 24 * 3_600_000,
   /** How long output may gather before it is sent. */
   gatherMs: 500,
@@ -404,7 +407,10 @@ export class LogStore {
       );
   }
 
-  /** Forgets what is too old. Looks once a minute at most. */
+  /**
+   * Forgets old local copies and what the server refused a while ago, never
+   * what it could still store. Looks once a minute at most.
+   */
   expire() {
     if (this.now() - this.expiredAt < 60_000) return;
     this.expiredAt = this.now();
@@ -415,7 +421,7 @@ export class LogStore {
         .array(z.object({ stream: z.string() }))
         .parse(
           this.all(
-            "SELECT stream FROM records WHERE at < ?1 UNION SELECT stream FROM batches WHERE created_at < ?1",
+            "SELECT stream FROM batches WHERE state = 'quarantined' AND max(created_at, next_at) < ?",
             limit,
           ),
         );
@@ -756,12 +762,13 @@ export class LogStore {
       return true;
     });
   }
-  /** Repeating it cannot help. Kept until the person or its age removes it. */
+  /** Repeating it cannot help. Kept until the person removes it, or for a week. */
   quarantine(id: string, digest: string, reason: string): boolean {
     return transaction(this.db, () => {
       const changed = this.run(
-        "UPDATE batches SET state = 'quarantined', reason = ? WHERE id = ? AND digest = ? AND state <> 'quarantined'",
-        ...[reason, id, digest],
+        // There is no next attempt, so the column says since when.
+        "UPDATE batches SET state = 'quarantined', reason = ?, next_at = ? WHERE id = ? AND digest = ? AND state <> 'quarantined'",
+        ...[reason, this.now(), id, digest],
       );
       this.run(
         "UPDATE uploads SET state = 'blocked', reason = ? WHERE stream IN (SELECT stream FROM batches WHERE id = ? AND digest = ?)",

@@ -144,3 +144,12 @@ Two expectations of `mcp-delivery` still described the old connection, which was
 | A page that closed while much of its output was unread could freeze the server for good                 | Many signals become one for a slow page, and the wait for that one ended at once, again and again, after the page had closed | Nothing is sent to a closed page. Found by reading the code, then reproduced. Checked in `apps/server/test/live-socket.test.ts`  |
 
 Mistakes in the labs: one journey still expected a sentence that had been changed. The run before had passed, probably with an older build of the web app. The labs now refuse to start when a build is older than its sources. Two new journeys used a machine whose daemon an earlier one had killed on purpose.
+
+## Rules that the code did not follow
+
+| Symptom                                                               | Cause                                                                                                                             | Repair and test                                                                                               |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Events and output that could not be delivered for 7 days were deleted | A time limit from before the extension. The [audit](../architecture/extension-audit.md) had already said that age deletes nothing | They wait without a limit. Checked in `apps/cli/test/outbox.test.ts`, `logs.test.ts` and the `storage` family |
+| Events that the server refused were deleted at once                   | The same                                                                                                                          | They are kept for 7 days with the reason. The same tests                                                      |
+
+Both were found by comparing the code with the owner's rules, not by a test. The old tests expected the deletion.

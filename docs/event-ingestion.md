@@ -32,11 +32,12 @@ In interactive mode, `/share` shows the same information and asks. Nothing is pr
 | The agent's session ends, or is resumed   | Delivered               | `session_ended`, `resumed`       |
 | Daemon stops, or crashes and starts again | Delivered               | `daemon_stopped`                 |
 | 24 hours without an event                 | Delivered               | `expired`                        |
-| Events wait for 7 days                    | Deleted                 | `expired`                        |
 | 10,000 events wait                        | Delivered, no new ones  | `queue_full`                     |
 | The queue cannot be written               | Delivered if possible   | `storage_failed`                 |
 
-² Until you run `matka logout`, or for 7 days.
+² Until you run `matka logout`, or until this machine is paired again.
+
+**Events that can still be delivered are never deleted because of their age.** They wait until PostgreSQL has them, also for months without a connection. Only you delete them, as in the first two rows. What the server refuses for good can never be delivered. It is kept with the reason for 7 days, takes no space from other events, and is not sent again.
 
 Sharing never resumes by itself. Sharing again starts a new run without the events in between. Events the server already has stay there when you stop sharing.
 

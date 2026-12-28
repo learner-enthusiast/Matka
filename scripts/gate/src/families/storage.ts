@@ -146,14 +146,6 @@ function outboxScenario(steps: readonly Step[], directory: string) {
       } else if (step.do === "wait") {
         now += Number(step.days) * 24 * 3_600_000;
         outbox.expire();
-        if ((step.days ?? 0) >= 7)
-          for (const one of shared)
-            if (
-              outbox.summary(`t${String(shared.indexOf(one))}`)?.state !==
-              "active"
-            )
-              one.open = false;
-        for (const [id] of all) if ((step.days ?? 0) >= 7) withdrawn.add(id);
       } else {
         const job = outbox.next();
         if (!job) continue;

@@ -38,7 +38,8 @@ They are never mixed. Output is not used to guess what an agent does. Status, qu
 | Each run           | 8 MiB. The oldest part is removed first                           |
 | Waiting to be sent | 32 MiB. New output then becomes a gap. Nothing waiting is deleted |
 | The whole file     | 192 MiB, `~/.matka/logs.db`, readable only by you                 |
-| Time               | Until 7 days after the run ended                                  |
+| Time               | The local copy goes 7 days after the run ended                    |
+| Not delivered yet  | No time limit. What the server refused for good goes after 7 days |
 
 ## How it works
 

@@ -191,6 +191,7 @@ export const mcpOwnership: Family = {
             get_session: { sessionId },
             get_session_summary: { sessionId },
             list_session_events: { sessionId },
+            get_session_log: { sessionId },
             list_messages: { sessionId },
             get_pending_input: { inputId: run.input },
             get_device: {

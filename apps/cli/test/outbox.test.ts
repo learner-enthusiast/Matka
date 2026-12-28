@@ -213,18 +213,32 @@ test("a full queue ends the run instead of leaving a hole", () => {
   });
 });
 
-test("events that waited too long are deleted and their run ends", () => {
+test("events wait for the server for as long as it takes", () => {
+  let outbox = open();
+  const id = start(outbox);
+  outbox.append("t1", event());
+  outbox.finish("t1", "session_ended");
+  clock += 400 * 24 * 3_600_000;
+  outbox.expire();
+  outbox.close();
+  outbox = open();
+  outbox.expire();
+  const job = outbox.next();
+  expect(job).toMatchObject({ kind: "events", run: { id } });
+  expect(job?.kind === "events" && job.events).toHaveLength(2);
+});
+
+test("refused events are kept for a week, take no space, and are not sent", () => {
   const outbox = open();
   const id = start(outbox);
-  outbox.attempt(id);
-  clock += outboxLimits.retentionMs;
   outbox.append("t1", event());
+  outbox.block(id, "gap");
+  expect(outbox.next()).toBeUndefined();
+  expect(outbox.totals()).toMatchObject({ queued: 0, oldest: null });
+  clock += outboxLimits.refusedMs;
   outbox.expire();
-  expect(outbox.totals().queued).toBe(2);
+  expect(outbox.summary("t1")).toMatchObject({ state: "blocked", queued: 2 });
   clock += 1;
-  outbox.expire();
-  expect(outbox.next()).toMatchObject({ kind: "end", reason: "expired" });
-  clock += outboxLimits.retentionMs + 1;
   outbox.expire();
   expect(outbox.isEmpty()).toBe(true);
 });
@@ -240,6 +254,10 @@ test("a refused run stops alone and can be shared anew", () => {
   const fresh = start(outbox, "t1");
   expect(outbox.summary("t1")).toMatchObject({ runId: fresh, state: "active" });
   expect(outbox.totals().blocked).toBe(0);
+  // Withdrawing consent also deletes what the server refused before.
+  outbox.discard("t1", "unshared");
+  outbox.ended(fresh, true);
+  expect(outbox.summary("t1")).toBeUndefined();
 });
 
 test("runs take turns", () => {

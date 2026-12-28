@@ -71,6 +71,12 @@ const fields: Record<string, Record<string, Field>> = {
     ...{ sessionId: uuid, limit: { optional: limit } },
     cursor: { optional: cursor },
   },
+  get_session_log: {
+    sessionId: uuid,
+    before: { optional: cursor },
+    after: { optional: cursor },
+    limit: { optional: [...good(1, 4, 8), ...bad(0, 9, 1.5, "5", null)] },
+  },
   list_pending_inputs: {
     ...{ sessionId: { optional: uuid }, limit: { optional: limit } },
     cursor: { optional: cursor },
