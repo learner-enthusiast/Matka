@@ -1,17 +1,17 @@
 # Graph Report - Matka  (2026-12-28)
 
 ## Corpus Check
-- 587 files · ~453,044 words
+- 587 files · ~453,735 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 6, .example 3, .css 3)
 
 ## Summary
-- 5408 nodes · 12996 edges · 212 communities (189 shown, 23 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 514 edges (avg confidence: 0.85)
+- 5408 nodes · 12995 edges · 212 communities (189 shown, 23 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 513 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9f6af94e`
+- Built from commit: `9c76e504`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -27,7 +27,7 @@
 - mobile/package.json
 - server.ts
 - expo
-- mcp/world.ts
+- mcp/protocol.ts
 - Web TypeScript Config
 - Docker Compose Postgres
 - Expo App Configuration
@@ -150,9 +150,9 @@
 - package.json
 - layout.tsx
 - session.model.ts
-- buildHarness
+- ingestion.integration.test.ts
 - DeviceLink
-- families/api.ts
+- families/protocol.ts
 - Runs
 - load-mcp.ts
 - commands/runs.ts
@@ -179,7 +179,7 @@
 - client/tsconfig.json
 - worker/src/worker.ts
 - mcp/tsconfig.json
-- upgrade.ts
+- ref_vitest
 - words.test.ts
 - worker-containers.ts
 - env.d.ts
@@ -236,10 +236,10 @@
 ## Surprising Connections (you probably didn't know these)
 - `submit()` --indirect_call--> `entry()`  [INFERRED]
   apps/cli/src/ui/use-command-activity.ts → packages/client/test/agents.test.ts
-- `bundle()` --indirect_call--> `entry()`  [INFERRED]
-  scripts/gate/src/families/web.ts → packages/client/test/agents.test.ts
 - `selectSummaries()` --indirect_call--> `waiting()`  [INFERRED]
   packages/db/src/models/session.model.ts → scripts/gate/lab/real.ts
+- `bundle()` --indirect_call--> `entry()`  [INFERRED]
+  scripts/gate/src/families/web.ts → packages/client/test/agents.test.ts
 - `deadlineScenario()` --calls--> `LogStore`  [EXTRACTED]
   scripts/gate/src/families/extension/output.ts → apps/cli/src/logs/store.ts
 - `deliveryScenario()` --calls--> `LogStore`  [EXTRACTED]
@@ -296,9 +296,9 @@ Nodes (53): dependencies, @matka/core@workspace:*, @matka/protocol@workspace:*, 
 Cohesion: 0.11
 Nodes (17): allowBackup, blockedPermissions, package, expo, android, backgroundColor, ios, name (+9 more)
 
-### Community 11 - "mcp/world.ts"
-Cohesion: 0.04
-Nodes (52): everything, access, change, Choice, create, inbox, layout, mcpBrowser (+44 more)
+### Community 11 - "mcp/protocol.ts"
+Cohesion: 0.09
+Nodes (19): allowed(), args, cursor, envelope, Field, fields, key, limit (+11 more)
 
 ### Community 12 - "Web TypeScript Config"
 Cohesion: 0.07
@@ -482,7 +482,7 @@ Nodes (21): dependencies, @matka/protocol@workspace:*, devDependencies, @types/n
 
 ### Community 67 - "families/index.ts"
 Cohesion: 0.03
-Nodes (77): fast-check, failing, failures, family, [name, seedText, countText, file], passed, [seed, count], started (+69 more)
+Nodes (79): fast-check, failing, failures, family, [name, seedText, countText, file], passed, [seed, count], started (+71 more)
 
 ### Community 68 - "v1/intervention.ts"
 Cohesion: 0.05
@@ -670,7 +670,7 @@ Nodes (11): matkaTracksOnlyA(), slowCloudSharesOnlyA(), cloudJourney(), installe
 
 ### Community 114 - "same"
 Cohesion: 0.09
-Nodes (51): connectSocket(), device(), until(), linkSocket(), askInput(), bash(), spoken(), setup() (+43 more)
+Nodes (51): connectSocket(), device(), ask(), run(), until(), linkSocket(), askInput(), bash() (+43 more)
 
 ### Community 115 - "lab/mcp.ts"
 Cohesion: 0.09
@@ -756,17 +756,17 @@ Nodes (5): ErrorPage(), GlobalError(), metadata, theme, viewport
 Cohesion: 0.14
 Nodes (19): findOwnedIntervention(), readableRun(), contains(), countOwnedEvents(), DeviceRun, endRunTracking(), getOwnedSession(), hasRun() (+11 more)
 
-### Community 139 - "buildHarness"
-Cohesion: 0.10
-Nodes (20): createAuthRuntime(), directStore(), buildHarness(), pair(), review(), start(), fakeOAuth(), Agent (+12 more)
+### Community 139 - "ingestion.integration.test.ts"
+Cohesion: 0.24
+Nodes (6): at(), bodies, Body, event(), newRun(), statuses
 
 ### Community 140 - "DeviceLink"
 Cohesion: 0.06
 Nodes (31): ApiError, deliver(), idFrom(), linkApi(), outcomeOf(), refusals, sha256(), account() (+23 more)
 
-### Community 141 - "families/api.ts"
-Cohesion: 0.14
-Nodes (12): access, Actor, actors, api, decide, ingest, listing, machine (+4 more)
+### Community 141 - "families/protocol.ts"
+Cohesion: 0.10
+Nodes (19): agent, answered, command, fixtures, formats, frames, hook, mutation (+11 more)
 
 ### Community 142 - "Runs"
 Cohesion: 0.23
@@ -864,17 +864,17 @@ Nodes (6): compilerOptions, lib, rewriteRelativeImportExtensions, extends, inclu
 Cohesion: 0.33
 Nodes (5): compilerOptions, rewriteRelativeImportExtensions, extends, include, ../../tsconfig.base.json
 
-### Community 169 - "upgrade.ts"
-Cohesion: 0.05
-Nodes (35): testAuthority(), approve, asking(), connect(), Server, [agent, record], api, bridge (+27 more)
+### Community 169 - "ref_vitest"
+Cohesion: 0.03
+Nodes (74): createAuthRuntime(), directStore(), Client, Harness, permission, question, at(), buildHarness() (+66 more)
 
 ### Community 170 - "words.test.ts"
 Cohesion: 0.25
 Nodes (4): Page, ago(), messageProblem(), relative()
 
 ### Community 171 - "worker-containers.ts"
-Cohesion: 0.16
-Nodes (17): ask(), run(), close, connected(), container(), deliver(), docker(), during() (+9 more)
+Cohesion: 0.18
+Nodes (15): close, connected(), container(), deliver(), docker(), during(), exec, Machine (+7 more)
 
 ### Community 176 - "transcript.model.ts"
 Cohesion: 0.11
@@ -965,8 +965,8 @@ Cohesion: 0.22
 Nodes (9): scripts, build, db:generate, db:migrate, db:studio, lint, lint:fix, test (+1 more)
 
 ### Community 198 - "ref_matka_protocol"
-Cohesion: 0.06
-Nodes (48): setup(), Client, Harness, permission, question, at(), connect(), disposableDatabase() (+40 more)
+Cohesion: 0.05
+Nodes (49): setup(), { createDaemonClient, DaemonError }, FakeThreads, fakeThreads(), fixtures, { handleHook }, machine(), Machine (+41 more)
 
 ### Community 200 - "local/hook.ts"
 Cohesion: 0.33
@@ -1009,24 +1009,24 @@ Cohesion: 0.26
 Nodes (7): admin, { Redis }, root, workers, docker(), startPostgres(), startRedis()
 
 ## Knowledge Gaps
-- **43 isolated node(s):** `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka`, `../../tsconfig.base.json`, `expo/tsconfig.base` (+38 more)
+- **43 isolated node(s):** `./tsconfig.json`, `../../tsconfig.base.json`, `../../tsconfig.base.json`, `./tsconfig.json`, `./tsconfig.json` (+38 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 2104 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `drizzle-orm` connect `server/package.json` to `device.model.ts`, `mcp-connection.model.ts`, `session.model.ts`, `intervention.model.ts`, `transcript.model.ts`, `device-auth-request.model.ts`, `db/package.json`, `db/src/index.ts`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
-- **What connects `../../tsconfig.base.json`, `../../tsconfig.base.json`, `matka` to the rest of the system?**
+- **Why does `RemoteAnswers` connect `RemoteAnswers` to `Outbox`, `runtime.test.ts`, `ref_zod`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **What connects `./tsconfig.json`, `../../tsconfig.base.json`, `../../tsconfig.base.json` to the rest of the system?**
   _43 weakly-connected nodes found - possible missing edges._
 - **Should `server/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06846846846846846 - nodes in this community are weakly interconnected._
-- **Why does `typescript-eslint` connect `eslint.config.js` to `package.json`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+- **Why does `drizzle-orm` connect `server/package.json` to `device.model.ts`, `mcp-connection.model.ts`, `session.model.ts`, `intervention.model.ts`, `transcript.model.ts`, `device-auth-request.model.ts`, `db/package.json`, `db/src/index.ts`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Should `commands/registry.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.06800804828973843 - nodes in this community are weakly interconnected._
-- **Why does `Outbox` connect `Outbox` to `commands/sessions.ts`, `families/index.ts`, `ref_zod`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Why does `next` connect `AccountPage.tsx` to `Mobile Package Dev Dependencies`, `Session.tsx`, `account.test.tsx`, `ref_matka_protocol`, `Intervention.tsx`, `dashboard.test.tsx`, `Health.tsx`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `src/tools.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.050505050505050504 - nodes in this community are weakly interconnected._

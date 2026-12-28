@@ -363,6 +363,11 @@ try {
   await check("answers given while no worker ran arrive once", async () => {
     const some = machines.slice(0, 20);
     await docker("kill", ...names.map(container));
+    // PostgreSQL tells the gateway of an answer without any worker. As if
+    // that notice was lost too, so that only a worker can deliver.
+    const { signals } = gateway.auth;
+    const hear = signals.hear.bind(signals);
+    signals.hear = () => undefined;
     const questions = await Promise.all(
       some.map(async (machine) => {
         await machine.mine.remote(true);
@@ -388,11 +393,10 @@ try {
           ).size,
       );
     await pause(1_000);
-    equal(
-      arrived().reduce((a, b) => a + b, 0),
-      0,
-    );
+    const early = arrived().reduce((a, b) => a + b, 0);
+    signals.hear = hear;
     await docker("start", ...names.map(container));
+    equal(early, 0);
     await until(() => arrived().every((n) => n === 1), "answers", 90_000);
     const foreign = questions.filter(({ machine }) =>
       machine.socket

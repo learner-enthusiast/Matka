@@ -195,3 +195,7 @@ It stopped after 4,946 scenarios in the older `protocol` family, which expected 
 ## The MCP campaign with a new seed (2026-12-28)
 
 It stopped after 11,298 scenarios. A malformed position for `get_session_log` was refused, but later than in every other tool and with another code (`VALIDATION_ERROR` instead of `INVALID_ARGUMENTS`). The input now has the same rule as elsewhere, and the case runs in every batch. Every wrong value of every argument of every tool was then tried once. That showed that some values, such as a lifetime of 59 seconds, could never be chosen by the scenarios. Now they can.
+
+## The worker containers again (2026-12-28)
+
+`worker-containers.ts` had not been repeated since 2026-12-26 and expected that answers wait while no worker runs. They no longer do: PostgreSQL tells the gateway at once. The check now also loses that notice, so that only a worker can deliver. When it failed, it left the workers stopped, which made the last check fail as well. It now starts them first.

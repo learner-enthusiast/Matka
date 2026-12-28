@@ -6,22 +6,24 @@ E19–E23, on 2026-12-28, for the source with fingerprint `6573f7e5088c58c5`. It
 
 **Everything that can be tried on this computer passes. It is not ready for production, because the last condition of the release gate is not met.**
 
-| Check                                                | Outcome                                                                                                                            |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Extension campaign                                   | **12,129 distinct scenarios passed** in 59 batches, with 12,177 attempts and 0 failures. Seed 20261231                             |
-| Core campaign, same source                           | **12,084 distinct scenarios passed** in 55 batches, with 12,303 attempts and 0 failures. Seed 20261230                             |
-| MCP campaign, same source                            | **12,087 distinct scenarios passed** in 58 batches, with 12,346 attempts and 0 failures. Seed 20261229                             |
-| Planted defects                                      | 29 of 29 noticed. Each family first passed without a defect                                                                        |
-| Browser lab, real Clerk accounts and agents          | 43 of 43 journeys                                                                                                                  |
-| Phone lab, Android 15 emulator                       | 28 of 28 journeys                                                                                                                  |
-| Connected agents (MCP), signed in through real Clerk | 31 of 31 journeys, with all 13 scopes. `send_prompt` and `get_session_log` were used with a token from Clerk                       |
-| Agent lab, Claude Code and Codex                     | Both passed, 0 rows of the session that was not tracked                                                                            |
-| Real models with the owner's sign-ins                | 79 checks passed and 2 failed, then 15 of 15 after the repair. **Made on 2026-12-26 and not repeated**                             |
-| Load and failures                                    | Within all limits                                                                                                                  |
-| Repository, uncached                                 | 77 of 77 tasks, 886 tests passed, 4 skipped. Three of those need `DATABASE_URL` and pass with it, one applies to Claude Code only  |
-| Local package                                        | Packed, installed in an empty place and started, with the installed tmux. Downloading a missing tmux was tested earlier, not again |
+| Check                                                | Outcome                                                                                                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Extension campaign                                   | **12,129 distinct scenarios passed** in 59 batches, with 12,177 attempts and 0 failures. Seed 20261231                                                            |
+| Core campaign, same source                           | **12,084 distinct scenarios passed** in 55 batches, with 12,303 attempts and 0 failures. Seed 20261230                                                            |
+| MCP campaign, same source                            | **12,087 distinct scenarios passed** in 58 batches, with 12,346 attempts and 0 failures. Seed 20261229                                                            |
+| Planted defects                                      | 29 of 29 noticed. Each family first passed without a defect                                                                                                       |
+| Browser lab, real Clerk accounts and agents          | 43 of 43 journeys, with Redis and two worker containers                                                                                                           |
+| Worker containers                                    | 13 of 13 checks. 18,800 lines stored once while workers, Redis and PostgreSQL were killed. 20 answers arrived by a worker alone, after the direct notice was lost |
+| nginx with TLS in a container                        | 7 of 7 checks                                                                                                                                                     |
+| Phone lab, Android 15 emulator                       | 28 of 28 journeys                                                                                                                                                 |
+| Connected agents (MCP), signed in through real Clerk | 31 of 31 journeys, with all 13 scopes. `send_prompt` and `get_session_log` were used with a token from Clerk                                                      |
+| Agent lab, Claude Code and Codex                     | Both passed, 0 rows of the session that was not tracked                                                                                                           |
+| Real models with the owner's sign-ins                | 79 checks passed and 2 failed, then 15 of 15 after the repair. **Made on 2026-12-26 and not repeated**                                                            |
+| Load and failures                                    | Within all limits                                                                                                                                                 |
+| Repository, uncached                                 | 77 of 77 tasks, 886 tests passed, 4 skipped. Three of those need `DATABASE_URL` and pass with it, one applies to Claude Code only                                 |
+| Local package                                        | Packed, installed in an empty place and started, with the installed tmux. Downloading a missing tmux was tested earlier, not again                                |
 
-**One small change came after some of these checks.** `get_session_log` and the reading of terminal output refuse a malformed position earlier. The repository, all three campaigns, the package and the browser lab ran after it. The planted defects, loads, agent lab and phone lab ran shortly before it, on the same day.
+**One small change came after some of these checks.** `get_session_log` and the reading of terminal output refuse a malformed position earlier. The repository, all three campaigns, the package and the browser lab ran after it. The planted defects, loads, agent lab and phone lab ran shortly before it, on the same day. The checks of the containers, nginx and the sign-in through Clerk ran after it. The server itself ran as a process, because it has no container image.
 
 ## Campaign
 
