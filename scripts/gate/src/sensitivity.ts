@@ -271,7 +271,7 @@ async function attempt(family: string): Promise<string | undefined> {
         // The first failure is enough here.
         GATE_NO_SHRINK: "1",
       },
-      ...{ stdio: "ignore", timeout: 240_000, killSignal: "SIGKILL" },
+      ...{ stdio: "ignore", timeout: 900_000, killSignal: "SIGKILL" },
       signal: stopping.signal,
     },
   );
@@ -290,7 +290,9 @@ async function attempt(family: string): Promise<string | undefined> {
 try {
   // A family that fails anyway would seem to notice everything.
   const families = [...new Set(chosen.map(({ family }) => family))];
-  const next = families.values();
+  // The ones with a browser take minutes, so they do not wait for the others.
+  const isSlow = (family: string) => Number(/web|browser/u.test(family));
+  const next = families.sort((a, b) => isSlow(b) - isSlow(a)).values();
   const sound = async () => {
     for (const family of next) {
       const problem = await attempt(family);
