@@ -85,7 +85,9 @@ function outboxScenario(steps: readonly Step[], directory: string) {
   const shared: { id: string; open: boolean }[] = [];
   const all = new Map<string, string[]>();
   const refused = new Set<string>();
-  const withdrawn = new Set<string>();
+  /** How much of it the server had when its owner stopped sharing. */
+  const withdrawn = new Map<string, number>();
+  const every: string[][] = [[], []];
   const share = (index: number) => {
     const id = uuid(++serial);
     const first = uuid(++serial);
@@ -105,6 +107,7 @@ function outboxScenario(steps: readonly Step[], directory: string) {
       },
     });
     shared[index] = { id, open: true };
+    every[index]?.push(id);
     all.set(id, [first]);
     stored[index] = [first];
   };
@@ -139,7 +142,10 @@ function outboxScenario(steps: readonly Step[], directory: string) {
         run.open = false;
       } else if (step.do === "discard") {
         outbox.discard(`t${String(index)}`, "unshared");
-        withdrawn.add(run.id);
+        // Also what an earlier sharing of this session had not sent yet.
+        for (const id of every[index] ?? [])
+          if (!withdrawn.has(id))
+            withdrawn.set(id, server.runs.get(id)?.ids.length ?? 0);
         run.open = false;
       } else if (step.do === "share-again") {
         if (!run.open) share(index);
@@ -185,7 +191,10 @@ function outboxScenario(steps: readonly Step[], directory: string) {
     for (const [id, events] of all) {
       const arrived = server.runs.get(id)?.ids ?? [];
       same(arrived, events.slice(0, arrived.length), "Order");
-      if (!withdrawn.has(id) && !refused.has(id))
+      const before = withdrawn.get(id);
+      if (before !== undefined)
+        same(arrived.length, before, "Sent after sharing had stopped");
+      else if (!refused.has(id))
         same(arrived.length, events.length, "Lost events");
     }
     same(outbox.totals().queued, 0, "Left behind");

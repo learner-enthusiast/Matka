@@ -169,3 +169,5 @@ Mistakes in the lab: it scrolled past a line before its words changed or appeare
 The first full campaign of the extension stopped after 2,000 scenarios. A batch with changed content came in the instant in which the job of the real one left Redis. It was called accepted, but was not queued. That is safe, because "accepted" deletes nothing, and a machine that hears no more asks after 30 seconds and sends again. The scenario waited without asking, unlike a machine, and now asks.
 
 A planted defect showed that no scenario tried an agent with every right except the one it needs. Now some do. That right is checked twice, so breaking one of the checks still lets nobody through.
+
+The second one stopped after 11,468 scenarios, in the older `storage` family. A session was shared, ended, shared again and then unshared. Matka deleted what was unsent of both parts, as `matka unshare` promises, but the model expected only the second part to go. It now follows the promise, and also checks that nothing is sent after sharing has stopped.
