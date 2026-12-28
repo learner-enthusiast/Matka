@@ -171,3 +171,12 @@ The first full campaign of the extension stopped after 2,000 scenarios. A batch 
 A planted defect showed that no scenario tried an agent with every right except the one it needs. Now some do. That right is checked twice, so breaking one of the checks still lets nobody through.
 
 The second one stopped after 11,468 scenarios, in the older `storage` family. A session was shared, ended, shared again and then unshared. Matka deleted what was unsent of both parts, as `matka unshare` promises, but the model expected only the second part to go. It now follows the promise, and also checks that nothing is sent after sharing has stopped.
+
+## Full repository check before the last campaigns (2026-12-28)
+
+Six server tests failed, and one more when the suite ran alone.
+
+- **A command was sent twice.** The notice of the change and the notice of the relay can arrive together. The second one was already waiting for its turn when the first was sent. The machine ignores a repeated command, so nothing was answered twice, but it should not be sent. The second notice now ends when a receipt is awaited.
+- **A waiting request was thrown away.** The machine's process closes a local connection that says nothing for two seconds. When the process itself stood still for longer, the time was over before it had read a request that had arrived in time, so a hook's event could be lost. The disk of the test computer did this: one write took up to two seconds instead of two milliseconds. What has arrived is now read first. Tests freeze a real process to show it.
+- **A person's command gave up after two seconds** in the same situation, and advised to restart the daemon. It now waits five. Hooks still wait 0.7 seconds at most.
+- **Three tests were out of date.** Two expected that only the relay could tell another process of an answer, which notices do as well since the last change. The recorded API answers lacked the field `connected`. The guard against values in SQL text did not know a fixed condition of the outbox.

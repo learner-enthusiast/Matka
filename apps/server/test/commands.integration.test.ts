@@ -76,8 +76,10 @@ describe.runIf(ready)("commands on their way to a machine", () => {
       await made.ready();
       return made;
     };
-    const gateway = async (options = {}) => {
+    const gateway = async (options = {}, isDeaf = false) => {
       const other = buildHarness(database, {}, undefined, undefined, batches);
+      // As if every notice of a change was lost. Only the relay is left.
+      if (isDeaf) other.auth.signals.hear = () => undefined;
       const notices = listenToOthers(connectionString, other.auth);
       open.push(notices);
       await notices.ready();
@@ -142,7 +144,7 @@ describe.runIf(ready)("commands on their way to a machine", () => {
   it("committed while no worker ran are found by the next one", async () => {
     const { worker, gateway } = await world();
     const { mine, decide, state, age } = await asking();
-    const socket = await connect(await gateway(), mine.token);
+    const socket = await connect(await gateway({}, true), mine.token);
     await decide();
     await pause(200);
     expect(socket.commands()).toEqual([]);
@@ -158,7 +160,7 @@ describe.runIf(ready)("commands on their way to a machine", () => {
     const { worker, gateway, producer } = await world(wire.url);
     await worker();
     const { mine, decide, age } = await asking();
-    const socket = await connect(await gateway(), mine.token);
+    const socket = await connect(await gateway({}, true), mine.token);
     wire.cut();
     await until(
       async () =>

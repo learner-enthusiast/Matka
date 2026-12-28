@@ -244,9 +244,20 @@ it("no source file writes a value into a statement", () => {
         if (/sql\.raw\(|sql\.identifier\(/u.test(text)) found.push(file);
         const plain =
           /(?<!sql|>)`(\s*(?:SELECT|INSERT|UPDATE|DELETE|LISTEN|NOTIFY|PRAGMA|CREATE|DROP)\s[^`]*\$\{[^`]*)`/gu;
-        for (const [, statement = ""] of text.matchAll(plain))
-          if (!allowed.includes(statement) && !statement.includes("${streams}"))
+        for (const [, statement = ""] of text.matchAll(plain)) {
+          // Fixed text of the outbox, in several places of one statement.
+          const isFixed =
+            file.endsWith("sync/outbox.ts") &&
+            [...statement.matchAll(/\$\{([^}]*)\}/gu)].every(
+              ([, name]) => name === "WAITING",
+            );
+          if (
+            !isFixed &&
+            !allowed.includes(statement) &&
+            !statement.includes("${streams}")
+          )
             found.push(`${file}: ${statement}`);
+        }
       }
   expect(found).toEqual([]);
 });

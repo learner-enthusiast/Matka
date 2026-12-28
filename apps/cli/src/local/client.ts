@@ -33,6 +33,11 @@ type Body<T extends LocalRequestType> = Omit<
   Extract<LocalRequest, { type: T }>,
   "v" | "id" | "type"
 >;
+/**
+ * For commands of a person. A busy disk can hold up the daemon for a second
+ * or two. Hooks have a much shorter limit of their own.
+ */
+const ANSWER_MS = 5_000;
 type Options = { timeoutMs?: number; signal?: AbortSignal };
 export type DaemonClient = {
   request: <T extends LocalRequestType>(
@@ -47,7 +52,7 @@ function exchange(path: string, frame: string, options: Options) {
     const socket = connect(path);
     const decoder = new FrameDecoder(MAX_RESPONSE_BYTES);
     const signal = AbortSignal.any([
-      AbortSignal.timeout(options.timeoutMs ?? 2_000),
+      AbortSignal.timeout(options.timeoutMs ?? ANSWER_MS),
       ...(options.signal ? [options.signal] : []),
     ]);
     const settle = (action: () => void) => {

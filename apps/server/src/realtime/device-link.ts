@@ -88,7 +88,8 @@ export function speakLink(
     clearTimeout(sent.get(id)?.timer);
     sent.delete(id);
   };
-  const deliver = (id: string) => {
+  /** `isNews` for a notice, of which several can tell of the same change. */
+  const deliver = (id: string, isNews = false) => {
     if (queued.has(id)) return;
     queued.add(id);
     deliveries(async () => {
@@ -103,6 +104,8 @@ export function speakLink(
         send({ v, ...delivery });
         return;
       }
+      // Another notice came first, while this one waited for its turn.
+      if (isNews && sent.has(id)) return;
       const attempts = (sent.get(id)?.attempts ?? 0) + 1;
       settle(id);
       send({ v, type: "command", generation, command: delivery.command });
@@ -187,7 +190,7 @@ export function speakLink(
     },
     notice(id) {
       // Its receipt is awaited, or it is sent again soon.
-      if (!sent.has(id)) deliver(id);
+      if (!sent.has(id)) deliver(id, true);
     },
     close() {
       ingress.close();

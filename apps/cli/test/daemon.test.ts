@@ -174,6 +174,61 @@ test("clients tell a missing daemon from a silent one", async () => {
   ).rejects.toMatchObject({ code: "no_answer" });
 });
 
+// The process stands still, as when the disk does not finish a write.
+test("a request that waited during a standstill is still answered", async () => {
+  const home = temporaryHome();
+  const { child } = await daemonProcess(home);
+  const socket = connect(join(home, ".matka/run/daemon.sock"));
+  onTestFinished(() => {
+    socket.destroy();
+  });
+  let answers = "";
+  socket.on("data", (chunk) => (answers += String(chunk)));
+  const count = () => answers.split("\n").length - 1;
+  // Answered once, so the daemon has accepted this connection.
+  socket.write(status());
+  await vi.waitFor(() => {
+    expect(count()).toBe(1);
+  });
+  child.kill("SIGSTOP");
+  socket.write(status());
+  await new Promise((next) => setTimeout(next, 2_600));
+  child.kill("SIGCONT");
+  await vi.waitFor(() => {
+    expect(count()).toBe(2);
+  });
+});
+
+test("a hook never waits for a standstill, and its event is not lost", async () => {
+  const home = temporaryHome();
+  const { child } = await daemonProcess(home);
+  child.kill("SIGSTOP");
+  const began = performance.now();
+  const { code, stdout, stderr } = await hook(
+    home,
+    "claude_code",
+    "SessionStart",
+    payload("claude_code", "SessionStart", A),
+  );
+  expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: "", stderr: "" });
+  expect(performance.now() - began).toBeLessThan(5_000);
+  child.kill("SIGCONT");
+  const mine = createDaemonClient(join(home, ".matka"));
+  await vi.waitFor(async () => {
+    const { sessions } = await mine.request("sessions", {});
+    expect(sessions.map(({ sessionId }) => sessionId)).toEqual([A]);
+  });
+});
+
+test("a person's command waits for a short standstill", async () => {
+  const home = temporaryHome();
+  const { child } = await daemonProcess(home);
+  child.kill("SIGSTOP");
+  setTimeout(() => child.kill("SIGCONT"), 2_600);
+  const client = createDaemonClient(join(home, ".matka"));
+  expect((await client.request("sessions", {})).sessions).toEqual([]);
+});
+
 test("only one daemon runs, even when several start together", async () => {
   const home = join(temporaryHome(), "m");
   const results = await Promise.allSettled(

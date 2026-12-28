@@ -313,8 +313,17 @@ async function answer(
 
 function serve(socket: Socket, handle: Handle, idleMs: number) {
   const decoder = new FrameDecoder(MAX_REQUEST_BYTES);
+  let frames = 0;
   // An absolute deadline, so a slow trickle cannot hold a connection open.
-  let deadline = setTimeout(() => socket.destroy(), idleMs);
+  // After a standstill, such as a disk that did not finish a write, it is
+  // over before a request that arrived in time was read. So that comes first.
+  const expire = () => {
+    const before = frames;
+    setImmediate(() => {
+      if (frames === before) socket.destroy();
+    });
+  };
+  let deadline = setTimeout(expire, idleMs);
   const respond = (response: LocalResponse) =>
     socket.write(encodeFrame(response));
   socket.on("error", () => undefined);
@@ -334,8 +343,9 @@ function serve(socket: Socket, handle: Handle, idleMs: number) {
   async function receive(chunk: Buffer) {
     try {
       for (const frame of decoder.push(chunk)) {
+        frames++;
         clearTimeout(deadline);
-        deadline = setTimeout(() => socket.destroy(), idleMs);
+        deadline = setTimeout(expire, idleMs);
         const accepted = respond(await answer(frame, handle, hold));
         if (held) {
           socket.end();

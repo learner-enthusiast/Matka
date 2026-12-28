@@ -350,7 +350,7 @@ exports[`HTTP contract > trpc invalid input 1`] = `
 
 exports[`HTTP contract > trpc list 1`] = `
 {
-  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null}]}}",
+  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null,"connected":false}]}}",
   "headers": {
     "content-type": "application/json",
     "vary": "trpc-accept, accept, Origin",
@@ -361,7 +361,7 @@ exports[`HTTP contract > trpc list 1`] = `
 
 exports[`HTTP contract > trpc list cross-origin 1`] = `
 {
-  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null}]}}",
+  "body": "{"result":{"data":[{"id":"<uuid>","machineId":"<uuid>","name":"workstation","os":"Linux","cliVersion":"0.1.0","lastSeenAt":"<time>","createdAt":"<time>","revokedAt":null,"connected":false}]}}",
   "headers": {
     "access-control-allow-origin": "http://127.0.0.1:3000",
     "content-type": "application/json",
