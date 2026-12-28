@@ -556,7 +556,10 @@ export class LogStore {
       // Counted and announced, instead of quietly replacing older output.
       this.run(
         "UPDATE uploads SET lost = lost + ? WHERE stream = ?",
-        ...[bytes, upload.stream],
+        ...[
+          bodies.reduce((sum, body) => sum + missing(body), 0),
+          upload.stream,
+        ],
       );
       return true;
     }
@@ -802,3 +805,10 @@ export class LogStore {
 }
 const bodyLength = (body: Body) =>
   body.kind === "output" ? Buffer.byteLength(body.text) : 40;
+/** What a reader misses without it. The size of a terminal is no output. */
+const missing = (body: Body) =>
+  body.kind === "output"
+    ? Buffer.byteLength(body.text)
+    : body.kind === "gap"
+      ? (body.bytes ?? 0)
+      : 0;

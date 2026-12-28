@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import fc from "fast-check";
-import { families, mcpFamilies } from "./families/index.ts";
+import { allFamilies } from "./families/index.ts";
 import { scenarioId, type Scenario } from "./family.ts";
 
 /**
@@ -12,7 +12,7 @@ import { scenarioId, type Scenario } from "./family.ts";
  * that came before in this batch are skipped and not counted.
  */
 const [name, seedText, countText, file] = process.argv.slice(2);
-const family = [...families, ...mcpFamilies].find(({ id }) => id === name);
+const family = allFamilies.find(({ id }) => id === name);
 if (!family || !file) throw new Error("Usage: batch.ts FAMILY SEED COUNT FILE");
 const [seed, count] = [Number(seedText), Number(countText)];
 const started = Date.now();

@@ -1,6 +1,8 @@
 import type { Family } from "../family.ts";
 import { api } from "./api.ts";
 import { delivery } from "./delivery.ts";
+import { output } from "./extension/output.ts";
+import { upgrade } from "./extension/upgrade.ts";
 import { mcpBrowser } from "./mcp/browser.ts";
 import { mcpDelivery } from "./mcp/delivery.ts";
 import { mcpMessages } from "./mcp/messages.ts";
@@ -19,3 +21,6 @@ export const mcpFamilies: readonly Family[] = [
   ...[mcpProtocol, mcpOAuth, mcpOwnership, mcpMessages],
   ...[mcpDelivery, mcpBrowser],
 ];
+/** What came with the extension. It counts for itself, like the others. */
+export const extensionFamilies: readonly Family[] = [output, upgrade];
+export const allFamilies = [...families, ...mcpFamilies, ...extensionFamilies];

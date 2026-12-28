@@ -153,6 +153,16 @@ describe("what is kept", () => {
   });
 });
 
+test("says exactly how much is missing when there is no space", () => {
+  const store = open({ outgoingBytes: 100 });
+  store.keep(RUN, size);
+  store.claim(RUN, "r", process.pid);
+  store.agree({ run: RUN, generation: 1, shared: SHARED, account: "a" });
+  const gap = { reason: "paused", bytes: 1_000 } as const;
+  store.append(RUN, "r", { ...piece("x".repeat(500)), gap });
+  expect(store.totals().lost).toBe(1_500);
+});
+
 describe("batches", () => {
   test("keep their identity across retries, restarts and late answers", () => {
     let store = open();
