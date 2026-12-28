@@ -10,7 +10,7 @@ An agent that you connect can follow chosen sessions on any of your machines. Wi
 1. Set `MATKA_MCP_URL` for the server, for example `http://127.0.0.1:4000/mcp`. Outside development it must be HTTPS. Tokens are made for exactly this address. Without it, `/mcp` does not exist.
 2. In the Clerk dashboard, once for each instance:
    - Turn on audience claims for OAuth tokens, and turn off JWT access tokens. Matka refuses a token without an audience.
-   - Add the 12 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
+   - Add the 13 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
    - Leave dynamic client registration off.
 3. Apply the migration with `pnpm db:migrate`. It only adds five tables and two enums.
 
