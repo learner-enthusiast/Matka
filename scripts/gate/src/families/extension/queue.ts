@@ -69,6 +69,9 @@ const scenarios = fc.record({
     ),
     { minLength: 3, maxLength: 18 },
   ),
+  /** How its owner says no in the end, and whether output waits then. */
+  no: some("never", "settings", "unshare"),
+  waits: fc.boolean(),
 });
 type Scenario = typeof scenarios extends fc.Arbitrary<infer T> ? T : never;
 
@@ -117,6 +120,11 @@ async function open() {
   let people = 0;
   let mine!: DevicePrincipal;
   let theirs!: DevicePrincipal;
+  let owner = "";
+  const allow = (terminalOutput: boolean) =>
+    harness.human(owner).sessions.setLogSettings.mutate({
+      ...{ terminalOutput, retentionDays: 30 },
+    });
   async function next() {
     if (used++ % 20) return;
     const person = async () => {
@@ -125,9 +133,10 @@ async function open() {
       await harness.human(name).sessions.setLogSettings.mutate({
         ...{ terminalOutput: true, retentionDays: 30 },
       });
-      return harness.auth.devices.authenticate(token);
+      return { name, device: await harness.auth.devices.authenticate(token) };
     };
-    [mine, theirs] = [await person(), await person()];
+    const [me, other] = [await person(), await person()];
+    [mine, theirs, owner] = [me.device, other.device, me.name];
   }
 
   async function build({ of, batches }: Scenario["streams"][number]) {
@@ -142,6 +151,7 @@ async function open() {
       event: { type: seq === 1 ? "tracking.started" : "prompt.submitted" },
     });
     const sent: Sent[] = [];
+    let another: (() => Batch) | undefined;
     if (of === "events") {
       for (const [n] of batches.entries()) {
         const events = [event(n * 2 + 1), event(n * 2 + 2)];
@@ -160,6 +170,7 @@ async function open() {
         ...{ v: 1, run, events: [event(1)] },
       });
       const stream = terminalStream(run.id);
+      another = () => stream.batch({ text: "after a no" });
       for (const at of batches) {
         const text = pieces[at] ?? "";
         const batch = stream.batch({ text }, { gap: 3 });
@@ -167,7 +178,7 @@ async function open() {
         sent.push({ ...{ batch, status, text, state: "here" } });
       }
     }
-    return { of, runId: run.id, sent };
+    return { of, runId: run.id, sent, another };
   }
   type Stream = Awaited<ReturnType<typeof build>>;
 
@@ -188,7 +199,7 @@ async function open() {
       ? (await events(runId)).length / 2
       : (await rows(runId)).length;
 
-  async function run({ streams: shapes, steps }: Scenario) {
+  async function run({ streams: shapes, steps, no, waits }: Scenario) {
     await next();
     const streams: Stream[] = [];
     for (const shape of shapes) streams.push(await build(shape));
@@ -344,12 +355,35 @@ async function open() {
           );
         }
       }
+      const last = streams.find(({ another }) => another);
+      const late = last?.another?.();
+      if (no !== "never" && last && late) {
+        if (waits) {
+          await Promise.all(workers.map((worker) => worker.close(true)));
+          workers = [];
+          same(await line.say(late), "batch_accepted", "Before the no");
+        }
+        if (no === "settings") await allow(false);
+        else
+          await harness.auth.ingestion.endRun(mine, {
+            ...{ v: 1, runId: last.runId, reason: "unshared" },
+            endedAt: new Date(Date.UTC(2026, 0, 2)).toISOString(),
+          });
+        const before = await countOf(last);
+        if (waits) workers.push(await start());
+        else await line.say(late);
+        const said = () => line.about(late.id).at(-1) ?? "nothing";
+        await until(() => /persisted|rejected/u.test(said()), "an answer");
+        same(said(), "batch_rejected:not_allowed", "Output after a no");
+        same(await countOf(last), before, "Stored after a no");
+      }
       const written = world.logs.lines.splice(0).join("");
       check(
         !written.includes("DROP TABLE") && !written.includes("größe"),
         "The log holds output",
       );
     } finally {
+      if (no === "settings") await allow(true);
       line.close();
       foreign.close();
       redis.restore();

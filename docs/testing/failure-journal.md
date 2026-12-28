@@ -180,3 +180,10 @@ Six server tests failed, and one more when the suite ran alone.
 - **A waiting request was thrown away.** The machine's process closes a local connection that says nothing for two seconds. When the process itself stood still for longer, the time was over before it had read a request that had arrived in time, so a hook's event could be lost. The disk of the test computer did this: one write took up to two seconds instead of two milliseconds. What has arrived is now read first. Tests freeze a real process to show it.
 - **A person's command gave up after two seconds** in the same situation, and advised to restart the daemon. It now waits five. Hooks still wait 0.7 seconds at most.
 - **Three tests were out of date.** Two expected that only the relay could tell another process of an answer, which notices do as well since the last change. The recorded API answers lacked the field `connected`. The guard against values in SQL text did not know a fixed condition of the outbox.
+
+## A planted defect that nothing noticed (2026-12-28)
+
+The `queue` family did not notice that output was stored after a person had said no. An earlier note said that it did. That was wrong: the family failed at that time because of its own timing, and any failure counted as noticing. No scenario ever withdrew consent. Tests of the server did cover it, so Matka itself was right.
+
+- The scenarios now withdraw consent by the setting or by `unshare`, also while output waits in the queue.
+- `sensitivity` first runs every family without a defect and stops when one fails, because only then a failure means something.

@@ -1,19 +1,14 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startPostgres } from "./postgres.ts";
 import { startRedis } from "./redis.ts";
 
 /**
- * Checks the campaign itself: each family must notice a deliberate defect.
+ * Checks the campaign itself: each family must pass as it is, and notice a
+ * deliberate defect.
  * Only built files and copies of them change, and each is restored at once.
  * Nothing else may use the build meanwhile. Run it after `pnpm build`.
  */
@@ -259,61 +254,69 @@ const redis = await startRedis("sensitivity").catch((error: unknown) => {
 });
 const scratch = mkdtempSync(join(tmpdir(), "matka-gate-run-"));
 const results: object[] = [];
+/** The first failure of a batch with the build as it is, if there is one. */
+async function attempt(family: string): Promise<string | undefined> {
+  const temporary = mkdtempSync(join(scratch, "t-"));
+  const result = join(temporary, "result.json");
+  const child = spawn(
+    process.execPath,
+    ["src/batch.ts", family, "7", "250", result],
+    {
+      cwd: resolve(import.meta.dirname, ".."),
+      env: {
+        ...{ PATH: process.env["PATH"], HOME: process.env["HOME"] },
+        ...{ TMPDIR: temporary, NODE_NO_WARNINGS: "1" },
+        MATKA_TEST_DATABASE_URL: postgres.url,
+        MATKA_TEST_REDIS_URL: redis.url,
+        // The first failure is enough here.
+        GATE_NO_SHRINK: "1",
+      },
+      ...{ stdio: "ignore", timeout: 240_000, killSignal: "SIGKILL" },
+      signal: stopping.signal,
+    },
+  );
+  child.on("error", () => undefined);
+  const [status] = (await once(child, "close")) as [number | null];
+  if (stopping.signal.aborted) return "stopped";
+  // Anything else than a failed scenario is a problem of this script.
+  if (status !== 0 && status !== 1)
+    throw new Error(`${family} ended with ${String(status)}`);
+  const { failures } = JSON.parse(readFileSync(result, "utf8")) as {
+    failures: { error: string }[];
+  };
+  rmSync(temporary, { recursive: true, force: true });
+  return failures[0]?.error.slice(0, 160);
+}
 try {
+  // A family that fails anyway would seem to notice everything.
+  const families = [...new Set(chosen.map(({ family }) => family))];
+  const next = families.values();
+  const sound = async () => {
+    for (const family of next) {
+      const problem = await attempt(family);
+      if (problem !== undefined)
+        throw new Error(`${family} fails without a defect: ${problem}`);
+    }
+  };
+  await Promise.all([sound(), sound(), sound(), sound()]);
+  console.log(`${String(families.length)} families pass without a defect`);
   for (const { family, what, file, from, to } of chosen) {
     const path = join(root, file);
     const original = readFileSync(path, "utf8");
     if (!original.includes(from)) throw new Error("Not found: " + what);
-    const temporary = join(scratch, "t");
-    mkdirSync(temporary);
-    const result = join(scratch, "result.json");
     writeFileSync(
       path,
       original.replaceAll(from, () => to),
     );
-    let status: number | null;
+    let noticed: string | undefined;
     try {
-      const child = spawn(
-        process.execPath,
-        ["src/batch.ts", family, "7", "250", result],
-        {
-          cwd: resolve(import.meta.dirname, ".."),
-          env: {
-            ...{ PATH: process.env["PATH"], HOME: process.env["HOME"] },
-            ...{ TMPDIR: temporary, NODE_NO_WARNINGS: "1" },
-            MATKA_TEST_DATABASE_URL: postgres.url,
-            MATKA_TEST_REDIS_URL: redis.url,
-            // The first failure is enough here.
-            GATE_NO_SHRINK: "1",
-          },
-          ...{ stdio: "ignore", timeout: 240_000, killSignal: "SIGKILL" },
-          signal: stopping.signal,
-        },
-      );
-      child.on("error", () => undefined);
-      [status] = (await once(child, "close")) as [number | null];
+      noticed = await attempt(family);
     } finally {
       writeFileSync(path, original);
     }
     if (stopping.signal.aborted) break;
-    rmSync(temporary, { recursive: true, force: true });
-    let noticed = "";
-    if (status === 1)
-      noticed =
-        (
-          JSON.parse(readFileSync(result, "utf8")) as {
-            failures: { error: string }[];
-          }
-        ).failures[0]?.error.slice(0, 160) ?? "";
-    rmSync(result, { force: true });
-    results.push({ family, defect: what, noticed: noticed || false });
-    console.log(
-      noticed ? "✓" : "✗",
-      family,
-      what,
-      "→",
-      noticed || String(status),
-    );
+    results.push({ family, defect: what, noticed: noticed ?? false });
+    console.log(noticed ? "✓" : "✗", family, what, "→", noticed ?? "passed");
     if (!noticed) process.exitCode = 1;
   }
 } finally {
