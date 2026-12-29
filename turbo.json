@@ -17,6 +17,31 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    "@matka/agent-probe#typecheck": {
+      "dependsOn": ["^build", "@matka/cli#build"]
+    },
+    "@matka/agent-probe#lint": {
+      "dependsOn": ["^build", "@matka/cli#build"]
+    },
+    "@matka/server#typecheck": {
+      "dependsOn": ["^build", "@matka/cli#build"]
+    },
+    "@matka/server#lint": {
+      "dependsOn": ["^build", "@matka/cli#build"]
+    },
+    "@matka/gate#typecheck": {
+      "dependsOn": ["^build", "@matka/cli#build", "@matka/server#build"]
+    },
+    "@matka/gate#lint": {
+      "dependsOn": ["^build", "@matka/cli#build", "@matka/server#build"]
+    },
+    "@matka/web#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/types/**", "next-env.d.ts"]
+    },
+    "@matka/web#lint": {
+      "dependsOn": ["^build", "typecheck"]
+    },
     "test": {
       "dependsOn": ["^build"]
     },

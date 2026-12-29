@@ -8,7 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   MAX_BATCH_BYTES,
   MAX_BATCH_EVENTS,
@@ -290,7 +291,7 @@ test("files are private, and unusable ones are refused", () => {
   expect(open).toThrow(/^(?!.*SECRET).*could not be opened/u);
 });
 
-test("a killed writer loses nothing that it reported as stored", () => {
+test("a killed writer loses nothing that it reported as stored", async () => {
   const outbox = open();
   start(outbox);
   outbox.close();
@@ -305,12 +306,18 @@ test("a killed writer loses nothing that it reported as stored", () => {
       outbox.append("t1", { id, occurredAt: new Date().toISOString(), hook: "UserPromptSubmit", status: "working", event });
       writeSync(1, id + "\\n");
     }`;
-  const { status, signal, stdout } = spawnSync(
+  const writer = spawn(
     process.execPath,
     ["--input-type=module", "-e", script, path],
-    { timeout: 700, killSignal: "SIGKILL", encoding: "utf8" },
+    { stdio: ["ignore", "pipe", "inherit"] },
   );
-  expect([status, signal]).toEqual([null, "SIGKILL"]);
+  let stdout = "";
+  writer.stdout.setEncoding("utf8").on("data", (text: string) => {
+    stdout += text;
+    // In the middle of its work, however long it took to begin.
+    if (stdout.length > 1_000) writer.kill("SIGKILL");
+  });
+  expect(await once(writer, "close")).toEqual([null, "SIGKILL"]);
   const reported = stdout.trim().split("\n");
   expect(reported.length).toBeGreaterThan(5);
   const again = open();

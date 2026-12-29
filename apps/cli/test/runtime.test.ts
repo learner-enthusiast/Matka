@@ -274,17 +274,27 @@ test("a Codex agent that Codex starts claims no run", async () => {
   runs.running(id);
   runs.close();
   await daemonProcess(home);
-  const start = (session: string, env: NodeJS.ProcessEnv, source = "startup") =>
-    matka(
-      home,
-      ["hook", "codex", "SessionStart"],
-      JSON.stringify(payload("codex", "SessionStart", session, { source })),
-      { MATKA_RUN: id, ...env },
-    ).done;
+  const listed = async () => (await matka(home, ["sessions"]).done).stdout;
+  const start = async (
+    session: string,
+    env: NodeJS.ProcessEnv,
+    source = "startup",
+  ) => {
+    // A hook gives up soon rather than hold up the agent, which can happen on
+    // a busy computer. This is about what a hook that arrived means.
+    for (let n = 0; n < 5; n++) {
+      await matka(
+        home,
+        ["hook", "codex", "SessionStart"],
+        JSON.stringify(payload("codex", "SessionStart", session, { source })),
+        { MATKA_RUN: id, ...env },
+      ).done;
+      if ((await listed()).includes(session.slice(-8))) return;
+    }
+  };
   await start(B, { CODEX_THREAD_ID: A });
   await start(A, {});
   await start(B, { CODEX_THREAD_ID: A }, "resume");
-  const listed = async () => (await matka(home, ["sessions"]).done).stdout;
   expect(await listed()).toMatch(/0000000a .* tracked, 0 events .*run /u);
   expect(await listed()).toMatch(/0000000b .*not tracked/u);
   // The person clears the session in Codex, which does not end the old one.

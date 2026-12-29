@@ -10,7 +10,8 @@ export const main = join(import.meta.dirname, "../dist/main.js");
 export function temporaryHome() {
   const home = mkdtempSync(join(tmpdir(), "matka-"));
   onTestFinished(() => {
-    rmSync(home, { recursive: true, force: true });
+    // A daemon that is ending may still write its last files there.
+    rmSync(home, { recursive: true, force: true, maxRetries: 5 });
   });
   return home;
 }
