@@ -207,7 +207,10 @@ export class TerminalSanitizer {
   /** Everything before the last word, which may not be complete. */
   private safeEnd() {
     if (this.key !== undefined || this.continues) return this.released;
-    const word = /\S*$/u.exec(this.line)?.index ?? 0;
+    // From the end. A pattern would try every place in a long word, which took
+    // seconds for a line of 60 kB and held up the daemon meanwhile.
+    let word = this.line.length;
+    while (word > 0 && !/\s/u.test(this.line.charAt(word - 1))) word--;
     const inside = secretSpans(this.line).find(
       ({ start, end }) => start < word && end > word,
     );
