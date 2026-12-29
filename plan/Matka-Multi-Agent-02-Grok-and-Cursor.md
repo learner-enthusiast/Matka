@@ -1,6 +1,7 @@
 # MA04–MA06 — Grok Build TUI and Cursor CLI compatibility
 
 Read 00/01. Current first-party references (28 Dec 2026):
+
 - https://grok.com/news/cursor-is-now-grok-build (Nov 30 unification)
 - https://docs.grok.com/build/overview
 - https://docs.grok.com/build/cli/reference
@@ -17,12 +18,14 @@ Read 00/01. Current first-party references (28 Dec 2026):
 The current TUI is `grok`; Cursor branding was unified with Grok Build, but legacy Cursor binaries may persist. Probe `grok --version/--help`, `agent --version/--help`, `cursor-agent --version/--help` if present; record resolved real paths and provider version. The current Cursor landing page uses unified installation and shows agent commands. Do not assume all installations are aliases. If identical proven runtime + history namespace/profile, use the same adapter and canonical identity, not two independent integrations. A genuinely legacy Cursor installation gets its own versioned adapter and provider namespace. If legacy binary/version no longer runs, explicitly report unsupported, not install an arbitrary similarly named package.
 
 Verify correct interactive command:
+
 ```bash
 grok
 grok --resume <full-native-session-id>
 grok sessions list
 grok export <id> <temporary-output>
 ```
+
 The docs distinguish assigning a new UUID with session-id from actually resuming; never use the new-session flag for resume. Probe candidate legacy Cursor `agent`/`cursor-agent --resume <id>` via version-matched help and true sessions; don't rely on an old community post. Verify provider-native discovery scoped to workspace/profile and actual ID in session hook or supported machine-readable interface.
 
 Current Grok docs describe local session storage shared across its TUI, headless and ACP; test exact identity and whether a loaded conversation stays the same session. Native /resume, /fork, session switch and background tasks need tests. Cross-tool import/continuation commands (including Claude or Codex import) may create a Grok-owned conversation; record lineage only if exact and verified, never merge Matka records across providers automatically.

@@ -1,7 +1,9 @@
 # RA01–RA02 — start and resume native agent sessions remotely
+
 Read 00 and the existing session-resume and managed-runtime specs. Extend current code, not a second supervisor.
 
 ## RA01: discovery and permissions
+
 - Expose device list using existing authenticated tenant/team membership. Distinguish online/reconnecting/offline/revoked and stale heartbeats. Separate device connectivity, provider readiness and permission to launch.
 - Daemon advertises bounded versioned capabilities: installed trusted executable/runtime ID and version, approved local profile labels, supported start/resume modes, model/permission options actually exposed, supported command/child features, current policy and timestamps. Never send tokens, env contents, provider account secrets, or raw config. Invalidate on version/config/policy change/restart.
 - Reuse trusted executable resolver; validate real path, owner/provenance and aliases; do not accept arbitrary remote executable paths, argv, shell snippets, environment overrides or provider API keys. Missing binary/auth => explicit local setup guidance, no automatic installation/login.
@@ -12,13 +14,16 @@ Read 00 and the existing session-resume and managed-runtime specs. Extend curren
 - If schema changes needed plan additive migrations under existing rules. Prefer reuse of machine/capability tables, session registry and durable command service.
 
 ## RA02: request and execution lifecycle
+
 A remote start is a new independent managed detached session (no manual TUI unless explicitly supported in future). The request is data, not a command string. Extend existing typed command service. Names below are conceptual, adapt to actual source:
+
 - start: deviceId, verified runtime/providerId, opaque profileId, approved project/cwd reference, optional model/permission selection, optional initial prompt, caller-generated idempotencyKey.
 - resume: same target constraints + exact original native session ID or authorized opaque session reference mapping to it. No fallback to a new conversation, last session, clone or fork.
 - stop/interrupt: exact owned session ID and current execution generation, distinct operation and confirmation semantics. Stop owned managed process only via existing runtime. No arbitrary PID kill, no external/manual session stop unless separately supported and authorized.
-Server binds actor/tenant from trusted authentication, sets command ID, expiry, target device and policy version. Never trust client-supplied ownership or role. Use existing authenticated WSS and durable command queue/receipts. Device revalidates policy, local target, supported version, cwd, consent and expiry before any side effect. Connection supervision remains independent of session count.
+  Server binds actor/tenant from trusted authentication, sets command ID, expiry, target device and policy version. Never trust client-supplied ownership or role. Use existing authenticated WSS and durable command queue/receipts. Device revalidates policy, local target, supported version, cwd, consent and expiry before any side effect. Connection supervision remains independent of session count.
 
 ### Reliable launch contract
+
 1. Validate and atomically reserve command idempotency (scope actor/tenant/device and operation; same key + same payload returns previous receipt; conflicting payload rejects). Reserve same-native-session resume lock to prevent concurrent duplicate execution.
 2. Persist accepted request and send on existing daemon transport. Default offline behavior: reject/disable launches when unavailable; if existing documented durable mechanism supports deferred launch, allow only explicit queue opt-in, short TTL, cancel-before-delivery and fresh policy checks. Never silently execute a delayed launch after user thinks it failed.
 3. Local durable journal and execution ownership lease prevent duplicate native spawn after retries, reconnect, crash or lost ack. Record planned process identity before side effect; recover via verified Matka-owned runtime handle and native handshake. Ambiguous crash window -> uncertain/reconcile, never blind replay. Distinguish received, starting, native verified, running, completed/failed, expired, cancelled, uncertain and not supported.
@@ -29,7 +34,9 @@ Server binds actor/tenant from trusted authentication, sets command ID, expiry, 
 8. Persist and emit audit/receipt events via existing pipeline, with bounded redacted details, distinct actor and target, command result and timestamps. Existing client subscription/backfill delivers durable state after refresh. Audit must not expose prompt or sensitive path to unauthorized roles.
 
 ### Resume counterpart
+
 Use existing supported native history listing only within authorized profile/workspace; never crawl unrelated histories. Picker shows previous tracked sessions plus explicitly authorized existing native conversations if capability supports discovery; allow exact ID entry if supported without broad discovery. Verify ID and scope on device. A never-tracked prior session can be resumed and first registered at activation, not retroactively reconstructed. Partial gaps are shown. Optional historical transcript import remains separate explicit consent and dedupes overlap. Preserve original creation time and history; internal execution boundary marker only.
 
 ### Gate
+
 Tests: start two independent sessions on one device, new on different machines, native ID handshakes, existing tracked and untracked resume, concurrent same ID, duplicate request/ack, conflicting key, crash before/after spawn, offline/revoked/expired, invalid cwd/symlink/traversal, wrong provider/profile, unknown binary, auth failure, malicious prompt/args, failed initial prompt, policy race, cross-tenant, least privilege, stop exact owned generation, browser disconnect/refresh and reconnect. Confirm local manual and detached behavior unchanged. Run authorized real smoke for each advertised provider/version/surface; fixtures alone cannot enable capability. Report actual native results separately.

@@ -30,6 +30,7 @@ Human web/mobile and authorized MCP use the same central service and policy; dae
 ## E17 — CLI live activity
 
 Extend existing Ink interface, not a visual clone of Claude Code. Keep command registry and dark/monochrome usability.
+
 - Machine-level live activity with session ID/short label, agent, state, hook/terminal-source label, timestamp, upload status, command sender/target/status, current transport, queue/errors. Show consented content only and keep buffers bounded.
 - Per-session inspect/follow view and attach command for managed runs; external sessions show hook data and transcript where available. No fake terminal view for unmanaged sessions. Clear distinction between monitoring, raw capture, remote control enabled and connected.
 - Existing foreground UI should see local activity without requiring backend network. Show one device connection even with zero sessions, last heartbeat, reconnect state and offline command status; do not conflate the alive daemon with an online native agent. Detached daemon stays alive when UI exits. Reopening UI reconstructs bounded activity from durable state and subscribes via local IPC. Show remote prompts/decisions audit on correct machine only. Handle stale streams, narrow terminals, resize, interrupt and terminal restoration.

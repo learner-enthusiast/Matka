@@ -37,13 +37,13 @@ If the native session is already running, attach to the exact existing Matka-own
 
 ## 2. Identity, continuity and persistence — mandatory contract
 
-| Scenario | Required result |
-|---|---|
-| Native conversation was previously tracked | Reopen the exact original Matka session/run; append to its existing logical log history/storage; retain previous logs and original IDs. |
-| Native conversation existed but Matka never tracked it | Create its first Matka session association and begin live ingestion at verified activation. |
-| Matka was disabled for part of conversation history | Resume existing history, mark coverage gap; optionally import supported transcript records with consent. |
-| Live session already exists | Attach or report verified existing target; no duplicate process/session. |
-| Same resume request/handshake/event delivered again | Idempotent result; no duplicate session, no duplicate logs. |
+| Scenario                                               | Required result                                                                                                                         |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Native conversation was previously tracked             | Reopen the exact original Matka session/run; append to its existing logical log history/storage; retain previous logs and original IDs. |
+| Native conversation existed but Matka never tracked it | Create its first Matka session association and begin live ingestion at verified activation.                                             |
+| Matka was disabled for part of conversation history    | Resume existing history, mark coverage gap; optionally import supported transcript records with consent.                                |
+| Live session already exists                            | Attach or report verified existing target; no duplicate process/session.                                                                |
+| Same resume request/handshake/event delivered again    | Idempotent result; no duplicate session, no duplicate logs.                                                                             |
 
 Persist the **original native conversation/session ID** (distinct from the Matka ID). Use an atomic unique lookup/get-or-create scoped to verified owner, device, provider and local provider profile, with the original native ID as the conversation-level idempotency key. Reuse any existing identity mapping and stable IDs; do not introduce redundant fields or tables if the current implementation already supports this. The native ID alone is not globally unique and is not an individual log/event idempotency key. Never identify a session by cwd, PID, label or “last session” alone.
 
@@ -72,6 +72,7 @@ Investigate supported local/provider transcript or thread history interfaces for
 ## 5. Required targeted test/acceptance matrix
 
 Run automated unit/integration tests and targeted real Claude/Codex smoke tests where installed and authorized. Cover both providers, with manual/native activation under foreground and detached daemon, wrapper manual, managed attached and managed detached:
+
 - Previously tracked conversation: create it, capture unique old event, stop, resume exact native ID, capture unique new event; assert same existing Matka session and original run ID, one session/dashboard row, original log unchanged and new log appended to the same history, native conversation context retained, correct active state and cursor catch-up.
 - Never-tracked conversation: create and end it without Matka, resume with Matka, assert first association, correct native ID, capture from activation, no prior unintended upload.
 - Previously tracked but paused/untracked interval: same history plus explicit gap; no accidental retrospective capture.

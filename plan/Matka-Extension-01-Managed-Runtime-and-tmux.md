@@ -26,6 +26,7 @@ Create a small typed process adapter (actual package placement follows repo). Us
 ## E03 — Shared typed command registry
 
 Implement or extend direct and interactive equivalents where appropriate (do not duplicate handlers). Proposed:
+
 - matka, matka --detach
 - matka run claude [--detach] [supported agent args]
 - matka run codex [--detach] [supported agent args]

@@ -14,17 +14,17 @@ Read all previous phases, master plan, AGENTS.md, current capabilities, baseline
 
 Initial allocation (12,000 distinct cases, adjust documented rationale but preserve >10k meaningful total):
 
-| Family | Target | Core invariants |
-|---|---:|---|
-| daemon, tmux, CLI and identity | 1,500 | singleton, lifetime, attach/stop exact target, no unrelated process changes, stale IDs, concurrent starts |
-| hooks/session lifecycle | 1,800 | validated supported event types, opt-in, same cwd isolation, transitions, cancellation, timeout, malformed fixtures |
-| terminal capture/SQLite/queue/log persistence | 2,000 | UTF-8/ANSI splits, consent, sanitizer failure, ordering, exact readback, gaps, retention, crash, duplicates |
-| auth, ownership and MCP | 1,500 | user/device/session isolation, revocation, scope, actor source, raw-log visibility, cursor boundaries |
-| WSS upgrade and credential security | 1,500 | auth before 101, malformed upgrade, missing/wrong/revoked/expired token, TLS, origin policy, token redaction, rate limits, credential rotation |
-| WSS lifetime and delivery reliability | 1,500 | one socket even at zero sessions, multiple sessions, reconnect, jitter, generation fencing, dedupe, heartbeat failure, server restart, no idle closure |
-| prompts/decisions/native state | 1,500 | safe exact routing, queue/expiry, no shell injection, local arbitration, uncertain effects |
-| UI contracts and end-to-end state | 700 | machine logs, session filter, statuses, mobile/web accessibility, no unauthorized payload |
-| Total | 12,000 | distinct meaningful scenarios |
+| Family                                        | Target | Core invariants                                                                                                                                        |
+| --------------------------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| daemon, tmux, CLI and identity                |  1,500 | singleton, lifetime, attach/stop exact target, no unrelated process changes, stale IDs, concurrent starts                                              |
+| hooks/session lifecycle                       |  1,800 | validated supported event types, opt-in, same cwd isolation, transitions, cancellation, timeout, malformed fixtures                                    |
+| terminal capture/SQLite/queue/log persistence |  2,000 | UTF-8/ANSI splits, consent, sanitizer failure, ordering, exact readback, gaps, retention, crash, duplicates                                            |
+| auth, ownership and MCP                       |  1,500 | user/device/session isolation, revocation, scope, actor source, raw-log visibility, cursor boundaries                                                  |
+| WSS upgrade and credential security           |  1,500 | auth before 101, malformed upgrade, missing/wrong/revoked/expired token, TLS, origin policy, token redaction, rate limits, credential rotation         |
+| WSS lifetime and delivery reliability         |  1,500 | one socket even at zero sessions, multiple sessions, reconnect, jitter, generation fencing, dedupe, heartbeat failure, server restart, no idle closure |
+| prompts/decisions/native state                |  1,500 | safe exact routing, queue/expiry, no shell injection, local arbitration, uncertain effects                                                             |
+| UI contracts and end-to-end state             |    700 | machine logs, session filter, statuses, mobile/web accessibility, no unauthorized payload                                                              |
+| Total                                         | 12,000 | distinct meaningful scenarios                                                                                                                          |
 
 Include ACK deadlines at 4.999/5/5.001s and 29.999/30/30.001s, late duplicate ACK, lost acceptance, lost persistence, five-failure escalation without deletion, capped jitter and Retry-After, SQLite crash/restart/full, stable ID retries, Redis AOF/restart/loss, stalled/dead-letter worker, queue saturation, DB rollback/commit before ACK, relay crash after enqueue, offline command no hot loop, fairness and no duplicate native effects. Include notification before/after commit, lost listener, client backfill/live race, cursor gap, unauthorized subscriptions and slow clients. Use realistic combinatorial cases with independently checked invariants, real Redis/DB/network integration subsets and targeted regression tests. At least include deterministic cases for all identified threat model risks. For fault test, inject controlled crashes/timeouts/partition at each persistence and acknowledgment boundary. Test transactional rollback and PostgreSQL constraints, process-level races, real socket count, restart/reconciliation, no lost/duplicated records, server log hygiene, idempotent commands, duplicate conflict, offline retention and cancellation.
 
@@ -35,6 +35,7 @@ On failure: stop affected batch, preserve sanitized minimal reproduction and see
 Minimum target 24 independently documented live journeys across actual installed agents and available environments; not 12,000 paid LLM calls. If credentials/platform/capability absent, report blocked live cases, don't replace them with mocks or declare passed. Each journey must observe actual process, native session ID, Matka session/device, hooks, DB records, authorized UI and relevant result.
 
 Required scenarios (split into separate journeys across Claude and Codex where supported):
+
 1. Start plain Matka and manually launch native agent A; activate only A with actual supported hook/skill.
 2. Launch two sessions of same agent in same cwd; track one; prove sibling not tracked, activate both and prove distinct IDs.
 3. Managed Claude startup attached and managed Codex startup detached on same device; exactly one daemon.
@@ -67,6 +68,7 @@ For each journey record: environment, real agent version, test user/device alias
 Run applicable repo-wide lint, format check, strict typecheck, builds and all tests. Actual scripts discovered locally; don't assume commands. Include Redis/BullMQ and PostgreSQL integration, CLI tests, MCP transport/auth, protocol, frontend and native checks where available. No skip hidden under aggregate success.
 
 Create or update:
+
 - Master Matka-Codex-Plan.md extension references and decisions, preserving original tasks/history.
 - docs/build-progress.md with E01–E23 statuses (passed, partial, blocked, not run).
 - docs/agent-capabilities.md with observed version-specific behavior.

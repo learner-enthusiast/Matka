@@ -1,6 +1,7 @@
 # MA10–MA12 — Google Antigravity CLI and legacy Gemini CLI
 
 Read 00/01. First-party references researched 28 Dec 2026:
+
 - https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/
 - https://antigravity.google/docs/cli/commands/resume/
 - https://antigravity.google/docs/cli/conversations/
@@ -18,10 +19,12 @@ Google Antigravity CLI is the primary new integration; Gemini CLI is a legacy co
 ## MA10 — Antigravity (agy) exact identity and lifecycle
 
 Resolve trusted `agy`, verify version/help, workspace/account/project context and actual conversation ID. Current native docs:
+
 ```bash
 agy
 agy --conversation <full-conversation-id>
 ```
+
 Do not use workspace-latest -c/--continue to resolve an exact Matka session. Native /resume can switch conversations and native Antigravity App imports may make copies; native /fork is separate. Compare actual ID and profile/workspace ownership, no cross-surface merging or cloud-agent management. Reuse existing manual/managed wrapper and tmux, preserving trust and permissions. Test actual local execution even though agent platform can coordinate background/remote agents; track only local verified targets, mark cloud/remote delegation unavailable unless separately supported.
 
 Documented native hooks for CLI are in workspace .agents/hooks.json, global ~/.gemini/config/hooks.json or a plugin. Hooks in ~/.gemini/antigravity-cli/settings.json are not loaded per current docs. This is not Gemini CLI's hook schema and global config may affect other Google surfaces; install a Matka-owned declaration only with explicit scope consent and verified filtering, otherwise opt for isolated workspace/plugin integration preserving trust. Never copy Claude/Gemini hook configs or alter existing settings. Current reference uses named hook groups with differing nested handler layouts. Verify actual installed schema, loading, precedence, stdout/exit semantics, working-dir resolution and event ordering; neutral observer output must not injectSteps, terminate, or allow unsafe actions.

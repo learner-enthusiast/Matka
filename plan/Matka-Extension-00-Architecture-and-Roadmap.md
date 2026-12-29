@@ -15,6 +15,7 @@ Find the existing Matka-Codex-Plan.md (including under plan/ or docs/), docs/bui
 Use strict TypeScript, typed schemas at boundaries, existing pnpm workspace conventions, centralized errors and async controller handling, model/router/controller/middleware/service separation where supported by the existing framework, Winston application logging and Morgan HTTP logging if already adopted. Preserve Drizzle schema and migrations by default; never silently rewrite migrations. If missing persistence makes a requirement impossible, write the smallest additive migration proposal, with rollback and indexing implications, and stop that affected portion for approval. Complete unrelated work. Keep secrets out of Winston, Morgan, terminal logs and diagnostics.
 
 Before implementation, update the master plan with an extension section and link these phases. Do not renumber original tasks, erase historical decisions/results or mark new work complete. Cross-reference old tasks for daemon setup, session ingestion, transcript, transport, idle input and MCP. If original numbering matches the earlier plan, likely references include 22, 24–26, 29–33, 38, 41 and 44–45; verify locally rather than blindly editing. Explain the following limited supersessions:
+
 - Optional tmux-managed execution and explicitly consented terminal capture are now allowed; unmanaged hooks still do not require tmux or terminal injection.
 - Both directions of daemon operational messaging use only outbound WSS. There is no inbound HTTP receiver, webhook registration, direct endpoint, tunnel or transport selection. Never expose privileged local IPC.
 - One authenticated WebSocket per device remains open from daemon startup/login to daemon shutdown/logout, regardless of session count, tracking state or pending questions. Network/authorization failures are handled through reconnect/revocation, not normal idle closure.
@@ -46,6 +47,7 @@ Before implementation, update the master plan with an extension section and link
     Queues are shared; device/session identity selects the live target.
 
 Two independent flows:
+
 1. Machine to backend: persist sanitized events locally in SQLite before sending a bounded WSS batch; gateway validates and queues it in Redis/BullMQ; pull workers commit PostgreSQL; send BATCH_PERSISTED over WSS only after commit. BATCH_ACCEPTED confirms queue acceptance only. Missing acknowledgement schedules retry of stable batch/event IDs with capped backoff and jitter; never delete uncommitted local events. Reconnect reconciles pending batches.
 2. Backend to machine: authenticated user/MCP command ingestion queue -> persistence worker atomically commits command and transactional delivery outbox -> relay wakes shared delivery queue -> delivery worker routes to authenticated device socket. Recommend persisting a small command synchronously before returning a durable acceptance if API contract allows; queue-first UI must distinguish queued from persisted and keep an idempotent pending submission until persisted. No receipt of application success until native verified outcome. Offline commands remain durable and resume on reconnect; no worker blocked waiting for device.
 3. Clients: PostgreSQL is authoritative. Start with transactional LISTEN/NOTIFY signals (IDs/cursors only; not a durable stream) and Matka's authorized WSS realtime gateway. Subscribe only to allowed sessions; backfill by durable cursor after connect, listener failure or gaps. Evaluate true WAL CDC (Supabase Realtime/Debezium) later if measured needs justify it. Do not add another platform now.
@@ -56,19 +58,19 @@ Identity: use existing immutable owner/user, device and Matka session IDs. Nativ
 
 Adapt exact command names to the existing shared registry, document changes, and preserve old aliases.
 
-| Command | Expected behavior |
-|---|---|
-| matka | Interactive Ink UI showing machine activity; reuse the singleton daemon; if none exists start an explicitly foreground-owned daemon |
-| matka --detach | Start or select a background daemon hosted under private tmux; return terminal promptly |
-| matka run claude | Start/reuse detached daemon, create one isolated managed Claude run and attach |
-| matka run codex | Same daemon, separate managed Codex run |
-| matka run claude --detach | Start managed agent without attaching |
-| matka attach SESSION_ID | Attach exact owned live managed run |
-| matka sessions | List managed/unmanaged sessions and truthful capability/status |
-| matka daemon status | Show process, mode, health, transport and queue status |
-| matka daemon stop | Stop daemon only; explicitly warn what monitoring/control is lost |
-| matka stop SESSION_ID | Explicitly stop exact managed run, with confirmation where appropriate |
-| matka transport status | Show WSS authentication, liveness, reconnect state, and last successful delivery |
+| Command                   | Expected behavior                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| matka                     | Interactive Ink UI showing machine activity; reuse the singleton daemon; if none exists start an explicitly foreground-owned daemon |
+| matka --detach            | Start or select a background daemon hosted under private tmux; return terminal promptly                                             |
+| matka run claude          | Start/reuse detached daemon, create one isolated managed Claude run and attach                                                      |
+| matka run codex           | Same daemon, separate managed Codex run                                                                                             |
+| matka run claude --detach | Start managed agent without attaching                                                                                               |
+| matka attach SESSION_ID   | Attach exact owned live managed run                                                                                                 |
+| matka sessions            | List managed/unmanaged sessions and truthful capability/status                                                                      |
+| matka daemon status       | Show process, mode, health, transport and queue status                                                                              |
+| matka daemon stop         | Stop daemon only; explicitly warn what monitoring/control is lost                                                                   |
+| matka stop SESSION_ID     | Explicitly stop exact managed run, with confirmation where appropriate                                                              |
+| matka transport status    | Show WSS authentication, liveness, reconnect state, and last successful delivery                                                    |
 
 External Claude/Codex sessions: continue existing explicit per-session activation (for example /matka start or a Codex skill invocation only where actually supported). If user launches agents manually, they can keep the foreground Matka terminal open or use a detached daemon. Hook-only mode shows structured events and supported transcripts, not an invented raw terminal stream. If a plain Matka UI attaches to a detached daemon, closing the UI must not kill it. Closing SSH should not end detached managed runs; host reboot/process crash is a separate limitation, not automatic resurrection.
 
@@ -101,6 +103,7 @@ No commits, pushes, deployment, global config edits, paid calls, root changes or
 ## Reference starting points
 
 Verify installed versions and official current documentation at implementation time. Do not assume feature parity between Claude and Codex.
+
 - tmux: https://github.com/tmux/tmux/wiki ; https://man.openbsd.org/tmux
 - npm package metadata: https://docs.npmjs.com/cli/v11/configuring-npm/package-json/
 - Claude Code hooks: https://code.claude.com/docs/en/hooks

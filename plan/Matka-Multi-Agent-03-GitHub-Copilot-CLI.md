@@ -1,6 +1,7 @@
 # MA07–MA09 — standalone GitHub Copilot CLI
 
 Read 00/01 and reuse already verified provider integration work. First-party references researched 28 Dec 2026:
+
 - https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli
 - https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/chronicle
 - https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/work-with-multiple-sessions
@@ -16,10 +17,12 @@ Read 00/01 and reuse already verified provider integration work. First-party ref
 Detect trusted standalone `copilot` executable/version/help. Do not confuse it with the GitHub CLI extension (`gh copilot`), Copilot IDE extension, Copilot SDK-created session, hosted cloud agent, or GitHub account sync. Matka support is for the terminal execution its daemon can verify. Use existing user authentication and organization policy; no tokens in process logs or auto-auth. Never enable GitHub history sync, generate share links or delegate to cloud automatically.
 
 Expected native commands (verify installed version):
+
 ```bash
 copilot
 copilot --resume <full-native-session-id>
 ```
+
 Documentation supports IDs, prefixes and names, but Matka must resolve full exact verified ID and not use --continue, name, or latest as durable identity. /session info can expose native session ID for verification. Native /resume may switch current conversation inside the same process, /new can leave previous session active in background, /clear ends prior session and begins another, /fork creates independent conversation, /rewind changes provider history. Test all using isolated synthetic sessions. Distinguish actual foreground selection from native running state; a session switching out of view is not an ended process; preserve Matka records for each identity. Multiple conversation IDs can share one TUI/PID/pane. Matka must not send prompts or permission answers to background/sibling session just because its pane is attached. Existing terminal arbitration requires verified currently selected identity and state. When raw output is multiplexed, keep it pane-scoped or disable per-session stream; never duplicate/misattributed bytes.
 
 Never treat Copilot resume warning as invitation to resume anyway: refuse duplicate active target and offer safe existing attach/status. For provider-native local/remote session picker, do not assume locally executing or select cloud sessions automatically. Only track local validated execution. Apply original Matka session/run continuity for reopened native ID, including previously untracked.

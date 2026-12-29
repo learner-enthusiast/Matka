@@ -6,14 +6,14 @@
 
 Extend Matka from Claude Code/Codex to the following local agent terminal surfaces while reusing the existing singleton daemon, hooks, private tmux, durable WSS/spool, backend, web/mobile/desktop, authorization and MCP services.
 
-| Matka canonical target | Native executable(s), candidates to verify | Priority |
-|---|---|---|
-| grok | grok (current Grok Build TUI) | primary |
-| cursor | agent / cursor-agent (legacy Cursor CLI or verified alias of unified TUI) | compatibility |
-| copilot | copilot (standalone GitHub Copilot CLI) | primary |
-| antigravity | agy (Google Antigravity CLI) | primary |
-| gemini | gemini (legacy Gemini CLI) | compatibility |
-| claude, codex | existing native executables | regression only |
+| Matka canonical target | Native executable(s), candidates to verify                                | Priority        |
+| ---------------------- | ------------------------------------------------------------------------- | --------------- |
+| grok                   | grok (current Grok Build TUI)                                             | primary         |
+| cursor                 | agent / cursor-agent (legacy Cursor CLI or verified alias of unified TUI) | compatibility   |
+| copilot                | copilot (standalone GitHub Copilot CLI)                                   | primary         |
+| antigravity            | agy (Google Antigravity CLI)                                              | primary         |
+| gemini                 | gemini (legacy Gemini CLI)                                                | compatibility   |
+| claude, codex          | existing native executables                                               | regression only |
 
 On 30 Nov 2026 the vendor [announced Cursor and Grok Build's unification](https://grok.com/news/cursor-is-now-grok-build); the current terminal is Grok Build TUI, with Cursor's harness. The [Cursor CLI page](https://cursor.com/en-US/cli) still shows an agent command and unified install flow; branding is not proof of shared binary or session storage. Detect exact version and binary identity, use one adapter when compatibility is proven, otherwise isolate legacy behavior. Avoid duplicate installations/hook registration. On 19 May 2026 [Google announced the transition](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) to Antigravity CLI; consumer Gemini CLI access through the specified subscriptions/free Code Assist ended June 18. [Legacy Gemini CLI documentation](https://geminicli.com/) describes limited transitional reference/access for eligible enterprise or paid API-key users. Treat Antigravity as primary; support legacy Gemini only when the actual installation/account still works. Do not confuse it with generic Gemini API CLI or IDE agents.
 
@@ -25,13 +25,13 @@ Resume the exact prior native conversation. If Matka already tracked it, reopen 
 
 ## Implementation stages
 
-| ID | Implementation | File |
-|---|---|---|
-| MA01–MA03 | Audit, provider registry, identity, hook install/runtime capabilities | 01 |
-| MA04–MA06 | Current Grok Build and legacy Cursor/alias verification | 02 |
-| MA07–MA09 | GitHub Copilot CLI | 03 |
-| MA10–MA12 | Antigravity and legacy Gemini | 04 |
-| MA13–MA16 | End-to-end parity, mixed-provider regression, performance and release gate | 05 |
+| ID        | Implementation                                                             | File |
+| --------- | -------------------------------------------------------------------------- | ---- |
+| MA01–MA03 | Audit, provider registry, identity, hook install/runtime capabilities      | 01   |
+| MA04–MA06 | Current Grok Build and legacy Cursor/alias verification                    | 02   |
+| MA07–MA09 | GitHub Copilot CLI                                                         | 03   |
+| MA10–MA12 | Antigravity and legacy Gemini                                              | 04   |
+| MA13–MA16 | End-to-end parity, mixed-provider regression, performance and release gate | 05   |
 
 Use file 06 for one Codex execution prompt per stage, stopping at each gate. Previous Matka architecture remains authoritative and is not to be re-run. Make the minimal additive integration changes, propose any required schema migration and obtain approval as required by existing project rules. Never reset provider state or modify existing global configs in tests. No paid calls, credential acquisition, installation requiring privilege, commit, push, publish or deploy without authorization. Document blockers individually and continue independent work. Source references in per-provider files are first-party starting points; re-fetch version-matched docs and inspect installed CLI help/actual behavior.
 

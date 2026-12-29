@@ -11,6 +11,7 @@ Use exact reference docs from parts 02–04 plus actual version help/config/obse
 ## MA14 — automated and integration matrix
 
 Implement deterministic parameterized suites for each supported provider variant, each relevant mode, and adverse state combinations. Use stable independent expected assertions, record seeded cases/unique count, avoid inflating by empty loops, repeated assertions or reruns. Target practical coverage (e.g. at least one case per supported provider × mode × applicable invariant and boundary; expand with property tests for input and state). Run targeted actual SQLite/DB/Redis/WSS integrations against isolated stack; no 12,000-old-campaign rerun required. Assertions:
+
 1. Resolver: binary not installed, same binary via aliases, distinct versions, conflicting names, wrong PATH, malformed ID path/args, mixed provider installations, missing auth, profile and workspace mismatch, no silent install/login or fallback fresh chat.
 2. Setup: user/workspace config merge, duplicate/reinstall, atomic writes/failure, remove only Matka entries, malformed existing config, cross-tool compatible hook duplication, trusted/untrusted project, short hook timeouts, uninstall while running, neutral output on IPC failure, preserve policy hooks.
 3. Native identity: first-register never-tracked, resume exact previously tracked and same Matka session/run/idempotency + log history, gap/untracked interval, aliases verified or isolated, duplicate handshake vs actual restart, old generation safety, exact active target/atomic reservation, two providers share same native ID string, same cwd siblings, provider profile isolation. Fork/import/new/clear/switch/background conversations handled by actual native identity; no false merges. Late events old generation cannot control live state; valid prior buffered batches append historically under consent.
@@ -23,6 +24,7 @@ Implement deterministic parameterized suites for each supported provider variant
 ## MA15 — real journey minimum
 
 For each claimed provider/runtime variant, independently execute in isolated synthetic repo (with available approved authentication):
+
 - native start (manual foreground daemon and detached daemon), activate exact target, harmless tool use and prompt/event persistence; then exit and resume by native ID. Repeat wrapper resume manual.
 - managed foreground start/stop/resume exact ID and actual detached start/stop/resume, attach existing live session without duplicate process. Demonstrate agent process survives terminal detach while live; not claimed reboot survival.
 - old never-tracked native conversation closed before Matka activation; native resume and wrapper resume verify correct history context and only new Matka live logs.

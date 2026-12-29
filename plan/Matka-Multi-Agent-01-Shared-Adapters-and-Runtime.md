@@ -21,6 +21,7 @@ Extend existing typed provider registry and schemas, using one small adapter per
 ## MA03 — CLI, runtime and setup
 
 Follow existing CLI conventions; examples are desired public UX, not assertions about current implementation:
+
 ```bash
 matka setup <provider>                  # use actual setup command syntax
 matka run <provider>                    # existing managed foreground
@@ -29,6 +30,7 @@ matka resume <provider> <native-id>
 matka resume <provider> <native-id> --detach
 matka resume <provider> <native-id> --manual
 ```
+
 Native/manual invocation remains supported; no tmux dependency there. Wrapper uses argument arrays and validated absolute executable/cwd; preserve user-defined provider model/sandbox/trust settings. Reject conflicting options. Existing singleton/device profile and daemon WSS lifetime must remain unchanged, even with many providers and zero sessions. Never choose last session on missing ID; attach existing exact owned managed target if live; report external live target; no duplicate creation or false active state.
 
 Setup must be user-scoped where supported, named/machine-owned entries only, atomic, reversible, repeated install and removal idempotent; preserve unrelated user/project hooks and permissions. Never auto-trust repositories, inject context, modify user prompts, bypass provider auth/permissions or send hook responses to grant access accidentally. Use short bounded local IPC from hooks, no network calls in hook handler, correct provider-specific neutral stdout and exit status; no stdout logging. If IPC fails, monitoring failure never approves a tool or changes existing provider behavior. Explicit cross-tool hook compatibility can cause the same config to execute under multiple harnesses: disambiguate by verified runtime/adapter origin (environment/launch binding plus payload), dedupe same Matka hooks, do not depend on spoofable variable alone. Never install overlapping hooks blindly. Any unverified event/identity becomes unknown, not another session.

@@ -5,6 +5,7 @@ Read roadmap and Phase 01. Verify its gates and preserve the installed hook flow
 ## E05 — Distinct log sources and privacy
 
 Keep three explicit data sources:
+
 1. Structured hook events from existing verified adapters (standard).
 2. Existing sanitized native transcript, when supported and opted in.
 3. Raw managed terminal output (explicit separate opt-in, disabled by default).
