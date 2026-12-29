@@ -5,8 +5,12 @@ import type { Api } from "@matka/client";
 import { fakeLive } from "@matka/client/testing";
 import type {
   InterventionView,
+  LaunchControls,
+  LaunchTarget,
+  LaunchView,
   LiveMessage,
   SessionSummary,
+  SubagentList,
   TimelineEvent,
 } from "@matka/protocol";
 import { AccountProvider } from "../src/lib/account";
@@ -28,7 +32,7 @@ export const session = (
   ...{ status: "working", tracking: "active", stale: false },
   ...{ startedAt: at(-600), lastEventAt: at(-30) },
   ...{ endedAt: null, endReason: null, waiting: 0, lastEvent: null },
-  ...{ promptInputId: null, machineConnected: true },
+  ...{ promptInputId: null, commands: [], machineConnected: true },
   ...more,
 });
 export const question = (
@@ -67,6 +71,11 @@ export type Fake = {
   revoke: jest.Mock;
   list: jest.Mock;
   terminal: jest.Mock;
+  subagents: SubagentList;
+  targets: LaunchTarget[];
+  controls: LaunchControls;
+  launches: LaunchView[];
+  launch: jest.Mock;
   failing?: Error | undefined;
 };
 /** A server that answers from memory. */
@@ -78,6 +87,15 @@ export function fakeApi(start: Partial<Fake> = {}) {
       revoke: jest.fn(),
       list: jest.fn(),
       terminal: jest.fn(),
+      launch: jest.fn(),
+    },
+    ...{
+      targets: [],
+      launches: [],
+      controls: { stop: null, resume: null, change: null },
+    },
+    subagents: {
+      ...{ coverage: "nested", items: [], helpers: 0, unclear: 0, more: false },
     },
     ...start,
   };
@@ -104,6 +122,17 @@ export function fakeApi(start: Partial<Fake> = {}) {
       events: query(() => ({ items: fake.events, nextCursor: null })),
       activity: query(() => ({ items: fake.activity, nextCursor: null })),
       terminal: { query: fake.terminal },
+      subagents: query(() => fake.subagents),
+    },
+    launches: {
+      targets: query(() => ({ items: fake.targets })),
+      controls: query(() => fake.controls),
+      list: query(() => ({ items: fake.launches, nextCursor: null })),
+      get: query(({ id }: { id: string }) =>
+        fake.launches.find((one) => one.id === id),
+      ),
+      request: { mutate: fake.launch },
+      cancel: { mutate: jest.fn() },
     },
     interventions: {
       list: query(() => ({ items: fake.questions, nextCursor: null })),

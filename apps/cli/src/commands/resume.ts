@@ -6,8 +6,8 @@ import { z } from "zod";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { sessionLabel, shortId } from "../local/labels.ts";
 import {
-  canTellOpen,
   findHistory,
+  mayBeOpen,
   openIn,
   profileOf,
 } from "../runtime/history.ts";
@@ -201,17 +201,8 @@ export function resume(args: readonly string[], context: Context) {
     if (!open) {
       const pid = await openIn(agent, sessionId, environment);
       const { launch, command } = adapters[agent];
-      // One server for all terminals can open it again. Any other program
-      // would write to the same conversation from two places.
-      const mayBeOpen =
-        before &&
-        !before.stale &&
-        !canTellOpen(agent) &&
-        (launch.hooksInherit
-          ? before.status !== "ended"
-          : ["working", "waiting_for_input"].includes(before.status));
       // A run that is only starting is found when it is asked for below.
-      if (pid !== undefined || mayBeOpen)
+      if (pid !== undefined || mayBeOpen(agent, before))
         return refuse(
           `${label} is open in another terminal${pid === undefined ? "" : ` (process ${String(pid)})`}, so nothing was started. Type ${command} start there to track it, or close it and try again.${pid === undefined && launch.hooksInherit && !launch.endsSilently ? ` ${name} does not say when it was killed. If that happened, resume it with ${name}'s own command.` : ""}`,
         );

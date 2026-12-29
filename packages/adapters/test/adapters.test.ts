@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import {
   agentKindSchema,
   observationSchema,
+  remoteCommands,
   remoteSupport,
   sessionAgentSchema,
   type AgentKind,
@@ -151,6 +152,11 @@ describe.each(hosts)("%s", (agent) => {
       type: "tool.started",
       tool: "Bash",
       subagent: true,
+      by: "child",
+    });
+    // Something else than an ID says only that it was one.
+    expect(eventOf(agent, "PreToolUse", { agent_id: "/a b" })).toEqual({
+      ...{ type: "tool.started", tool: "Bash", subagent: true },
     });
     for (const [tool_name, tool] of [
       ["mcp__private_server__query", "mcp"],
@@ -309,6 +315,40 @@ describe.each(guests)("%s", (agent) => {
   });
 });
 
+describe("subagents", () => {
+  const one = { agent_id: "a1", agent_type: "general-purpose" };
+  it("have an ID and a kind, unless a person named the kind", () => {
+    for (const agent of hosts) {
+      expect(eventOf(agent, "SubagentStart", one)).toEqual({
+        ...{ type: "subagent.started", id: "a1", kind: "general-purpose" },
+      });
+      expect(
+        eventOf(agent, "SubagentStop", { ...one, agent_type: "acme-payroll" }),
+      ).toEqual({ type: "subagent.finished", id: "a1", kind: "custom" });
+    }
+  });
+  it("Claude Code tells who started whom, and its own helpers", () => {
+    const tool_response = { status: "async_launched", agentId: "a2" };
+    const call = { tool_name: "Agent", tool_response };
+    expect(eventOf("claude_code", "PostToolUse", call)).toEqual({
+      ...{ type: "tool.finished", tool: "Agent", started: "a2" },
+    });
+    expect(
+      eventOf("claude_code", "PostToolUse", { ...one, ...call }),
+    ).toMatchObject({ subagent: true, by: "a1", started: "a2" });
+    // The same words from another tool mean nothing.
+    expect(
+      eventOf("claude_code", "PostToolUse", { ...call, tool_name: "Bash" }),
+    ).not.toHaveProperty("started");
+    expect(
+      eventOf("claude_code", "SubagentStop", {
+        agent_id: "a3",
+        agent_type: "",
+      }),
+    ).toEqual({ type: "subagent.finished", id: "a3", helper: true });
+  });
+});
+
 describe("sessions that nobody opened", () => {
   const unknown = { kind: "ignored", reason: "unknown_event" };
   const child = "00000000-0000-4000-8000-0000000000cc";
@@ -327,9 +367,31 @@ describe("sessions that nobody opened", () => {
       expect(
         normalize("copilot", event, fixture("copilot", event, own)),
       ).toEqual(unknown);
-    expect(eventOf("copilot", "SubagentStop")).toEqual({
-      type: "subagent.finished",
+    const session_id = "00000000-0000-4000-8000-000000000001";
+    const kind = { agent_id: child, agent_type: "general-purpose" };
+    const direct = { session_id, parent_agent_id: session_id, ...kind };
+    const stop = fixture("copilot", "SubagentStop", direct);
+    expect(normalize("copilot", "SubagentStop", stop)).toMatchObject({
+      observation: {
+        sessionId: session_id,
+        event: {
+          type: "subagent.finished",
+          id: child,
+          kind: "general-purpose",
+        },
+      },
     });
+    // One of a subagent comes under a session ID that nobody knows.
+    expect(
+      normalize("copilot", "SubagentStop", {
+        ...stop,
+        ...{
+          session_id: child.replace("cc", "dd"),
+          parent_agent_id: child,
+          agent_id: "x",
+        },
+      }),
+    ).toEqual(unknown);
   });
   it("Cursor's desktop app runs the same hooks", () => {
     expect(isRunByOther(adapters.cursor, {})).toBe(true);
@@ -629,12 +691,15 @@ it("Matka offers only what was proved with the real agent", () => {
     agents[agent]?.can[name]?.state === "native";
   for (const agent of agentKindSchema.options)
     for (const name of ["start", "resume"])
-      for (const way of ["manual", "attached", "detached"])
+      for (const way of ["manual", "attached", "detached", "remote"])
         expect(proved(agent, `${name}.${way}`), `${agent} ${name}`).toBe(true);
   for (const agent of sessionAgentSchema.options)
     for (const [kind, offered] of Object.entries(remoteSupport[agent]))
       if (offered)
         expect(proved(agent, `answer.${kind}`), `${agent} ${kind}`).toBe(true);
+  for (const agent of sessionAgentSchema.options)
+    for (const command of remoteCommands[agent])
+      expect(proved(agent, `command.${command}`), command).toBe(true);
 });
 
 it("Antigravity's command for the title says what it shows", () => {
@@ -687,4 +752,16 @@ it("Antigravity's command for the title says what it shows", () => {
       ...{ session_id: session, agent_state: "idle" },
     }),
   ).toEqual({ kind: "ignored", reason: "event_mismatch" });
+});
+
+it("passes a first message as text, also when it looks like an option", () => {
+  for (const { launch } of Object.values(adapters)) {
+    const given = launch.prompt("--dangerously-skip-permissions");
+    expect(given.at(-1)).toBe(" --dangerously-skip-permissions");
+    expect(given.slice(0, -1).every((one) => one === "-i")).toBe(true);
+    // Only one that asks more often than the default.
+    expect(Object.keys(launch.modes).every((mode) => mode === "plan")).toBe(
+      true,
+    );
+  }
 });

@@ -20,21 +20,26 @@ Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](ht
 
 ## Summary
 
-| Capability                                   | Claude Code                                         | Codex                                  | Matka                               |
-| -------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ----------------------------------- |
-| Metadata from lifecycle hooks                | Live                                                | Live                                   | Built                               |
-| Session ID that separates same-directory use | Live                                                | Live                                   | Built                               |
-| Exact command consumed without a model       | Live                                                | Live                                   | Built                               |
-| Proof that a person typed the command        | Live for scheduled prompts, see [consent](#consent) | Unsupported                            | See consent                         |
-| Remote allow or deny through a hook          | Live, headless only                                 | Live, headless only                    | [Remote answers](remote-answers.md) |
-| Answering the agent's question with text     | Live, headless only (`updatedInput`)                | Unsupported                            | Claude Code only                    |
-| Message to an idle session                   | Live, but framed as not from the user               | Live, only through a shared app-server | Codex only                          |
+| Capability                                     | Claude Code                                         | Codex                                    | Matka                               |
+| ---------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ----------------------------------- |
+| Metadata from lifecycle hooks                  | Live                                                | Live                                     | Built                               |
+| Session ID that separates same-directory use   | Live                                                | Live                                     | Built                               |
+| Exact command consumed without a model         | Live                                                | Live                                     | Built                               |
+| Proof that a person typed the command          | Live for scheduled prompts, see [consent](#consent) | Unsupported                              | See consent                         |
+| Remote allow or deny through a hook            | Live, headless only                                 | Live, headless only                      | [Remote answers](remote-answers.md) |
+| Answering the agent's question with text       | Live, headless only (`updatedInput`)                | Unsupported                              | Claude Code only                    |
+| Message to an idle session                     | Live, but framed as not from the user               | Live, only through a shared app-server   | Codex only                          |
+| Start, resume and stop from elsewhere          | Live, in its own interface                          | Live, in its own interface               | [Remote launch](remote-launch.md)   |
+| Another model from elsewhere                   | Live, by opening the session again                  | Live, by opening the session again       | [Models](remote-launch.md#models)   |
+| Its own commands from elsewhere                | Unsupported                                         | Live: `/compact`, `/review`              | [Codex only](native-commands.md)    |
+| Side question (`/btw`, `/side`) from elsewhere | Unsupported. Live in the terminal                   | Unsupported. Documented for the terminal | Not offered                         |
+| Which subagent started which                   | Live                                                | Unsupported. Only that they exist        | [Subagents](subagents.md)           |
 
-Monitoring depends on none of the last three. They stay off until chosen for one session.
+Monitoring needs only the first three. What acts on a session or a machine stays off until its owner chooses it there.
 
 ## Other agents
 
-Matka finds, starts, resumes and tracks these five, and shares them with your account. It cannot answer them or send them anything. Checked on 2026-12-28, on Linux x64 only, in their own interfaces.
+Matka finds, starts, resumes and tracks these five, and shares them with your account. You can also [start, resume and stop](remote-launch.md) them from elsewhere, and choose their [model](remote-launch.md#models). Matka cannot answer them or send them anything while they run. Checked on 2026-12-28, on Linux x64 only, in their own interfaces.
 
 | Agent           | Matka calls it | Version tested     | Status  | Model in the tests                   |
 | --------------- | -------------- | ------------------ | ------- | ------------------------------------ |
@@ -46,21 +51,24 @@ Matka finds, starts, resumes and tracks these five, and shares them with your ac
 
 "Partial" means that everything marked Yes below was seen with the real program, and that remote control is missing.
 
-| What                                     | Grok Build | Cursor CLI            | Copilot CLI       | Antigravity CLI   | Gemini CLI |
-| ---------------------------------------- | ---------- | --------------------- | ----------------- | ----------------- | ---------- |
-| Found when you start it yourself         | Yes        | Yes                   | With first prompt | With first prompt | Yes        |
-| Started by Matka, left and opened again  | Yes        | Yes                   | Yes               | Yes               | Yes        |
-| Resume by exact ID, never tracked before | Yes        | Yes                   | Yes               | Yes               | Yes        |
-| Resume keeps the same run and row        | Yes        | Yes                   | Yes               | Yes               | Yes        |
-| Prompts, tools and ends of turns         | Yes        | Yes, not in `--print` | Yes               | Yes               | Yes        |
-| Waiting for your permission is shown     | Yes        | Shell commands only   | Yes               | Yes               | Yes        |
-| Your interruption is shown               | Not tried  | Yes                   | Not tried         | Yes               | Not tried  |
-| Failed tools are told apart              | No         | Yes                   | No                | No                | No         |
-| The end of a session                     | Yes        | Yes                   | Yes               | Seen from outside | Yes        |
-| Output kept on this computer             | Yes        | Yes                   | Yes               | Yes               | Yes        |
-| Output sent to the server                | No         | No                    | No                | No                | No         |
-| Answers and messages from the dashboard  | No         | No                    | No                | No                | No         |
-| Earlier conversation imported            | No         | No                    | No                | No                | No         |
+| What                                            | Grok Build | Cursor CLI            | Copilot CLI       | Antigravity CLI   | Gemini CLI |
+| ----------------------------------------------- | ---------- | --------------------- | ----------------- | ----------------- | ---------- |
+| Found when you start it yourself                | Yes        | Yes                   | With first prompt | With first prompt | Yes        |
+| Started by Matka, left and opened again         | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Resume by exact ID, never tracked before        | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Resume keeps the same run and row               | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Prompts, tools and ends of turns                | Yes        | Yes, not in `--print` | Yes               | Yes               | Yes        |
+| Waiting for your permission is shown            | Yes        | Shell commands only   | Yes               | Yes               | Yes        |
+| Your interruption is shown                      | Not tried  | Yes                   | Not tried         | Yes               | Not tried  |
+| Failed tools are told apart                     | No         | Yes                   | No                | No                | No         |
+| The end of a session                            | Yes        | Yes                   | Yes               | Seen from outside | Yes        |
+| Output kept on this computer                    | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Output sent to the server                       | No         | No                    | No                | No                | No         |
+| Started, resumed and stopped from the dashboard | Yes        | Yes                   | Yes               | Yes               | Yes        |
+| Its own commands from the dashboard             | No         | No                    | No                | No                | No         |
+| Subagents listed                                | No         | No                    | Direct ones       | No                | No         |
+| Answers and messages from the dashboard         | No         | No                    | No                | No                | No         |
+| Earlier conversation imported                   | No         | No                    | No                | No                | No         |
 
 - **Why no answers.** No hook was found that waits for exactly the question on the screen. Copilot's `permissionRequest` also runs for what Copilot allows by itself, and an answer would come before its own rules. Cursor's `beforeShellExecution` runs before every command.
 - **Why output stays here.** One terminal of these agents can show several sessions, also some that you never shared.

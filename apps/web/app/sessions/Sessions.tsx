@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   agentKindSchema,
   DEVICE_ACTIVATE_PATH,
+  NEW_AGENT_PATH,
   SESSIONS_PATH,
   sessionStatusSchema,
   type SessionSummary,
@@ -35,6 +36,14 @@ export function SessionsView({ api }: { api: Api }) {
         <h1 className="text-heading font-semibold tracking-tight">Sessions</h1>
         <LiveStatus />
       </div>
+      <p className="mt-3">
+        <Link
+          href={NEW_AGENT_PATH}
+          className="inline-flex min-h-10 items-center rounded-control bg-primary px-4 py-2 text-body font-medium text-primary-foreground transition-colors duration-(--duration-controls) hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card motion-reduce:transition-none forced-colors:border"
+        >
+          New agent
+        </Link>
+      </p>
       <OpenQuestions api={api} />
       <SessionList api={api} />
     </div>

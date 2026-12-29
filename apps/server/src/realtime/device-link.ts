@@ -14,6 +14,7 @@ import {
   type DevicePrincipal,
   type IngestionService,
   type InterventionService,
+  type LaunchService,
 } from "@matka/services/auth";
 import type { BatchIngress } from "./batch-ingress.ts";
 
@@ -22,6 +23,7 @@ export type LinkServices = {
     InterventionService,
     "deliver" | "undelivered" | "register" | "report" | "setRemote"
   >;
+  launches: Pick<LaunchService, "deliver" | "undelivered" | "offer" | "report">;
   ingestion: Pick<IngestionService, "endRun" | "continueRun">;
   batches: Pick<BatchIngress, "connect">;
 };
@@ -35,11 +37,12 @@ export type Peer = {
   /** Closes the connection. The machine connects again if it may. */
   fail: (error: unknown) => void;
 };
+type Kind = "intervention" | "launch";
 export type Speaker = {
   /** False when the message makes no sense. */
   receive: (json: unknown) => boolean;
-  /** Something about this question or command was committed. */
-  notice: (id: string) => void;
+  /** Something about this question or request was committed. */
+  notice: (id: string, kind: Kind) => void;
   close: () => void;
 };
 
@@ -70,7 +73,7 @@ function line(peer: Peer) {
 /** A machine that keeps its connection and sends everything over it. */
 export function speakLink(
   peer: Peer,
-  { interventions, ingestion, batches }: LinkServices,
+  { interventions, launches, ingestion, batches }: LinkServices,
   logger: Logger,
   options: Partial<typeof linkDefaults> = {},
 ): Speaker {
@@ -83,6 +86,8 @@ export function speakLink(
   /** The command that is read right now, until its receipt overtakes that. */
   let reading: string | undefined;
   let waiting = 0;
+  /** An older machine would close the connection at a `launch`. */
+  let takesLaunches = false;
   const ingress = batches.connect(principal, send);
   const v = LINK_VERSION;
 
@@ -91,13 +96,15 @@ export function speakLink(
     sent.delete(id);
   };
   /** `isNews` for a notice, of which several can tell of the same change. */
-  const deliver = (id: string, isNews = false) => {
-    if (queued.has(id)) return;
+  const deliver = (id: string, kind: Kind, isNews = false) => {
+    if (queued.has(id) || (kind === "launch" && !takesLaunches)) return;
     queued.add(id);
     deliveries(async () => {
       queued.delete(id);
       reading = id;
-      const delivery = await interventions.deliver(principal, id);
+      const delivery = await (
+        kind === "launch" ? launches : interventions
+      ).deliver(principal, id);
       const isReceived = reading !== id;
       reading = undefined;
       if (!delivery || !peer.isCurrent()) {
@@ -115,10 +122,14 @@ export function speakLink(
       if (isNews && sent.has(id)) return;
       const attempts = (sent.get(id)?.attempts ?? 0) + 1;
       settle(id);
-      send({ v, type: "command", generation, command: delivery.command });
+      send(
+        delivery.type === "launch"
+          ? { v, type: "launch", generation, command: delivery.command }
+          : { v, type: "command", generation, command: delivery.command },
+      );
       if (attempts >= limits.attempts) return;
       const timer = setTimeout(() => {
-        deliver(id);
+        deliver(id, kind);
       }, limits.receiptMs);
       sent.set(id, { attempts, timer });
     });
@@ -163,6 +174,28 @@ export function speakLink(
         logger.info("run continued", { outcome: result.status });
         return result;
       }
+      case "offer": {
+        launches.offer(principal, body.offer);
+        takesLaunches = true;
+        for (const id of await launches.undelivered(principal))
+          deliver(id, "launch");
+        return { status: "updated" };
+      }
+      case "launched": {
+        const result = await launches.report(principal, body);
+        settle(body.id);
+        if (reading === body.id) reading = undefined;
+        logger.info("launch reported", {
+          launchId: body.id,
+          outcome:
+            result.status !== "recorded"
+              ? result.status
+              : "reason" in body
+                ? body.reason
+                : body.outcome,
+        });
+        return result;
+      }
     }
   }
   function request(frame: LinkRequest) {
@@ -197,16 +230,18 @@ export function speakLink(
       else if (frame.type === "sync")
         deliveries(async () => {
           const waiting = await interventions.undelivered(principal);
-          for (const id of new Set([...frame.open, ...waiting])) deliver(id);
+          for (const id of new Set([...frame.open, ...waiting]))
+            deliver(id, "intervention");
         });
       else void ingress.receive(frame);
       return true;
     },
-    notice(id) {
+    notice(id, kind) {
       // Its receipt is awaited, or it is sent again soon.
-      if (!sent.has(id)) deliver(id, true);
+      if (!sent.has(id)) deliver(id, kind, true);
     },
     close() {
+      launches.offer(principal, null);
       ingress.close();
       for (const id of [...sent.keys()]) settle(id);
     },
@@ -246,7 +281,9 @@ export function speakLegacy(
       for (const id of frame?.ids ?? []) deliver(id);
       return frame !== undefined;
     },
-    notice: deliver,
+    notice: (id, kind) => {
+      if (kind === "intervention") deliver(id);
+    },
     close: () => undefined,
   };
 }

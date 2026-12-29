@@ -30,5 +30,8 @@ export type PendingInputAnswer = {
   metadata?: Record<string, unknown>;
 };
 
+/** What a machine is asked to do. The protocol package has its exact form. */
+export type DeviceCommandRequest = { type: string } & Record<string, unknown>;
+
 /** Bounded audit metadata. */
 export type AuditMetadata = Record<string, unknown>;

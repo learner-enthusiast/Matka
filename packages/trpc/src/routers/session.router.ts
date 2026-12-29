@@ -8,6 +8,7 @@ import {
   sessionListInputSchema,
   sessionPageSchema,
   sessionSummarySchema,
+  subagentListSchema,
   terminalInputSchema,
   terminalPageSchema,
 } from "@matka/protocol";
@@ -32,6 +33,13 @@ export const sessionRouter = t.router({
     .output(eventPageSchema)
     .query(({ ctx, input }) =>
       ctx.services.sessions.events(ctx.human.userId, input),
+    ),
+  /** The agents that its own agent started, as far as that says so. */
+  subagents: humanProcedure
+    .input(sessionInputSchema)
+    .output(subagentListSchema)
+    .query(({ ctx, input }) =>
+      ctx.services.sessions.subagents(ctx.human.userId, input.sessionId),
     ),
   /** What the agents of all machines, or of one, did last. */
   activity: humanProcedure

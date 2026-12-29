@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { withoutSubagentDetails } from "@matka/core/tracking";
 import {
   models,
   type DatabaseExecutor,
@@ -77,10 +78,16 @@ type NewRow = ReturnType<typeof toRow>;
 const isSame = (stored: EventRow | undefined, sent: NewRow) => {
   if (!stored) return false;
   // Everything the machine decided. Only the server knows `receivedAt`.
-  return isDeepStrictEqual(
-    { ...stored, receivedAt: undefined },
-    { ...sent, receivedAt: undefined },
-  );
+  const matches = (row: NewRow) =>
+    isDeepStrictEqual(
+      { ...stored, receivedAt: undefined },
+      { ...row, receivedAt: undefined },
+    );
+  if (matches(sent)) return true;
+  // It was first sent to a version of this server that knew less.
+  const { payload } = sent;
+  const data = withoutSubagentDetails(payload.data);
+  return matches({ ...sent, payload: { ...payload, data } });
 };
 
 const runChanges = (

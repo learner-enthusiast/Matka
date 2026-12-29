@@ -1,7 +1,13 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { WebSocket as UnixWebSocket } from "ws";
 import {
@@ -26,10 +32,12 @@ import {
   type CodexOptions as Options,
   type Transport,
 } from "./codex-client.ts";
-import { interfaceRun, type Terminal } from "./interface.ts";
+import { interfaceRun, Terminal } from "./interface.ts";
+import { lineage, understood } from "./lineage.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
+import { firstTime, remoteJourney } from "./remote.ts";
 import { keptFiles, resumeRun } from "./resume.ts";
 
 /** Answers what the agent asks at its first start, as a person would. */
@@ -76,6 +84,24 @@ function script({ marker, results, tools }: ModelRequest): Step {
         tool: "spawn_agent",
         namespace: "collaboration",
         input: { message: "LAB:child", task_name: "child" },
+      });
+    // Two children, of which the first has one of its own.
+    case "family":
+      return results < 2
+        ? {
+            tool: "spawn_agent",
+            namespace: "collaboration",
+            input: {
+              message: results ? "LAB:read" : "LAB:parent",
+              task_name: results ? "second" : "first",
+            },
+          }
+        : { text: "done" };
+    case "parent":
+      return once({
+        tool: "spawn_agent",
+        namespace: "collaboration",
+        input: { message: "LAB:read", task_name: "third" },
       });
     case "nested":
       return run("codex exec --skip-git-repo-check LAB:plain", {
@@ -317,6 +343,107 @@ await runLab(
         settleIn: codexSettlesIn,
       });
     },
+    /**
+     * Codex's own commands through its shared server, in a session that is
+     * open in its own interface. Needs tmux, on the PATH or in LAB_TMUX.
+     */
+    async slowNativeCommands() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, hooks: "none" } as const;
+      Object.assign(matka.env, configure(bench, options).env);
+      const { codexThreads } = (await import(
+        new URL(
+          "../../../apps/cli/dist/remote/codex-thread.js",
+          import.meta.url,
+        ).href
+      )) as typeof import("../../../apps/cli/src/remote/codex-thread.ts");
+      const threads = codexThreads({
+        CODEX_HOME: matka.env["CODEX_HOME"] ?? join(matka.home, ".codex"),
+      });
+      const terminal = new Terminal(matka, bench.project, "commands");
+      terminal.open("codex");
+      await codexSettlesIn(terminal);
+      const idle = async () => {
+        for (let n = 0; n < 60; n++) {
+          if (await threads.isIdle(id)) return;
+          await sleep(250);
+        }
+        throw new Error("Never idle\n" + terminal.screen());
+      };
+      const say = async (text: string) => {
+        terminal.type(text);
+        await sleep(800);
+        terminal.key("Enter");
+      };
+      await say("LAB:plain");
+      await terminal.shows(/• (?:ok|title)/u);
+      const [id = ""] = keptFiles(join(matka.home, ".codex"))();
+      await idle();
+      // What Codex itself wrote down about this one and any other conversation.
+      const written = () => {
+        const root = join(matka.home, ".codex/sessions");
+        return readdirSync(root, { recursive: true, encoding: "utf8" })
+          .filter((name) => name.endsWith(".jsonl"))
+          .map((name) => {
+            const lines = readFileSync(join(root, name), "utf8")
+              .trim()
+              .split("\n")
+              .map(
+                (line) =>
+                  JSON.parse(line) as {
+                    type: string;
+                    payload: { type?: string; source?: unknown };
+                  },
+              );
+            return {
+              isThis: name.includes(id),
+              source: lines[0]?.payload.source,
+              kinds: [
+                ...new Set(
+                  lines.map(({ type, payload }) =>
+                    [type, payload.type].filter(Boolean).join("."),
+                  ),
+                ),
+              ].filter((kind) => /compact|review/u.test(kind)),
+            };
+          });
+      };
+      const results: Json = {};
+      for (const command of ["compact", "review"] as const) {
+        const before = model.requests.length;
+        const refused = await threads.command(id, command, () => false);
+        const quiet = model.requests.length - before;
+        const sent = await threads.command(id, command, () => true);
+        await sleep(2_000);
+        await idle();
+        results[command] = {
+          ...{ refused, callsWhenRefused: quiet, sent },
+          modelCalls: model.requests.length - before,
+          written: written() as unknown as Json,
+          shown: terminal
+            .screen()
+            .split("\n")
+            .filter((line) => /compact|review/iu.test(line)),
+        };
+      }
+      // The person goes on in the same session.
+      await say("LAB:plain");
+      await sleep(2_000);
+      await idle();
+      const unknown = await threads.command(
+        "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "compact",
+        () => true,
+      );
+      const afterwards = terminal.screen();
+      terminal.vanish();
+      return {
+        ...results,
+        unknown,
+        stillUsable: /• (?:ok|title)/u.test(afterwards),
+      };
+    },
     /** Needs tmux, on the PATH or in LAB_TMUX. */
     async slowKeptOutput() {
       const bench = new Bench();
@@ -415,6 +542,22 @@ await runLab(
       };
     },
     /** Needs the server that lab/launch.ts bridges for the cloud lab. */
+    /** Started, resumed and stopped by the server outside. */
+    async slowCloudRemote() {
+      const bench = new Bench();
+      const matka = new Matka(bench, "codex");
+      const options = { home: matka.home, hooks: "none" } as const;
+      Object.assign(matka.env, configure(bench, options).env);
+      return remoteJourney({
+        ...{ bench, matka },
+        first: () =>
+          firstTime({
+            ...{ bench, matka, command: "codex", settleIn: codexSettlesIn },
+            ...{ prompt: "LAB:plain", reply: /• (?:ok|title)/u, quit: "/quit" },
+            kept: keptFiles(join(matka.home, ".codex")),
+          }),
+      });
+    },
     async slowCloudSharesOnlyA() {
       const bench = new Bench();
       const matka = new Matka(bench, "codex");
@@ -1229,6 +1372,27 @@ await runLab(
       const ranAfterNextTurn = requestsWith("LAB:queuedsep").length > 0;
       await server.kill("SIGKILL");
       return { output: output.slice(0, 200), ranWhileIdle, ranAfterNextTurn };
+    },
+    /** Children of children, and the worker that reviews. */
+    async childLineage() {
+      const bench = new Bench();
+      const { client, thread, finish } = await start(bench, {
+        config: "[features]\nmulti_agent_v2 = true\n[agents]\nmax_depth = 3",
+      });
+      await client.turn(thread, "LAB:family");
+      await sleep(4_000);
+      const count = bench.hooks().length;
+      await client.call("review/start", {
+        ...{ threadId: thread, target: { type: "uncommittedChanges" } },
+      });
+      await sleep(3_000);
+      await finish();
+      const all = lineage(bench.hooks());
+      return {
+        rows: all.slice(0, count) as unknown as Json,
+        shown: understood("codex", bench.hooks()),
+        review: all.slice(count) as unknown as Json,
+      };
     },
     async subagentIdentity() {
       const bench = new Bench();

@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,7 +15,14 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { parseResume, resumeArguments } from "../src/commands/resume.ts";
 import { createDaemonClient } from "../src/local/client.ts";
 import { LogStore } from "../src/logs/store.ts";
-import { findHistory, openIn, profileOf } from "../src/runtime/history.ts";
+import { parseAllow } from "../src/commands/launch.ts";
+import { modelsOf } from "../src/launch/models.ts";
+import {
+  findHistory,
+  listHistory,
+  openIn,
+  profileOf,
+} from "../src/runtime/history.ts";
 import { Runs } from "../src/runtime/runs.ts";
 import { findBinary } from "../src/setup/programs.ts";
 import {
@@ -203,6 +211,135 @@ describe("the agents' own records", () => {
     expect(
       await findHistory("claude_code", B, { home, env: {} }),
     ).toMatchObject({ state: "missing" });
+  });
+
+  test("are listed by folder and time, without what was said", async () => {
+    const home = temporaryHome();
+    const cwd = join(home, "app");
+    const other = join(home, "other");
+    const id = (n: number) => A.slice(0, -2) + String(n).padStart(2, "0");
+    const write = (path: string, content: unknown, seconds: number) => {
+      const file = join(home, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(content) + "\n");
+      utimesSync(file, seconds, seconds);
+    };
+    const list = (agent: AgentKind, limit = 20) =>
+      listHistory(
+        agent,
+        { home, env: {} },
+        { limit, projectOf: (path) => (path === cwd ? B : undefined) },
+      );
+    expect(await list("claude_code")).toEqual([]);
+    const said = { message: "SECRET WORDS", title: "SECRET TITLE" };
+    const claude = (n: number, folder: string, at: number, below = "") => {
+      write(
+        `.claude/projects/${folder.replace(/[^a-zA-Z0-9]/gu, "-")}/${below}${id(n)}.jsonl`,
+        { cwd: folder, ...said },
+        at,
+      );
+    };
+    claude(1, cwd, 100);
+    claude(2, cwd, 300);
+    claude(3, other, 400);
+    // A subagent, whose record lies below that of its session.
+    claude(4, cwd, 500, `${id(1)}/subagents/`);
+    const kept = (n: number, agent: AgentKind, at: number) => ({
+      ...{ agent, agentSessionId: id(n), projectId: B },
+      at: new Date(at * 1_000).toISOString(),
+    });
+    expect(await list("claude_code")).toEqual([
+      kept(2, "claude_code", 300),
+      kept(1, "claude_code", 100),
+    ]);
+    expect(await list("claude_code", 1)).toHaveLength(1);
+    // The time is new each time, although the rest is remembered.
+    claude(1, cwd, 900);
+    expect((await list("claude_code"))[0]).toEqual(kept(1, "claude_code", 900));
+
+    const codex = (n: number, source: unknown, at: number) => {
+      write(
+        `.codex/sessions/2026/12/29/rollout-2026-12-29T10-00-00-${id(n)}.jsonl`,
+        { type: "session_meta", payload: { cwd, source, ...said } },
+        at,
+      );
+    };
+    codex(5, "cli", 100);
+    codex(6, { subagent: { thread_spawn: {} } }, 200);
+    codex(7, "exec", 300);
+    expect(await list("codex")).toEqual([kept(5, "codex", 100)]);
+
+    write(`.cursor/chats/x/${id(8)}/meta.json`, { cwd, ...said }, 100);
+    write(
+      `.cursor/chats/x/${id(9)}/meta.json`,
+      { cwd, hasConversation: false },
+      200,
+    );
+    expect(await list("cursor")).toEqual([kept(8, "cursor", 100)]);
+    write(
+      `.grok/agent-host/sessions/${id(10)}/meta.json`,
+      { workspacePaths: [cwd] },
+      100,
+    );
+    expect(await list("grok")).toEqual([kept(10, "grok", 100)]);
+    write(
+      `.copilot/session-state/${id(11)}/events.jsonl`,
+      { data: { context: { cwd } } },
+      100,
+    );
+    expect(await list("copilot")).toEqual([kept(11, "copilot", 100)]);
+    write(
+      ".gemini/tmp/app/chats/session-2026-12-29T10-00-00000000.jsonl",
+      { sessionId: id(12), kind: "main" },
+      100,
+    );
+    writeFileSync(join(home, ".gemini/tmp/app/.project_root"), cwd);
+    expect(await list("gemini")).toEqual([kept(12, "gemini", 100)]);
+    write(`.gemini/antigravity-cli/conversations/${id(13)}.db`, {}, 100);
+    write(`.gemini/antigravity-cli/conversations/${id(14)}.db`, {}, 200);
+    writeFileSync(
+      join(home, ".gemini/antigravity-cli/history.jsonl"),
+      JSON.stringify({ conversationId: id(13), workspace: cwd, ...said }) +
+        "\n{",
+    );
+    expect(await list("antigravity")).toEqual([kept(13, "antigravity", 100)]);
+  });
+
+  test("listing them needs its own consent", () => {
+    const folder = ["--folder", "/x"];
+    expect(parseAllow(folder)?.sessions).toBe(false);
+    expect(parseAllow([...folder, "--sessions"])?.sessions).toBe(true);
+    expect(parseAllow([...folder, "--sessions", "--sessions"])).toBeUndefined();
+  });
+
+  test("an agent that does not name its models is no obstacle", async () => {
+    const home = temporaryHome();
+    const place = {
+      ...{ home, matkaHome: join(home, "m"), env: { PATH: home } },
+      ...{ node: process.execPath, entry: main },
+    };
+    const program = (name: string, body: string) => {
+      writeFileSync(join(home, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    };
+    expect(await modelsOf("cursor", place)).toBeNull();
+    program("cursor-agent", "echo 'grok-9 - Grok 9'; exit 1");
+    expect(await modelsOf("cursor", place)).toBeNull();
+    program("cursor-agent", "[ \"$1\" = models ] && echo 'grok-9 - Grok 9'");
+    expect(await modelsOf("cursor", place)).toEqual({
+      ...{ source: "account", items: [{ id: "grok-9", name: "Grok 9" }] },
+    });
+    // It answers and stays, and has to end all the same.
+    program(
+      "codex",
+      `echo $$ > ${home}/pid; read a; read b; read c; echo '{"id":2,"result":{"data":[{"id":"m-1","displayName":"M"}]}}'; while :; do read x || /bin/sleep 1; done`,
+    );
+    expect((await modelsOf("codex", place))?.items).toEqual([
+      { id: "m-1", name: "M" },
+    ]);
+    const pid = Number(readFileSync(join(home, "pid"), "utf8"));
+    await vi.waitFor(() => {
+      expect(() => process.kill(pid, 0)).toThrow();
+    });
   });
 
   test("tell which living process has a session open", async () => {

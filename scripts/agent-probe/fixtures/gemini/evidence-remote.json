@@ -1,0 +1,43 @@
+{
+  "agent": "gemini",
+  "version": "0.41.2",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Gemini CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 4
+  },
+  "models": {
+    "source": "version",
+    "count": 4
+  },
+  "conversationsListed": 1,
+  "modelsAsked": ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 4
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "its own conversation, tracked from then on",
+  "planMode": ["plan Shift+Tab to manual"],
+  "stopped": true,
+  "sessionsLeftOpen": 1,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

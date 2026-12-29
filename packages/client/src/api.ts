@@ -8,6 +8,7 @@ export type Api = Pick<
   | "interventions"
   | "connections"
   | "messages"
+  | "launches"
 >;
 export const isSignedOut = (error: unknown) =>
   errorCode(error) === "UNAUTHORIZED";

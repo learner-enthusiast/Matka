@@ -81,7 +81,7 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
     await disposable.cleanup();
   }, 30_000);
 
-  it("creates twenty application tables and migration metadata", async () => {
+  it("creates twenty-one application tables and migration metadata", async () => {
     const { rows } = await pool.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`,
     );
@@ -209,6 +209,101 @@ describe.runIf(adminReady)("PostgreSQL migrations", () => {
       await client.end();
       await old.cleanup();
     }
+  });
+
+  it("adds requests to machines without touching anything that exists", async () => {
+    const old = await createDisposablePostgres(baseUrl ?? "");
+    const client = new pg.Pool({ connectionString: old.connectionString });
+    const apply = (name: string) =>
+      client.query(
+        readFileSync(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
+      );
+    const before = APPLICATION_TABLES.filter(
+      (one) => one !== "device_commands",
+    );
+    const describeTables = async () => [
+      (
+        await client.query(
+          `SELECT table_name, column_name, udt_name, is_nullable, column_default
+           FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = ANY($1::text[])
+           ORDER BY table_name, ordinal_position`,
+          [before],
+        )
+      ).rows as unknown[],
+      (
+        await client.query(
+          `SELECT conrelid::regclass::text AS name, conname FROM pg_constraint
+           WHERE conrelid::regclass::text = ANY($1::text[]) ORDER BY 1, 2`,
+          [before],
+        )
+      ).rows as unknown[],
+    ];
+    try {
+      for (const name of [
+        ...["0000_lush_zombie.sql", "0001_mcp_connections.sql"],
+        "0002_more_agents.sql",
+      ])
+        await apply(name);
+      const device = await insertDevice(
+        client,
+        await insertUser(client, "clerk_before_launches"),
+      );
+      await insertSession(client, device);
+      const all = async () => [
+        ...(await describeTables()),
+        (await client.query("SELECT * FROM sessions")).rows as unknown[],
+        (await client.query("SELECT * FROM devices")).rows as unknown[],
+      ];
+      const seen = await all();
+      await apply("0003_device_commands.sql");
+      expect(await all()).toEqual(seen);
+      // The way back, which loses the receipts and nothing else.
+      await client.query("DROP TABLE device_commands");
+      expect(await all()).toEqual(seen);
+    } finally {
+      await client.end();
+      await old.cleanup();
+    }
+  });
+
+  it("keeps requests to machines within one owner and consistent", async () => {
+    const [a, b] = [
+      await insertUser(pool, "clerk_launch_a"),
+      await insertUser(pool, "clerk_launch_b"),
+    ];
+    const device = await insertDevice(pool, a);
+    const insert = (changes: Record<string, unknown> = {}) => {
+      const row = {
+        ...{ user_id: a, device_id: device, kind: "start", agent: "codex" },
+        ...{ idempotency_key: randomUUID(), request_digest: "x" },
+        ...{ request: "{}", expires_at: new Date(Date.now() + 60_000) },
+        ...changes,
+      };
+      const names = Object.keys(row);
+      const places = names.map((_, index) => `$${String(index + 1)}`);
+      return pool.query(
+        `INSERT INTO device_commands (${names.join()}) VALUES (${places.join()})`,
+        Object.values(row),
+      );
+    };
+    const key = randomUUID();
+    await insert({ idempotency_key: key });
+    await expectPgError(insert({ idempotency_key: key }), "23505");
+    await expectPgError(insert({ user_id: b }), "23503");
+    const done = { finished_at: new Date(), request: null };
+    for (const wrong of [
+      ...[{ kind: "shell" }, { prompt_state: "typed" }],
+      ...[{ reason: "Free text" }, { request: null }, { kind: "stop" }],
+      // What was asked must be gone once the machine has it.
+      { state: "received" },
+      { ...done, state: "running" },
+      { ...done, state: "done" },
+      { state: "failed", request: null },
+      { expires_at: new Date(0) },
+    ])
+      await expectPgError(insert(wrong), "23514");
+    await insert({ ...done, state: "failed", reason: "ended_early" });
   });
 
   it("keeps connections, assignments and messages within one owner", async () => {

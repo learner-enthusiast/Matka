@@ -360,13 +360,13 @@ export async function getIntervention(
 /** Everything about a delivery, for the machine that owns the question. */
 export async function lockDelivery(
   tx: DatabaseExecutor,
-  target: { deviceId: string; id: string },
+  target: { deviceId: string; id: string; commandSeconds: number },
 ): Promise<
   | {
       input: InterventionRow;
       tracking: boolean;
       overdue: boolean;
-      /** Long enough that nobody can wait for it any more. */
+      /** Long enough that nobody waits for it any more, or expects it. */
       lapsed: boolean;
     }
   | undefined
@@ -376,7 +376,11 @@ export async function lockDelivery(
       input: pendingInputs,
       tracking: sql<boolean>`${isNull(sessions.trackingEndedAt)}`,
       overdue: details.overdue,
-      lapsed: sql<boolean>`${pendingInputs.expiresAt} + interval '5 seconds' <= clock_timestamp()`,
+      lapsed: sql<boolean>`(
+        ${pendingInputs.expiresAt} + interval '5 seconds' <= clock_timestamp()
+        OR (${pendingInputs.answer}->'metadata'->'decision'->>'kind' = 'command'
+          AND ${pendingInputs.answeredAt} + ${seconds(target.commandSeconds)} <= clock_timestamp())
+      )`,
     })
     .from(pendingInputs)
     .innerJoin(sessions, eq(pendingInputs.sessionId, sessions.id))

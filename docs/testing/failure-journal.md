@@ -234,3 +234,7 @@ Mistakes in the labs: the cloud lab took Grok's `SessionEnd` for one of its doub
 The lab for Codex pressed a key while Codex was still starting, which ignores it. That explains a failure of `slowResume` that had been left open. It now presses again, as a person would.
 
 Mistakes in the models of the campaign, where Matka was right: a tool that ends late does not wake a finished turn, what a reopened session had before comes back only when somebody tracks it again, and Gemini CLI has no ID for a tool call, so a repeated report counts twice.
+
+## Remote agents, 2026-12-29
+
+The failures of RA01 to RA06, with their causes and repairs, are in the [report](../verification/remote-agents.md#found-on-the-way).

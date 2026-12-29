@@ -22,6 +22,18 @@ export function listDevicesByOwner(
     .orderBy(desc(devices.createdAt), devices.id);
 }
 
+export async function getOwnedDevice(
+  db: DatabaseExecutor,
+  userId: string,
+  deviceId: string,
+): Promise<DeviceRow | undefined> {
+  const [row] = await db
+    .select()
+    .from(devices)
+    .where(owned({ userId, deviceId }));
+  return row;
+}
+
 export async function findOwnedMachineId(
   db: DatabaseExecutor,
   device: OwnedDevice,

@@ -110,6 +110,7 @@ export function Sessions() {
     // More pages take more requests, and the server limits those.
     LATER_MS * pages,
   );
+  const router = useRouter();
   const devices = useScreenResource(
     useCallback(
       (options: { signal: AbortSignal }) =>
@@ -155,6 +156,13 @@ export function Sessions() {
       }
       ListHeaderComponent={
         <View className="gap-3 border-b border-border p-4">
+          <Button
+            title="New agent"
+            className="self-start"
+            onPress={() => {
+              router.push("/new-agent");
+            }}
+          />
           <View className="flex-row flex-wrap gap-3">
             <Select
               label="Status"

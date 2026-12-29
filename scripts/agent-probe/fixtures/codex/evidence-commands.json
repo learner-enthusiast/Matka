@@ -1,0 +1,49 @@
+{
+  "agent": "codex",
+  "version": "0.180.0",
+  "real": "agent binary, interface, shared app-server, Matka's own client",
+  "simulated": "model answers",
+  "slowNativeCommands": {
+    "compact": {
+      "refused": "unavailable",
+      "callsWhenRefused": 0,
+      "sent": "started",
+      "modelCalls": 1,
+      "written": [
+        {
+          "isThis": true,
+          "source": "vscode",
+          "kinds": ["compacted"]
+        }
+      ],
+      "shown": ["• Context compacted · 0s"]
+    },
+    "review": {
+      "refused": "unavailable",
+      "callsWhenRefused": 0,
+      "sent": "started",
+      "modelCalls": 1,
+      "written": [
+        {
+          "isThis": true,
+          "source": "vscode",
+          "kinds": ["compacted"]
+        },
+        {
+          "isThis": false,
+          "source": {
+            "subagent": "review"
+          },
+          "kinds": []
+        }
+      ],
+      "shown": [
+        "• Context compacted · 0s",
+        ">> Code review started: current changes <<",
+        "<< Code review finished >>"
+      ]
+    },
+    "unknown": "unavailable",
+    "stillUsable": true
+  }
+}

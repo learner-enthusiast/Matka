@@ -14,7 +14,14 @@ const failing = (error: unknown): HumanServices => {
   return {
     deviceAuth: { lookup: fail, decide: fail },
     devices: { list: fail, revoke: fail },
-    sessions: { list: fail, get: fail, events: fail, activity: fail },
+    sessions: {
+      ...{ list: fail, get: fail, events: fail, activity: fail },
+      subagents: fail,
+    },
+    launches: {
+      ...{ targets: fail, controls: fail, list: fail, get: fail },
+      ...{ request: fail, cancel: fail },
+    },
     terminal: {
       ...{ read: fail, settings: fail },
       ...{ setSettings: fail, remove: fail },
@@ -54,6 +61,16 @@ test("procedures for sessions and questions need a person, too", async () => {
   const calls = (api: ReturnType<typeof caller>) => [
     api.sessions.get({ sessionId: id }),
     api.sessions.events({ sessionId: id }),
+    api.sessions.subagents({ sessionId: id }),
+    api.launches.targets(),
+    api.launches.controls({ sessionId: id }),
+    api.launches.list({}),
+    api.launches.get({ id }),
+    api.launches.cancel({ id }),
+    api.launches.request({
+      ...{ deviceId: id, idempotencyKey: id },
+      request: { type: "stop", launchId: id },
+    }),
     api.interventions.get({ id }),
     api.interventions.decide({
       ...{ id, sessionId: id },

@@ -1,0 +1,37 @@
+{
+  "agent": "grok",
+  "version": "grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Grok Build.",
+  "start": {
+    "applied": true,
+    "seconds": 9
+  },
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 7
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "not tested, to spare the account",
+  "planMode": [
+    "╰──────────────────────────────────────────────────────────────────────────────────────────────── Grok 4.7 · plan ─╯"
+  ],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

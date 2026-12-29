@@ -6,6 +6,7 @@ import {
   DeviceService,
   IngestionService,
   InterventionService,
+  LaunchService,
   LiveTickets,
   McpConnectionService,
   McpService,
@@ -35,6 +36,7 @@ export interface AuthRuntime {
   interventions: InterventionService;
   connections: McpConnectionService;
   messages: MessageService;
+  launches: LaunchService;
   /** What machines send over their connection. */
   batches: BatchIngress;
   /** Absent when this server offers no MCP. */
@@ -62,6 +64,7 @@ export function createAuthRuntime(options: {
   const devices = new DeviceService(db, signals, device.tokenTtlDays);
   const sessions = new SessionService(db, signals);
   const interventions = new InterventionService(db, signals);
+  const launches = new LaunchService(db, signals);
   const messages = new MessageService(db, signals);
   const terminal = new TerminalService(db, signals);
   const batches = new BatchService(db, signals);
@@ -73,7 +76,7 @@ export function createAuthRuntime(options: {
     deviceAuth: new DeviceAuthService(db, device),
     devices,
     ingestion: new IngestionService(db, signals),
-    ...{ sessions, interventions, messages },
+    ...{ sessions, interventions, messages, launches },
     batches: new BatchIngress({
       ...{ batches, producer: queue ?? directStore(batches) },
     }),
@@ -85,6 +88,7 @@ export function createAuthRuntime(options: {
             ...{ resource: mcp.resource, issuer: mcp.issuer },
             service: new McpService(db, {
               ...{ devices, sessions, interventions, messages, terminal },
+              launches,
             }),
           },
         }

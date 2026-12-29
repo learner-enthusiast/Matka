@@ -17,6 +17,8 @@ const categories = new Map<string, ToolCategory>(
     ...{ Glob: "search", Grep: "search", LS: "search", ToolSearch: "search" },
     ...{ WebFetch: "web", WebSearch: "web" },
     ...{ Agent: "agent", Task: "agent", spawn_agent: "agent" },
+    // Codex puts the group of the tool before its name.
+    collaborationspawn_agent: "agent",
     ...{ mcp: "mcp" },
     // Several of the others use the same names.
     ...{ grep: "search", glob: "search", list_dir: "search" },
@@ -49,6 +51,15 @@ function toBody(event: LifecycleEvent): RunEventBody {
   if (!("tool" in event)) return event;
   const { tool, ...rest } = event;
   return { ...rest, category: categories.get(tool) ?? "other" };
+}
+
+/** Says which subagent it was about. Servers from before that refuse it. */
+const SUBAGENT_DETAILS = ["by", "started", "id", "kind", "parent", "helper"];
+/** The same event for a server that does not know these fields. */
+export function withoutSubagentDetails<T extends object>(details: T): T {
+  const rest = { ...details };
+  for (const key of SUBAGENT_DETAILS) Reflect.deleteProperty(rest, key);
+  return rest;
 }
 
 /**

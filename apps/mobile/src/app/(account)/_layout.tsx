@@ -25,6 +25,7 @@ export default function AccountLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="sessions/[id]" options={{ title: "Session" }} />
         <Stack.Screen name="questions/[id]" options={{ title: "Question" }} />
+        <Stack.Screen name="new-agent" options={{ title: "New agent" }} />
         <Stack.Screen name="output/[id]" options={{ title: "Terminal" }} />
         <Stack.Screen name="activity/[id]" options={{ title: "Activity" }} />
       </Stack>

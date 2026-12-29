@@ -24,6 +24,7 @@ export const APPLICATION_TABLES = [
   "session_message_consents",
   "session_messages",
   "mcp_audit",
+  "device_commands",
 ] as const;
 
 function postgresAdminUrl(connectionString: string): string {

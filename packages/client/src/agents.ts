@@ -103,6 +103,10 @@ const actions: Record<string, string> = {
   deny: "Denied a request",
   reply: "Answered a question",
   escalate: "Asked you to decide",
+  prompt: "Sent a message to an agent",
+  command: "Ran a command of an agent",
+  start: "Asked a machine to start an agent",
+  stop: "Asked a machine to stop an agent",
 };
 const outcomes: Record<string, string> = {
   repeated: "Nothing changed, it had done so before",

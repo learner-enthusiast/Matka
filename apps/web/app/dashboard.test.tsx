@@ -65,12 +65,17 @@ const noMessages = {
   consent: { query: () => Promise.resolve({ enabled: false }) },
   list: { query: () => Promise.resolve({ items: [], nextCursor: null }) },
 };
+/** Its machine allows no starting and stopping. */
+const noLaunches = {
+  controls: { query: () => Promise.resolve({ stop: null, resume: null }) },
+};
 const summary: SessionSummary = {
   ...{ id: id(500), agent: "codex", agentSessionId: "thread-12345678" },
   ...{ machine, status: "working", tracking: "active", stale: true },
   machineConnected: true,
   ...{ startedAt: now, lastEventAt: now, endedAt: null, endReason: null },
-  ...{ waiting: 0, promptInputId: null, lastEvent: { type: "turn.completed" } },
+  ...{ waiting: 0, promptInputId: null, commands: [] },
+  lastEvent: { type: "turn.completed" },
 };
 
 let live: FakeLive;
@@ -369,6 +374,7 @@ test("offers that nobody used are not listed as questions", async () => {
       events: query({ items: [], nextCursor: null }),
     },
     interventions: { list: query({ items, nextCursor: null }) },
+    launches: noLaunches,
     messages: noMessages,
   } as unknown as Api;
   render(
@@ -406,6 +412,7 @@ test("an outage is said once on a session's page, and what was read stays", asyn
   const api = {
     sessions: { get: { query: get }, events: { query: events } },
     interventions: { list: { query: list } },
+    launches: noLaunches,
     messages: noMessages,
   } as unknown as Api;
   render(
@@ -448,6 +455,7 @@ test("a message to an agent is never lost, nor sent twice", async () => {
   const api = {
     sessions: { get: { query: get }, events: page },
     interventions: { list: page, get: progress, decide: { mutate: decide } },
+    launches: noLaunches,
     messages: noMessages,
   } as unknown as Api;
   render(
@@ -508,6 +516,7 @@ test("a message that cannot be sent says why, and who would get it", async () =>
   const api = {
     sessions: { get: { query: get }, events: page },
     interventions: { list: page },
+    launches: noLaunches,
     messages: noMessages,
   } as unknown as Api;
   render(
@@ -568,6 +577,7 @@ test("output is text, can be paused, and goes on where it stopped", async () => 
       removeTerminal: { mutate: calls.remove },
     },
     interventions: { list: page },
+    launches: noLaunches,
     messages: noMessages,
   } as unknown as Api;
   render(

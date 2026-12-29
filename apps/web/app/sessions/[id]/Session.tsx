@@ -27,8 +27,10 @@ import { LiveStatus, useResource } from "../../Live";
 import { OpenQuestions } from "../../Questions";
 import { Button, Problem, useNow } from "../../ui";
 import { WithApi } from "../../WithApi";
+import { LaunchControls } from "../Launch";
 import { Messages } from "./Messages";
 import { Steer } from "./Steer";
+import { Subagents } from "./Subagents";
 import { Terminal } from "./Terminal";
 
 const muted = "text-body leading-5 text-muted-foreground";
@@ -73,6 +75,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
       {data && (
         <>
           <Facts session={data} />
+          <LaunchControls api={api} session={data} />
           {data.tracking === "active" ? (
             <>
               <OpenQuestions api={api} sessionId={id} quiet={Boolean(error)} />
@@ -86,6 +89,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
             open={data.tracking === "active" && data.status !== "ended"}
             quiet={Boolean(error)}
           />
+          <Subagents api={api} session={data} quiet={Boolean(error)} />
           <Terminal api={api} session={data} />
           <Timeline api={api} id={id} quiet={Boolean(error)} />
           <Answers api={api} id={id} quiet={Boolean(error)} />

@@ -6,6 +6,9 @@ import {
   hookNameSchema,
   sequenceSchema,
   startSourceSchema,
+  subagentFinished,
+  subagentIdSchema,
+  subagentStarted,
 } from "./local.ts";
 import { toolCategorySchema } from "./tools.ts";
 
@@ -26,6 +29,7 @@ const time = z.iso
 const tool = {
   category: toolCategorySchema,
   subagent: z.literal(true).optional(),
+  by: subagentIdSchema.optional(),
 };
 export const runEventBodySchema = z.discriminatedUnion("type", [
   /** Always the first event. Carries the status at that moment. */
@@ -51,11 +55,12 @@ export const runEventBodySchema = z.discriminatedUnion("type", [
     ...tool,
     /** Absence proves nothing for Codex, which does not report failures. */
     failed: z.literal(true).optional(),
+    started: subagentIdSchema.optional(),
   }),
   z.strictObject({ type: z.literal("permission.requested"), ...tool }),
   z.strictObject({ type: z.literal("permission.answered") }),
-  z.strictObject({ type: z.literal("subagent.started") }),
-  z.strictObject({ type: z.literal("subagent.finished") }),
+  subagentStarted,
+  subagentFinished,
   z.strictObject({ type: z.literal("turn.completed") }),
   z.strictObject({ type: z.literal("turn.failed") }),
   z.strictObject({ type: z.literal("turn.interrupted") }),

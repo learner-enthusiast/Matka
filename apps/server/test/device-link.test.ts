@@ -23,6 +23,7 @@ it("sends no command again whose receipt arrives while it is read", async () => 
       deliver: () => new Promise((done) => reads.push(done)),
       report: () => Promise.resolve({ status: "recorded" }),
     },
+    launches: { offer: () => undefined },
     batches: { connect: () => ({ close: () => undefined }) },
   } as unknown as Services;
   const logger = { info: () => undefined } as unknown as Parameters<
@@ -32,10 +33,10 @@ it("sends no command again whose receipt arrives while it is read", async () => 
   const command = { type: "command", command: { commandId: id } };
   const kinds = () => sent.map(({ type }) => type);
 
-  speaker.notice(id);
+  speaker.notice(id, "intervention");
   await vi.waitFor(() => expect(reads).toHaveLength(1));
   // The notice of the relay, while the first one is still at work.
-  speaker.notice(id);
+  speaker.notice(id, "intervention");
   reads[0]?.(command);
   await vi.waitFor(() => expect(reads).toHaveLength(2));
   expect(kinds()).toEqual(["command"]);

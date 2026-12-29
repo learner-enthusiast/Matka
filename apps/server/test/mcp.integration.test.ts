@@ -279,6 +279,7 @@ describe.runIf(ready)("MCP with PostgreSQL", () => {
         ...["get_connection", "get_device", "get_pending_input"],
         ...["get_session", "get_session_summary", "list_devices"],
         ...["list_pending_inputs", "list_session_events", "list_sessions"],
+        "list_subagents",
       ]);
       const narrow = await mcpClient(
         harness,

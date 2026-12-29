@@ -148,9 +148,14 @@ export const mcpBrowser: Family = {
       for (const one of optional)
         await set(mcpScopes[one], scopes.includes(one), form);
       same(
-        await form.getByText(/without asking you/u).count(),
+        await form.getByText(/run commands without asking you/u).count(),
         scopes.includes("matka:inputs:approve") ? 1 : 0,
         "The warning about approving",
+      );
+      same(
+        await form.getByText(/start agents without asking you/u).count(),
+        scopes.includes("matka:agents:start") ? 1 : 0,
+        "The warning about starting",
       );
       await form.getByRole("radio", { name: "Only what I choose" }).check();
       await set(/^All sessions shared so far/u, choice.device !== "no", form);

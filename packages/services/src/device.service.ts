@@ -165,6 +165,7 @@ export class DeviceService {
       await models.endDeviceTracking(tx, deviceId, "access_revoked");
       await cancelWaiting(tx, { deviceId }, "access_revoked", "system");
       await models.cancelMessages(tx, { deviceId });
+      await models.closeDeviceLaunches(tx, deviceId, "access_revoked");
       tell(
         { to: "device", deviceId, notice: { type: "revoked" } },
         { to: "user", userId, signal: { type: "devices" } },

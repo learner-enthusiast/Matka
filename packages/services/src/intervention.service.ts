@@ -17,8 +17,10 @@ import {
   fits,
   interventionDecisionSchema,
   interventionRequestSchema,
+  COMMAND_SECONDS,
   MAX_OPEN_INTERVENTIONS,
   MAX_OPEN_PROMPTS,
+  remoteCommands,
   remoteSupport,
   type AuditEntry,
   type CancelReason,
@@ -114,19 +116,22 @@ function toAuditEntry(row: AuditDetails): AuditEntry {
     agent: row.agent,
     machine: toMachine(row.machine),
     outcome: decision?.kind === "permission" ? decision.action : null,
+    command: decision?.kind === "command" ? decision.command : null,
     reason: reasonOf(audit.metadata),
   };
 }
 
 /** The permission a connection needs for this very answer. */
 export const scopeOf = (decision: DecideInput["decision"]): McpScope =>
-  decision.kind === "prompt"
-    ? "matka:prompts:send"
-    : decision.kind !== "permission"
-      ? "matka:inputs:reply"
-      : decision.action === "approve"
-        ? "matka:inputs:approve"
-        : "matka:inputs:deny";
+  decision.kind === "command"
+    ? "matka:commands:run"
+    : decision.kind === "prompt"
+      ? "matka:prompts:send"
+      : decision.kind !== "permission"
+        ? "matka:inputs:reply"
+        : decision.action === "approve"
+          ? "matka:inputs:approve"
+          : "matka:inputs:deny";
 
 /**
  * Something in the text was hidden, so an agent would approve what it did not
@@ -203,6 +208,12 @@ export class InterventionService {
       if (run.trackingEndedAt || run.status === "ended")
         return refuse("run_closed");
       if (!remoteSupport[run.agent][request.kind]) return refuse("conflict");
+      const runnable = remoteCommands[run.agent];
+      if (
+        request.kind === "prompt" &&
+        request.commands?.some((one) => !runnable.includes(one))
+      )
+        return refuse("conflict");
       const changes = questionChange({ userId, deviceId, runId, id });
       const known = await models.lockIntervention(tx, { id, runId });
       if (known) {
@@ -307,7 +318,9 @@ export class InterventionService {
         await this.lockAccess(tx, principal);
         const closed = (status: LinkClosed["status"]) =>
           ({ type: "closed", id, status }) as const;
-        const row = await models.lockDelivery(tx, { deviceId, id });
+        const row = await models.lockDelivery(tx, {
+          ...{ deviceId, id, commandSeconds: COMMAND_SECONDS },
+        });
         if (!row) return closed("unknown");
         const { input, tracking, overdue, lapsed } = row;
         if (input.status === "waiting")

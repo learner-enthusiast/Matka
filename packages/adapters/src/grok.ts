@@ -15,6 +15,7 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
+import { linesLike } from "./models.ts";
 
 /**
  * A subagent reports under a session ID of its own, which nobody opened. It
@@ -35,6 +36,13 @@ export const grok: Adapter = {
     ...{ firstWins: true, shellMark: "GROK_AGENT" },
     directory: { folder: ".grok", variable: "GROK_HOME" },
     resume: (sessionId) => ["--resume", sessionId],
+    prompt: (text) => [` ${text}`],
+    modes: { plan: ["--permission-mode", "plan"] },
+    ...{ model: "--model", savesModel: true },
+    models: {
+      ...{ source: "account", args: ["models"] },
+      read: linesLike(/^\s+[*-] (\S+)/u),
+    },
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     // Its dashboard and /new keep other sessions running in one process.
     oneAtATime: false,

@@ -1,5 +1,10 @@
 import { createServer, type ServerResponse } from "node:http";
 import { once } from "node:events";
+import { appendFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+
+/** Only there when a server outside takes part. */
+const bridge = join(process.env["LAB_ROOT"] ?? "/nowhere", "bridge");
 
 /** What the scripted model does next. No real model is ever contacted. */
 export type Step =
@@ -95,12 +100,19 @@ export async function startModel(script: (request: ModelRequest) => Step) {
             ? list(item["parts"]).some(isAnswer)
             : String(item["type"]).endsWith("_output");
       const prompts = items.map((item) =>
-        item["role"] === "user" && !isResult(item) ? find(item) : undefined,
+        // Codex gives a subagent its task as a message between agents.
+        (item["role"] === "user" || item["type"] === "agent_message") &&
+        !isResult(item)
+          ? find(item)
+          : undefined,
       );
       const position = prompts.reduce(
         (found, marker, index) => (marker ? index : found),
         -1,
       );
+      const name = body["model"] ?? /models\/([^:]+)/u.exec(path)?.[1];
+      if (existsSync(bridge) && typeof name === "string")
+        appendFileSync(join(bridge, "models"), name + "\n");
       const seen: ModelRequest = {
         at: Date.now(),
         api,

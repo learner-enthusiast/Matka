@@ -11,13 +11,13 @@ type Session = {
   close: () => Promise<void>;
 };
 const bridge = join(labRoot, "bridge");
-const PORT = 4100;
+export const PORT = 4100;
 
 /**
  * The namespace has no network. This makes the server outside appear on
  * localhost. A separate process, because the lab itself often blocks.
  */
-function connectOutside(): ChildProcess {
+export function connectOutside(): ChildProcess {
   return spawn(
     process.execPath,
     [

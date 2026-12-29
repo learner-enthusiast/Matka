@@ -7,11 +7,13 @@ import {
   read,
   shellLine,
   startMeaning,
+  subagentEvent,
   toolEvent,
   type Adapter,
   type Payload,
 } from "./adapter.ts";
 import { createDescriber } from "./intervention.ts";
+import { answerLike } from "./models.ts";
 
 /** Turn events always carry `turn_id`, which Claude Code never sends. */
 const inTurn = (toEvent: (payload: Payload) => LifecycleEvent) => {
@@ -21,6 +23,25 @@ const inTurn = (toEvent: (payload: Payload) => LifecycleEvent) => {
   };
 };
 
+const modelsSchema = z
+  .looseObject({
+    id: z.literal(2),
+    result: z.looseObject({
+      data: z.array(
+        z.looseObject({
+          id: z.string(),
+          displayName: z.string(),
+          hidden: z.boolean().optional(),
+        }),
+      ),
+    }),
+  })
+  .transform(({ result }) =>
+    result.data
+      .filter(({ hidden }) => !hidden)
+      .map(({ id, displayName }) => ({ id, name: displayName })),
+  );
+
 export const codex: Adapter = {
   agent: "codex",
   name: "Codex",
@@ -28,6 +49,24 @@ export const codex: Adapter = {
     ...{ word: "codex", programs: [{ name: "codex" }], firstWins: true },
     directory: { folder: ".codex", variable: "CODEX_HOME" },
     resume: (sessionId) => ["resume", sessionId],
+    alone: ["--no-daemon"],
+    prompt: (text) => [` ${text}`],
+    modes: {},
+    model: "--model",
+    models: {
+      source: "account",
+      // A server of its own for this question, without a thread.
+      args: ["app-server"],
+      input: [
+        {
+          ...{ id: 1, method: "initialize" },
+          params: { clientInfo: { name: "matka", version: "1" } },
+        },
+        { method: "initialized" },
+        { id: 2, method: "model/list", params: {} },
+      ],
+      read: answerLike(modelsSchema),
+    },
     shellMark: "CODEX_THREAD_ID",
     // One local server runs the hooks of all terminals, with what the first
     // of them left there.
@@ -95,8 +134,13 @@ export const codex: Adapter = {
     PermissionRequest: inTurn((payload) =>
       toolEvent("permission.requested", payload),
     ),
-    SubagentStart: inTurn(() => ({ type: "subagent.started" })),
-    SubagentStop: inTurn(() => ({ type: "subagent.finished" })),
+    // It does not say which agent started another one.
+    SubagentStart: inTurn((payload) =>
+      subagentEvent("subagent.started", payload),
+    ),
+    SubagentStop: inTurn((payload) =>
+      subagentEvent("subagent.finished", payload),
+    ),
     Stop: inTurn(() => ({ type: "turn.completed" })),
     Interrupt: inTurn(() => ({ type: "turn.interrupted" })),
     SessionEnd: () => ({ event: { type: "session.ended" } }),

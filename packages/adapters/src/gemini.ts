@@ -19,6 +19,19 @@ export const gemini: Adapter = {
       ...{ folder: ".gemini", variable: "GEMINI_CLI_HOME", movesHome: true },
     },
     resume: (sessionId) => ["--resume", sessionId],
+    prompt: (text) => ["-i", ` ${text}`],
+    modes: { plan: ["--approval-mode", "plan"] },
+    model: "--model",
+    // Asking it would leave an empty conversation, so these are its aliases.
+    models: {
+      source: "version",
+      items: [
+        { id: "auto", name: "Auto" },
+        { id: "pro", name: "Pro" },
+        { id: "flash", name: "Flash" },
+        { id: "flash-lite", name: "Flash-Lite" },
+      ],
+    },
     shellMark: "GEMINI_CLI",
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     // /resume changes to another session without a word to the hooks.

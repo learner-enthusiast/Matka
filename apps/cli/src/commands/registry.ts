@@ -296,6 +296,13 @@ const commands: readonly Command[] = [
       (await import("./runs.ts")).stop(args, context),
   },
   {
+    name: "launch",
+    description: "Let your account start agents on this machine, or stop that",
+    usage: "launch <status | allow | forbid>",
+    execute: async (args, context) =>
+      (await import("./launch.ts")).launch(args, context),
+  },
+  {
     name: "logs",
     description: "Read what an agent printed, if you chose to keep it",
     usage: "logs [run] [keep | pause | delete | upload | unupload]",
@@ -323,7 +330,7 @@ const commands: readonly Command[] = [
   ).map(([name, description]) => ({
     name,
     description,
-    usage: `${name} <session>${name === "remote" ? " [--prompts]" : ""}${name === "share" || name === "remote" ? " [--yes]" : ""}`,
+    usage: `${name} <session>${name === "remote" ? " [--prompts [--commands]]" : ""}${name === "share" || name === "remote" ? " [--yes]" : ""}`,
     execute: async (args: readonly string[], context: Context) =>
       (await import("./sessions.ts")).sessionCommand(name, args, context),
   })),

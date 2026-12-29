@@ -1,0 +1,30 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [],
+  "ready": "Ready: Claude Code.",
+  "start": {
+    "applied": true,
+    "seconds": 2
+  },
+  "models": {
+    "source": "account",
+    "count": 4
+  },
+  "conversationsListed": 1,
+  "changedModel": {
+    "from": "opus",
+    "to": "haiku",
+    "sameSession": true,
+    "seconds": 1
+  },
+  "modelsAsked": ["claude-opus-5-6", "claude-haiku-5-5"],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

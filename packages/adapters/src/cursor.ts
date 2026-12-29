@@ -11,6 +11,7 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
+import { linesLike } from "./models.ts";
 
 /** Agents that Cursor runs elsewhere are not sessions of this terminal. */
 const inTerminal = (meaning: Meaning) => (payload: Payload) =>
@@ -29,6 +30,14 @@ export const cursor: Adapter = {
     // Its own variables move conversations, but never the hooks.
     directory: { folder: ".cursor" },
     resume: (sessionId) => ["--resume", sessionId],
+    prompt: (text) => [` ${text}`],
+    silentPrompt: true,
+    modes: { plan: ["--plan"] },
+    ...{ model: "--model", savesModel: true },
+    models: {
+      ...{ source: "account", args: ["models"] },
+      read: linesLike(/^(\S+) - (.+?)(?: \((?:current|default)[^)]*\))?$/u),
+    },
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     ...{ oneAtATime: false, resumesSilently: true, unmarkedSubagents: true },
     asksSilently: { tool: "Shell" },

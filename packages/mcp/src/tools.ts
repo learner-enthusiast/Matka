@@ -4,6 +4,15 @@ import {
   eventListInputSchema,
   eventPageSchema,
   interventionInputSchema,
+  launchControlsSchema,
+  launchOutputSchema,
+  launchTargetsSchema,
+  launchViewSchema,
+  nativeCommandIdSchema,
+  resumeSessionInputSchema,
+  startAgentInputSchema,
+  stopAgentInputSchema,
+  subagentListSchema,
   interventionPageSchema,
   interventionViewSchema,
   mcpDeviceSchema,
@@ -153,6 +162,90 @@ const tools = {
     input: eventListInputSchema,
     output: eventPageSchema,
     run: (service, by, input) => service.events(by, input),
+  }),
+  list_subagents: tool({
+    scope: "matka:events:read",
+    title: "List subagents",
+    description:
+      "The agents that one session's agent started, as far as its hooks report them. `coverage` says what they report. `parent` is null when nobody said who started one. `finished` means that it stopped, not that it succeeded. They can only be watched.",
+    reads: true,
+    input: sessionInputSchema,
+    output: subagentListSchema,
+    run: (service, by, { sessionId }) => service.subagents(by, sessionId),
+  }),
+  list_launch_targets: tool({
+    scope: "matka:agents:read",
+    title: "List where agents can be started",
+    description:
+      "Connected machines whose owner allows starting agents, with the agents and folders to choose from. Only machines whose later sessions are assigned to this connection. Take `policy`, `runtime` and `projectId` for start_agent from here, and `model` from `models` if your user wants another one. With `savesModel` the agent keeps it as the owner's usual model.",
+    reads: true,
+    input: nothing,
+    output: launchTargetsSchema,
+    run: (service, by) => service.targets(by),
+  }),
+  get_session_controls: tool({
+    scope: "matka:agents:read",
+    title: "Get what can be done with a session",
+    description:
+      "Whether one session can be resumed now, with the `policy` and `runtime` that resume_session needs, and the request to name in stop_agent if this connection started it.",
+    reads: true,
+    input: sessionInputSchema,
+    output: launchControlsSchema,
+    run: (service, by, { sessionId }) => service.controls(by, sessionId),
+  }),
+  get_launch: tool({
+    scope: "matka:agents:read",
+    title: "Get what became of a request",
+    description:
+      "How far a request of this connection to start, resume or stop an agent got. `running` names the session. `unconfirmed` means that the agent runs but has not named its session. `uncertain` means that nobody knows, so do not simply repeat it.",
+    reads: true,
+    input: z.strictObject({ launchId: z.uuid() }),
+    output: launchViewSchema,
+    run: (service, by, { launchId }) => service.launch(by, launchId),
+  }),
+  start_agent: tool({
+    scope: "matka:agents:start",
+    title: "Start an agent",
+    description:
+      "Asks a machine to start a coding agent in one of the folders that its owner allows. It is only a request, so follow it with get_launch. Repeating a call with the same key starts nothing twice. Use it only when your user asked you to start this agent there.",
+    final: true,
+    input: startAgentInputSchema,
+    output: launchOutputSchema,
+    run: (service, by, input) => service.start(by, input),
+  }),
+  resume_session: tool({
+    scope: "matka:agents:start",
+    title: "Resume a session",
+    description:
+      "Asks the machine of an ended session to open the same conversation again. Take `policy` and `runtime` from get_session_controls. Use it only when your user asked for it.",
+    final: true,
+    input: resumeSessionInputSchema,
+    output: launchOutputSchema,
+    run: (service, by, input) => service.resume(by, input),
+  }),
+  stop_agent: tool({
+    scope: "matka:agents:stop",
+    title: "Stop an agent",
+    description:
+      "Asks the machine to stop an agent that this connection started. What it is doing is cut off. Use it only when your user asked for it.",
+    final: true,
+    input: stopAgentInputSchema,
+    output: launchOutputSchema,
+    run: (service, by, input) => service.stop(by, input),
+  }),
+  run_command: tool({
+    scope: "matka:commands:run",
+    title: "Run an agent's own command",
+    description:
+      "Runs one of the commands that get_session lists in `commands`, in an idle session, never as text. Take `inputId` from `promptInputId`. /compact replaces the conversation with a summary, which cannot be undone. Use it only when your user asked for this command.",
+    final: true,
+    input: z.strictObject({ ...inputTarget, command: nativeCommandIdSchema }),
+    output: decideOutputSchema,
+    run: (service, by, { inputId, sessionId, command }) =>
+      service.answer(by, {
+        ...{ id: inputId, sessionId },
+        decision: { kind: "command", command },
+      }),
   }),
   get_session_log: tool({
     scope: "matka:logs:read",

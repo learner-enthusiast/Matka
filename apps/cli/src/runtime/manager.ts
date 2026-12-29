@@ -166,6 +166,8 @@ export async function startRun(
     keepOutput?: boolean;
     /** Goes on with this conversation, in the run that it had. */
     resume?: { sessionId: string; profile: string | undefined };
+    /** Told of the run before anything is started. It may throw to stop. */
+    planned?: (run: Run) => void;
   },
 ): Promise<{ run: Run; isLive: boolean }> {
   const { matkaHome: home, env, node } = environment;
@@ -181,6 +183,12 @@ export async function startRun(
       ? runs.resume({ agent, ...resume })
       : { run: runs.create(agent), isLive: false };
     if (isLive) return { run, isLive };
+    try {
+      options.planned?.(run);
+    } catch (error) {
+      runs.ended(run, null);
+      throw error;
+    }
     if (keepOutput)
       withLogs(home, (logs) => {
         logs.keep(run.id, size ?? { columns: 120, rows: 40 }, true);

@@ -46,6 +46,7 @@ test("registry, argument validation and safe errors are shared across entry poin
       "resume",
       "attach",
       "stop",
+      "launch",
       "logs",
     ],
     "sessions",

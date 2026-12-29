@@ -1,4 +1,5 @@
 import { AppError } from "@matka/core";
+import { subagentsOf } from "@matka/core/tracking";
 import {
   models,
   type EventRow,
@@ -8,15 +9,19 @@ import {
 } from "@matka/db";
 import {
   activityInputSchema,
+  nativeCommandIdSchema,
   runEventBodySchema,
   sessionListInputSchema,
+  MAX_SUBAGENT_EVENTS,
   remoteSupport,
+  subagentSupport,
   STALE_MS,
   timelineEventSchema,
   type ActivityInput,
   type SessionListInput,
   type SessionProgress,
   type SessionSummary,
+  type SubagentList,
   type TimelineEvent,
 } from "@matka/protocol";
 import { z } from "zod";
@@ -30,6 +35,7 @@ import {
 import { Signals } from "./utils/signals.ts";
 
 /** How ingestion stores an event. See ingestion.service.ts. */
+const commandsSchema = z.array(nativeCommandIdSchema).catch([]);
 const payloadSchema = z.object({
   data: z.looseObject({
     ...{ status: z.unknown(), source: z.unknown() },
@@ -59,6 +65,7 @@ export const toMachine = (row: {
 function toSummary(row: SessionSummaryRow, online: boolean): SessionSummary {
   const { session, lastEvent } = row;
   const active = !session.trackingEndedAt && !session.endedAt;
+  const place = active ? row.place : null;
   return {
     id: session.id,
     agent: session.agent,
@@ -73,7 +80,8 @@ function toSummary(row: SessionSummaryRow, online: boolean): SessionSummary {
     endedAt: session.endedAt?.toISOString() ?? null,
     endReason: session.endReason,
     waiting: row.waiting,
-    promptInputId: active ? row.promptInputId : null,
+    promptInputId: place?.id ?? null,
+    commands: commandsSchema.parse(place?.commands ?? []),
     lastEvent: lastEvent
       ? toBody(lastEvent.type, lastEvent.payload).event
       : null,
@@ -151,6 +159,29 @@ export class SessionService {
       }),
       ({ position, event }) => encodePosition({ at: position, id: event.id }),
     );
+  }
+
+  /** What the agent's own hooks said about the agents that it started. */
+  async subagents(reader: Reader, sessionId: string): Promise<SubagentList> {
+    const session = await this.get(reader, sessionId);
+    const rows = await models.listSubagentEvents(
+      ...([this.db, reader, sessionId, MAX_SUBAGENT_EVENTS + 1] as const),
+    );
+    const newest = rows.slice(0, MAX_SUBAGENT_EVENTS).reverse();
+    const list = subagentsOf(
+      newest.flatMap(({ type, payload, occurredAt }) => {
+        const { event } = toBody(type, payload);
+        return event ? [{ event, at: occurredAt.toISOString() }] : [];
+      }),
+      session.tracking === "active" &&
+        session.status !== "ended" &&
+        !session.stale,
+    );
+    return {
+      ...list,
+      coverage: subagentSupport[session.agent],
+      more: list.more || rows.length > MAX_SUBAGENT_EVENTS,
+    };
   }
 
   /** Facts that the machine reported, counted. Nothing is interpreted. */

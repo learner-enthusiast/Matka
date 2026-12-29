@@ -4,6 +4,7 @@ import {
   cancelReasonSchema,
   interventionDecisionSchema,
   interventionRequestSchema,
+  nativeCommandIdSchema,
 } from "./intervention.ts";
 import {
   agentStatusSchema,
@@ -14,6 +15,8 @@ import {
 
 /** What the signed-in dashboard reads and sends. */
 export const SESSIONS_PATH = "/sessions";
+/** Starts an agent on a machine. Shows a request with `?request=`. */
+export const NEW_AGENT_PATH = "/sessions/new";
 export const ACTIVITY_PATH = "/activity";
 export const MAX_PAGE = 100;
 /** Silence after which a session's state is called unknown. */
@@ -72,6 +75,8 @@ export const sessionSummarySchema = z.object({
    * ask for. Null when its owner did not allow that. Each takes one message.
    */
   promptInputId: z.uuid().nullable(),
+  /** The agent's own commands that the same place takes instead. */
+  commands: z.array(nativeCommandIdSchema),
   lastEvent: runEventBodySchema.nullable(),
 });
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;
@@ -206,6 +211,8 @@ export const auditEntrySchema = z.object({
   machine: machineSchema,
   /** For an answered permission. Text answers are not repeated here. */
   outcome: z.enum(["approve", "deny"]).nullable(),
+  /** The agent's own command that somebody chose. */
+  command: nativeCommandIdSchema.nullable(),
   reason: cancelReasonSchema.nullable(),
 });
 export type AuditEntry = z.infer<typeof auditEntrySchema>;
@@ -228,5 +235,7 @@ export const signalSchema = z.discriminatedUnion("type", [
     id: z.uuid(),
   }),
   z.object({ type: z.literal("devices") }),
+  /** A request to start, resume or stop an agent went on. */
+  z.object({ type: z.literal("launch"), id: z.uuid() }),
 ]);
 export type Signal = z.infer<typeof signalSchema>;

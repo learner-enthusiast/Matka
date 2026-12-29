@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ACTIVITY_PATH,
   DEVICE_ACTIVATE_PATH,
+  NEW_AGENT_PATH,
   type ListedDevice,
 } from "@matka/protocol";
 import {
@@ -137,6 +138,18 @@ function Device({
             >
               Activity
             </Link>
+            {device.connected && !device.revokedAt && (
+              <>
+                {" · "}
+                <Link
+                  className="rounded-small underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  href={`${NEW_AGENT_PATH}?machine=${device.id}`}
+                  aria-label={`New agent on ${device.name}`}
+                >
+                  New agent
+                </Link>
+              </>
+            )}
           </p>
         </div>
         {!device.revokedAt && !confirming && (

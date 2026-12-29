@@ -1,6 +1,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
+import type { NativeCommandId } from "@matka/protocol";
 import { WebSocket } from "ws";
 import { z } from "zod";
 
@@ -41,6 +42,21 @@ export type CodexThreads = {
     threadId: string,
     message: { id: string; turnId: string },
   ) => Promise<MessageFate>;
+  /**
+   * Runs one of Codex's own commands in an idle session, by its typed call and
+   * never as text. `begin` is asked right before, and false stops it.
+   */
+  command: (
+    threadId: string,
+    command: NativeCommandId,
+    begin: () => boolean,
+  ) => Promise<SendResult>;
+};
+
+/** What the command of the same name does in Codex's own interface. */
+const commandCalls: Record<NativeCommandId, readonly [string, object]> = {
+  compact: ["thread/compact/start", {}],
+  review: ["review/start", { target: { type: "uncommittedChanges" } }],
 };
 
 const TIMEOUT_MS = 3_000;
@@ -267,6 +283,23 @@ export function codexThreads(
                 ? steerSchema.parse(result).turnId
                 : turnSchema.parse(result).turn.id,
           };
+        });
+      } catch (error) {
+        return sent && !(error instanceof RefusedError)
+          ? "uncertain"
+          : "unavailable";
+      }
+    },
+    async command(threadId, command, begin) {
+      let sent = false;
+      try {
+        return await connected(path, async (session) => {
+          if (!(await idle(session, threadId)) || !begin())
+            return "unavailable";
+          sent = true;
+          const [method, details] = commandCalls[command];
+          await session.call(method, { threadId, ...details });
+          return "started";
         });
       } catch (error) {
         return sent && !(error instanceof RefusedError)

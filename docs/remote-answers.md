@@ -10,6 +10,7 @@ matka share 4e5c0da3
 matka remote 4e5c0da3        # shows what you agree to
 matka remote 4e5c0da3 --yes
 matka remote 4e5c0da3 --prompts --yes   # also messages at any time
+matka remote 4e5c0da3 --prompts --commands --yes   # Codex: also /compact and /review
 matka unremote 4e5c0da3
 ```
 
@@ -24,7 +25,7 @@ After you upgrade Matka, run `matka setup` again. In Codex, review the hooks aga
 | Your own prompt while Matka waits | Visible the whole time                  | Appears after two minutes, or once Matka stops |
 | How long Matka waits              | 570 seconds                             | 120 seconds, or 1 hour for a message           |
 
-What an agent does not support stays off. Matka does not type into terminals, start a new conversation or change an approval policy instead.
+What an agent does not support stays off. Matka does not type into terminals, start a new conversation or change an approval policy instead. Starting an agent is [another request with another consent](remote-launch.md).
 
 ### What you agree to
 
@@ -33,6 +34,7 @@ What an agent does not support stays off. Matka does not type into terminals, st
 - Anyone signed in to your Matka account can answer this session's permission requests, and its questions (Claude Code) or send it messages while it is idle (Codex).
 - The command, file names or address that needs permission, the agent's questions and your answers are sent to the server and kept there. Text that looks like a password or key is hidden, but **not every secret can be recognized**.
 - With `--prompts`, they can also send it messages at any time, without being asked. The agent acts on them with the permissions that the session has.
+- With `--commands`, they can also run Codex's own `/compact` and `/review` in it while it is idle. `/compact` replaces the conversation so far with a summary, which cannot be undone. `/review` lets Codex look at the changes that are not committed. No other command can be run. See [the agents' own commands](native-commands.md).
 - Nothing is approved without an answer. You can always answer in the terminal instead.
 - It ends with `unremote`, `unshare` or `untrack`, and when the session or the daemon ends. A resumed session needs a new choice. Agents cannot turn it on from their own shell.
 

@@ -15,7 +15,7 @@ test("whatever is called proved names evidence that exists", () => {
       const [file = "", experiment] = one.evidence.split("#");
       const report = load(file);
       if (!experiment) continue;
-      const results = (report["results"] ?? report["agents"]) as object;
+      const results = report["results"] ?? report["agents"] ?? report;
       expect(results, `${agent} ${name}`).toHaveProperty(experiment);
       expect(
         JSON.stringify(results[experiment as keyof typeof results]),

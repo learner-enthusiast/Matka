@@ -3,7 +3,13 @@ import { createReadStream, existsSync, realpathSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import type { AgentKind } from "@matka/protocol";
+import { adapters } from "@matka/adapters";
+import {
+  agentSessionIdSchema,
+  type AgentKind,
+  type KeptConversation,
+  type SessionView,
+} from "@matka/protocol";
 import { z } from "zod";
 import { locations, type SetupEnvironment } from "../setup/agents.ts";
 
@@ -107,6 +113,8 @@ type Records = {
   ) => string | undefined | Promise<string | undefined>;
   /** One file about all conversations, which names the folders instead. */
   index?: string;
+  /** How far below that folder the files are, and which part of the name is the ID. */
+  every: { depth: number; name: RegExp };
 };
 const first = ([one]: string[]) => one;
 /** Every folder may have one with this ID. */
@@ -121,6 +129,8 @@ const records: Record<AgentKind, Records> = {
     home: (folders, file) =>
       folders.find((one) => slug(one) === basename(dirname(file))) ??
       folders[0],
+    // Those of subagents are one level further down.
+    every: { depth: 2, name: /^[^/]+\/([^/]+)\.jsonl$/u },
   },
   codex: {
     folder: "sessions",
@@ -129,12 +139,17 @@ const records: Record<AgentKind, Records> = {
         name.endsWith(`-${sessionId}.jsonl`),
       ),
     home: first,
+    every: {
+      depth: 4,
+      name: /\/rollout-[^/]*-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.jsonl$/u,
+    },
   },
   grok: {
     folder: "agent-host/sessions",
     files: (_root, sessionId) =>
       Promise.resolve([join(sessionId, "meta.json")]),
     home: first,
+    every: { depth: 2, name: /^([^/]+)\/meta\.json$/u },
   },
   cursor: {
     folder: "chats",
@@ -145,6 +160,7 @@ const records: Record<AgentKind, Records> = {
     },
     files: inEach((sessionId) => join(sessionId, "meta.json")),
     home: first,
+    every: { depth: 3, name: /^[^/]+\/([^/]+)\/meta\.json$/u },
   },
   antigravity: {
     folder: "antigravity-cli/conversations",
@@ -152,12 +168,14 @@ const records: Record<AgentKind, Records> = {
     // Absent for conversations without the interface.
     index: "../history.jsonl",
     home: first,
+    every: { depth: 1, name: /^([^/]+)\.db$/u },
   },
   copilot: {
     folder: "session-state",
     files: (_root, sessionId) =>
       Promise.resolve([join(sessionId, "events.jsonl")]),
     home: first,
+    every: { depth: 2, name: /^([^/]+)\/events\.jsonl$/u },
   },
   gemini: {
     folder: "tmp",
@@ -184,6 +202,8 @@ const records: Record<AgentKind, Records> = {
           "utf8",
         ).catch(() => "")
       ).trim() || undefined,
+    // Only its content has the whole ID.
+    every: { depth: 3, name: /^[^/]+\/chats\/session-[^/]*\.jsonl$/u },
   },
 };
 
@@ -211,6 +231,134 @@ export async function findHistory(
       ? await foldersIn(all, sessionId)
       : [];
   return { state: "found", cwd: await home(folders, file) };
+}
+
+/** Names at exactly this depth. What cannot be opened has none. */
+async function namesAt(root: string, depth: number): Promise<string[]> {
+  const names = await readdir(root).catch(() => []);
+  if (depth === 1) return names;
+  const below = await Promise.all(
+    names.map(async (name) =>
+      (await namesAt(join(root, name), depth - 1)).map(
+        (one) => `${name}/${one}`,
+      ),
+    ),
+  );
+  return below.flat();
+}
+const headSchema = z.looseObject({
+  /** Codex. A subagent has an object here, and `codex exec` this word. */
+  payload: z.looseObject({ source: z.unknown() }).optional(),
+  /** Cursor. */
+  hasConversation: z.boolean().optional(),
+  /** Gemini. */
+  sessionId: z.string().optional(),
+  kind: z.string().optional(),
+});
+/** What begins the record, or nothing if it is no JSON. */
+async function headOf(file: string) {
+  const stream = createReadStream(file, "utf8");
+  try {
+    for await (const text of createInterface({ input: stream }))
+      return headSchema.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  } finally {
+    stream.destroy();
+  }
+  return undefined;
+}
+/** Whether a person could have talked to it, as far as the record says. */
+const isOwn = (head: z.infer<typeof headSchema> | undefined) => {
+  const source = head?.payload?.source;
+  return (
+    typeof source !== "object" &&
+    source !== "exec" &&
+    head?.hasConversation !== false &&
+    (head?.kind === undefined || head.kind === "main")
+  );
+};
+/** The folder of each conversation, where one file names them all. */
+async function foldersOfAll(file: string) {
+  const found = new Map<string, string>();
+  const text = await readFile(file, "utf8").catch(() => "");
+  const entry = z.object({ conversationId: z.string(), workspace: z.string() });
+  for (const one of text.split("\n")) {
+    if (!one) continue;
+    try {
+      const { data } = entry.safeParse(JSON.parse(one));
+      if (data && !found.has(data.conversationId))
+        found.set(data.conversationId, data.workspace);
+    } catch {
+      // Just being written.
+    }
+  }
+  return found;
+}
+
+/** Records that are looked into for one list, of which most may be elsewhere. */
+const MAX_LOOKED_AT = 400;
+/** What a record says once and for all, so that it is not read every time. */
+const looked = new Map<string, { sessionId: string; cwd: string } | null>();
+const MAX_REMEMBERED = 5_000;
+
+/**
+ * The newest conversations of an agent in folders that are allowed. It takes
+ * their IDs, folders and times, and nothing that was said.
+ */
+export async function listHistory(
+  agent: AgentKind,
+  place: Place,
+  {
+    limit,
+    projectOf,
+  }: { limit: number; projectOf: (cwd: string) => string | undefined },
+): Promise<KeptConversation[]> {
+  const { folder, elsewhere, home, index, every } = records[agent];
+  const root = join(elsewhere?.(place) ?? directoryOf(agent, place), folder);
+  const files = (await namesAt(root, every.depth))
+    .filter((name) => every.name.test(name))
+    .flatMap((name) => {
+      const file = join(root, name);
+      const stats = statSync(file, { throwIfNoEntry: false });
+      return stats?.isFile() ? [{ name, file, at: stats.mtimeMs }] : [];
+    })
+    .sort((a, b) => b.at - a.at)
+    .slice(0, MAX_LOOKED_AT);
+  const known = index ? await foldersOfAll(join(root, index)) : undefined;
+  const look = async (name: string, file: string) => {
+    const before = known ? undefined : looked.get(file);
+    if (before !== undefined) return before;
+    const head = known ? undefined : await headOf(file);
+    if (!isOwn(head)) {
+      looked.set(file, null);
+      return null;
+    }
+    const sessionId = every.name.exec(name)?.[1] ?? head?.sessionId;
+    if (!agentSessionIdSchema.safeParse(sessionId).success || !sessionId)
+      return null;
+    const cwd = known
+      ? known.get(sessionId)
+      : await home(await foldersIn(file), file);
+    if (!cwd) return null;
+    const found = { sessionId, cwd: real(cwd) };
+    if (looked.size >= MAX_REMEMBERED) looked.clear();
+    if (!known) looked.set(file, found);
+    return found;
+  };
+  const found: KeptConversation[] = [];
+  for (const { name, file, at } of files) {
+    if (found.length >= limit) break;
+    const one = await look(name, file).catch(() => null);
+    const projectId = one && projectOf(one.cwd);
+    if (!projectId || found.some((o) => o.agentSessionId === one.sessionId))
+      continue;
+    found.push({
+      ...{ agent, agentSessionId: one.sessionId, projectId },
+      at: new Date(at).toISOString(),
+    });
+  }
+  return found;
 }
 
 const isAlive = (pid: number) => {
@@ -255,6 +403,21 @@ const holders: Partial<
 const liveSchema = z.looseObject({ pid: z.int(), sessionId: z.string() });
 /** Whether the agent leaves a note about what it has open. */
 export const canTellOpen = (agent: AgentKind) => holders[agent] !== undefined;
+/**
+ * Whether a session that the daemon knows may be open in another terminal,
+ * for agents that leave no note. One server for all terminals can open it
+ * again. Any other program would write to it from two places.
+ */
+export const mayBeOpen = (
+  agent: AgentKind,
+  known: Pick<SessionView, "stale" | "status"> | undefined,
+) =>
+  known !== undefined &&
+  !known.stale &&
+  !canTellOpen(agent) &&
+  (adapters[agent].launch.hooksInherit
+    ? known.status !== "ended"
+    : ["working", "waiting_for_input"].includes(known.status));
 /**
  * The process that has a conversation open. Claude Code would open it a second
  * time without a question. Codex keeps one copy for all terminals, so it needs

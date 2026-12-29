@@ -80,7 +80,7 @@ async function server(
           ],
           nextCursor: options.more ? "more" : null,
         });
-      else if (!["turn/start", "turn/steer"].includes(call.method)) answer({});
+      else if (!/\/(?:start|steer)$/u.test(call.method)) answer({});
       else if (options.onStart === "drop") socket.terminate();
       else if (options.onStart === "error")
         socket.send(JSON.stringify({ id: call.id, error: { code: 1 } }));
@@ -225,4 +225,38 @@ it.each([
   expect(await threads().fate(THREAD, { ...message, turnId: "gone" })).toBe(
     fate === "read" ? "read" : "unknown",
   );
+});
+
+it("runs its own commands by their calls, only while idle", async () => {
+  const path = linked();
+  const calls = await server(path);
+  const run = (begin = () => true) =>
+    threads().command(THREAD, "compact", begin);
+  expect(await run(() => false)).toBe("unavailable");
+  expect(calls.some(({ method }) => method.endsWith("/start"))).toBe(false);
+  expect(await run()).toBe("started");
+  expect(await threads().command(THREAD, "review", () => true)).toBe("started");
+  expect(
+    calls
+      .filter(({ method }) => method.endsWith("/start"))
+      .map(({ method, params }) => [method, params]),
+  ).toEqual([
+    ["thread/compact/start", { threadId: THREAD }],
+    [
+      "review/start",
+      { threadId: THREAD, target: { type: "uncommittedChanges" } },
+    ],
+  ]);
+  const cases: [Parameters<typeof server>[1], string][] = [
+    [{ status: "active" }, "unavailable"],
+    [{ loaded: [] }, "unavailable"],
+    [{ onStart: "error" }, "unavailable"],
+    [{ onStart: "drop" }, "uncertain"],
+  ];
+  for (const [options, result] of cases) {
+    for (const close of closing.splice(0)) close();
+    rmSync(path, { force: true });
+    await server(path, options);
+    expect(await run()).toBe(result);
+  }
 });

@@ -140,7 +140,9 @@ export function eventWords(event: RunEventBody): string {
     case "subagent.started":
       return "Subagent started";
     case "subagent.finished":
-      return "Subagent finished";
+      return "helper" in event
+        ? "A helper of the agent itself ended"
+        : "Subagent ended";
     case "turn.completed":
       return "Finished its turn";
     case "turn.failed":
@@ -172,6 +174,7 @@ const reasonWords: Record<CancelReason, string> = {
   answered_locally: "It was answered on the machine.",
   session_moved_on: "The session went on without it.",
   session_ended: "The session ended.",
+  busy: "The session was working, or Matka could not reach it. Try again once it is idle.",
   sharing_ended: "The session is no longer shared.",
   remote_off: "Remote answers were turned off on the machine.",
   daemon_stopped: "The Matka daemon stopped.",
@@ -228,7 +231,8 @@ const offerWords: Partial<typeof auditWords> = {
   expired: "No longer possible",
   answered: "You sent it",
 };
-export const auditText = ({ kind, action, actor }: AuditEntry) =>
+export const auditText = ({ kind, action, actor, command }: AuditEntry) =>
+  (command ? `You ran /${command}` : undefined) ??
   (actor === "supervisor"
     ? `A connected agent ${kind === "reply" ? "sent it" : "answered"}`
     : undefined) ??

@@ -24,6 +24,7 @@ export type {
 } from "./principal.ts";
 export { RateLimiter } from "./utils/rate-limiter.ts";
 export { InterventionService, type Delivery } from "./intervention.service.ts";
+export { LaunchService, type LaunchDelivery } from "./launch.service.ts";
 export { CommandService } from "./command.service.ts";
 export {
   McpConnectionService,

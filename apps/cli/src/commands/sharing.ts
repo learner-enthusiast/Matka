@@ -1,6 +1,7 @@
 import type { SessionSelector, SyncStatus } from "@matka/protocol";
 import { existsSync } from "node:fs";
 import { z } from "zod";
+import { removePolicy } from "../launch/policy.ts";
 import { Store } from "../auth/store.ts";
 import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { sessionLabel } from "../local/labels.ts";
@@ -140,8 +141,11 @@ export async function withdrawAll(
     // A running daemon checks the credential before it sends anything.
     if (error.code !== "not_running") return undefined;
   }
-  const path = outboxPath((context.store ?? new Store()).directory);
+  const { directory } = context.store ?? new Store();
+  const path = outboxPath(directory);
   try {
+    // Bound to the pairing anyway, but it names folders.
+    await removePolicy(directory);
     if (!existsSync(path)) return undefined;
     const outbox = new Outbox(path);
     try {

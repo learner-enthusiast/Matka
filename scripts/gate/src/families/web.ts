@@ -28,14 +28,15 @@ import { LiveProvider } from "./app/Live";
 import { SessionsView } from "./app/sessions/Sessions";
 import { SessionView } from "./app/sessions/[id]/Session";
 import { AgentsView } from "./app/agents/Agents";
+import { NewAgentView } from "./app/sessions/new/NewAgent";
 let root;
 window.gate = {
-  show(origin, token, { session, agents }) {
+  show(origin, token, { session, agents, newAgent }) {
     root?.unmount();
     root = createRoot(document.getElementById("content"));
     const api = createClient(origin + "/trpc", async () => token);
     root.render(<LiveProvider url={origin + "${paths.live}"} getToken={async () => token}>
-      {agents ? <AgentsView api={api} /> : session ? <SessionView api={api} id={session} /> : <SessionsView api={api} />}
+      {newAgent ? <NewAgentView api={api} /> : agents ? <AgentsView api={api} /> : session ? <SessionView api={api} id={session} /> : <SessionsView api={api} />}
     </LiveProvider>);
   },
 };`;
@@ -217,7 +218,11 @@ export async function browserPage() {
   /** Shows a part of the dashboard to one person. */
   const show = (
     token: string,
-    part: { session?: string | undefined; agents?: boolean } = {},
+    part: {
+      session?: string | undefined;
+      agents?: boolean;
+      newAgent?: boolean;
+    } = {},
   ) =>
     page.evaluate(
       ([server, bearer, what]) => {
@@ -257,18 +262,22 @@ export async function browserPage() {
     check(wide <= 0, `Scrolls sideways by ${String(wide)}`);
     const small = await within
       .locator("button, input, textarea, a, summary")
-      .evaluateAll(
-        (all) =>
-          all
-            .map((item) =>
-              (item.closest("label") ?? item).getBoundingClientRect(),
-            )
-            .filter(({ width: w, height: h }) => (w < 24 || h < 24) && h > 0)
-            .length,
+      .evaluateAll((all) =>
+        all.flatMap((item) => {
+          const { width: w, height: h } = (
+            item.closest("label") ?? item
+          ).getBoundingClientRect();
+          return (w < 24 || h < 24) && h > 0
+            ? [`${item.outerHTML.slice(0, 120)} ${String(w)}x${String(h)}`]
+            : [];
+        }),
       );
     // Links inside a sentence are exempt from the minimum size.
     const links = await within.locator("p a").count();
-    check(small <= links, "A target is smaller than 24 pixels");
+    check(
+      small.length <= links,
+      `A target is smaller than 24 pixels: ${small.join("; ")}`,
+    );
   };
   return {
     ...{ home, page, load, show, accessible, fits },

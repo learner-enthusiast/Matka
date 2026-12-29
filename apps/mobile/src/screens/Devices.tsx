@@ -106,6 +106,16 @@ function Device({
           </Text>
         ) : null}
       </View>
+      {device.connected && !device.revokedAt ? (
+        <Button
+          title="New agent"
+          accessibilityLabel={`New agent on ${device.name}`}
+          className="self-start"
+          onPress={() => {
+            router.push(`/new-agent?machine=${device.id}`);
+          }}
+        />
+      ) : null}
       <Button
         title="Activity"
         accessibilityLabel={`Activity of ${device.name}`}

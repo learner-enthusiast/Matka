@@ -96,7 +96,8 @@ export async function startServer(
   const sockets = auth && attachDeviceSocket(httpServer, auth, logger);
   const pages = auth && attachLiveSocket(httpServer, auth, logger);
   const sweeper =
-    auth && startSweeper([auth.interventions, auth.messages], logger);
+    auth &&
+    startSweeper([auth.interventions, auth.messages, auth.launches], logger);
   attachShutdown(httpServer, database, logger, async () => {
     pages?.close();
     sockets?.close();

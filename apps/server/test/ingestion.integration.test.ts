@@ -118,6 +118,30 @@ describe.runIf(ready)("event ingestion with PostgreSQL", () => {
     expect(await seen(other)).toEqual(before[1]);
   });
 
+  it("takes an event again in more detail than an older version stored", async () => {
+    const { token } = await device();
+    const request = newRun(1);
+    const child = event(2, { event: { type: "subagent.started" } });
+    const again = (body: Body) =>
+      send(token, { ...request, events: [{ ...child, event: body }] });
+    await send(token, request);
+    expect((await again(child.event)).body).toMatchObject({ accepted: 1 });
+    const type = "subagent.started" as const;
+    expect((await again({ type, id: "a1", kind: "Plan" })).body).toMatchObject({
+      ...{ status: "committed", accepted: 0, duplicates: 1 },
+    });
+    // Something else under the same number is still refused.
+    expect((await again({ type: "turn.completed" })).body).toMatchObject({
+      status: "conflict",
+    });
+    // What was stored in detail does not lose it to a shorter repetition.
+    const full = { type, id: "a1" };
+    const next = event(3, { event: full });
+    await send(token, { ...request, events: [next] });
+    const [, , row] = await stored(request.run.id);
+    expect(row?.payload.data).toMatchObject({ id: "a1" });
+  });
+
   it("commits a run in order, with its projection and provenance", async () => {
     const { token, id } = await device();
     const request = newRun();

@@ -1,0 +1,29 @@
+{
+  "agent": "grok",
+  "version": "grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [".grok/config.toml: default"],
+  "ready": "Ready: Grok Build.",
+  "start": {
+    "applied": true,
+    "seconds": 8
+  },
+  "models": {
+    "source": "account",
+    "count": 4
+  },
+  "conversationsListed": 0,
+  "changedModel": {
+    "from": "grok-4.5",
+    "to": "grok-4.6",
+    "sameSession": true,
+    "seconds": 10
+  },
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

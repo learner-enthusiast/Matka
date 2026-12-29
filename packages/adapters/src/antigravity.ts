@@ -11,6 +11,7 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
+import { linesLike } from "./models.ts";
 
 const common = renaming({
   ...{ conversationId: "session_id", hookEventName: "hook_event_name" },
@@ -74,6 +75,13 @@ export const antigravity: Adapter = {
     ...{ word: "agy", programs: [{ name: "agy" }], firstWins: true },
     directory: { folder: ".gemini" },
     resume: (sessionId) => ["--conversation", sessionId],
+    prompt: (text) => ["-i", ` ${text}`],
+    modes: { plan: ["--mode", "plan"] },
+    model: "--model",
+    models: {
+      ...{ source: "account", args: ["models"] },
+      read: linesLike(/^(\S+)\t(.+)$/u),
+    },
     shellMark: "ANTIGRAVITY_AGENT",
     // True for all but its shared server, which has to be asked for.
     ...{ hooksInherit: true, endsReplaced: false, named: "first_prompt" },

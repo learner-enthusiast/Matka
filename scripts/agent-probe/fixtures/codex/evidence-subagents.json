@@ -1,0 +1,102 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "childLineage": {
+      "rows": [
+        {
+          "label": "SessionStart",
+          "session": "s1"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "tool": "collaborationspawn_agent"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "tool": "collaborationspawn_agent",
+          "answer": {
+            "task_name": "/root/first"
+          }
+        },
+        {
+          "label": "SubagentStart",
+          "session": "s1",
+          "agent": "a2",
+          "type": "default"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "tool": "collaborationspawn_agent"
+        },
+        {
+          "label": "SubagentStop",
+          "session": "s1",
+          "agent": "a2",
+          "type": "default"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "tool": "collaborationspawn_agent",
+          "answer": {
+            "task_name": "/root/second"
+          }
+        },
+        {
+          "label": "SubagentStart",
+          "session": "s1",
+          "agent": "a3",
+          "type": "default"
+        },
+        {
+          "label": "Stop",
+          "session": "s1"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "agent": "a3",
+          "type": "default",
+          "tool": "Bash"
+        },
+        {
+          "label": "SessionEnd",
+          "session": "s1"
+        }
+      ],
+      "shown": {
+        "helpers": 0,
+        "unclear": 0,
+        "more": false,
+        "items": [
+          {
+            "id": "a1",
+            "kind": "default",
+            "state": "finished",
+            "tools": [],
+            "parent": null
+          },
+          {
+            "id": "a2",
+            "kind": "default",
+            "state": "working",
+            "tools": [
+              {
+                "category": "shell",
+                "count": 1
+              }
+            ],
+            "parent": null
+          }
+        ]
+      },
+      "review": []
+    }
+  }
+}

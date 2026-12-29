@@ -18,6 +18,13 @@ import {
   reportRequestSchema,
   reportResponseSchema,
 } from "./intervention.ts";
+import {
+  launchCommandSchema,
+  launchOfferRequestSchema,
+  launchOfferResponseSchema,
+  launchReportResponseSchema,
+  launchReportSchema,
+} from "./launch.ts";
 import { mcpScopeSchema } from "./mcp.ts";
 
 /**
@@ -52,6 +59,10 @@ export const linkCalls = {
     body: continueRunRequestSchema,
     result: continueRunResponseSchema,
   },
+  /** What may be started here. Only for a server that said it wants to know. */
+  offer: { body: launchOfferRequestSchema, result: launchOfferResponseSchema },
+  /** What became of a request to start, resume or stop an agent. */
+  launched: { body: launchReportSchema, result: launchReportResponseSchema },
 } as const;
 export type LinkCall = keyof typeof linkCalls;
 export type LinkBody<T extends LinkCall> = z.infer<
@@ -76,6 +87,8 @@ export const linkRequestSchema = z.discriminatedUnion("call", [
   call("report", linkCalls.report.body),
   call("end_run", linkCalls.end_run.body),
   call("continue_run", linkCalls.continue_run.body),
+  call("offer", linkCalls.offer.body),
+  call("launched", linkCalls.launched.body),
 ]);
 export type LinkRequest = z.infer<typeof linkRequestSchema>;
 
@@ -128,12 +141,25 @@ export const linkFrameSchema = z.union([
       /** Of this connection. Frames of any older one count for nothing. */
       generation: z.uuid(),
       deviceId: z.uuid(),
+      /** An older server would close the connection at an `offer`. */
+      launches: z.literal(true).optional(),
+      /** An older server would refuse a place that also takes commands. */
+      commands: z.literal(true).optional(),
+      /** An older server would refuse to know which subagent it was. */
+      subagents: z.literal(true).optional(),
     }),
     z.object({
       v,
       type: z.literal("command"),
       generation: z.uuid(),
       command: commandSchema,
+    }),
+    /** Only for a machine that offered it. */
+    z.object({
+      v,
+      type: z.literal("launch"),
+      generation: z.uuid(),
+      command: launchCommandSchema,
     }),
     /** Nobody can answer this question any more. */
     z.object({
@@ -168,6 +194,8 @@ export const COMMAND_DISPATCH_CHANNEL = "matka_dispatch";
 export const commandNoticeSchema = z.strictObject({
   deviceId: z.uuid(),
   commandId: z.uuid(),
+  /** Absent for answers to questions. */
+  kind: z.literal("launch").optional(),
 });
 export type CommandNotice = z.infer<typeof commandNoticeSchema>;
 export const readCommandNotice = (

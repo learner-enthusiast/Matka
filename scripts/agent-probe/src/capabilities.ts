@@ -10,6 +10,8 @@ export const capabilities = [
   ...["hooks", "subagents", "tool.failure"],
   ...["answer.permission", "answer.question", "answer.reply", "answer.prompt"],
   ...["output", "history.import"],
+  ...["start.remote", "resume.remote", "model.remote"],
+  ...["command.compact", "command.review", "command.side"],
 ] as const;
 
 const note = z.string().min(1);

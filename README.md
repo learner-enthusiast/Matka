@@ -65,6 +65,8 @@ On a paired machine, `matka share <session>` shows what would be sent, and `--ye
 
 ## Connect another agent
 
+`matka launch allow --folder <path>` shows what it means to start agents on this machine from the dashboard, and `--yes` allows it. You can choose the agent's model there, also while it runs. With `--sessions` you can pick up earlier conversations from a list. [Remote launch](docs/remote-launch.md) covers consent, each agent and limits, [native commands](docs/native-commands.md) what `/compact`, `/review` and `/btw` can do from elsewhere, and [subagents](docs/subagents.md) what you see of them.
+
 An agent such as Claude Code or Codex can follow your sessions through MCP, and answer or leave messages if you allow it. [Connected agents](docs/mcp/README.md) covers the Clerk settings, setup, permissions and limits. It is off until `MATKA_MCP_URL` is set.
 
 ## Sign in and pair a machine

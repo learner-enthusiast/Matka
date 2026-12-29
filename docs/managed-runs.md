@@ -2,6 +2,8 @@
 
 `matka run` starts Claude Code, Codex, Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI or Gemini CLI so that it goes on when you close the terminal or lose an SSH connection. It is optional. Agents that you start yourself work with Matka as before, and need none of this.
 
+A managed run can also be [started, resumed and stopped from elsewhere](remote-launch.md), if you allow that on the machine.
+
 It needs [tmux](https://github.com/tmux/tmux/wiki) 3.2 or later, which `npm install` [takes care of](#tmux). Tested with tmux 3.4 and 3.8a on Ubuntu, x64. macOS is untested, and Windows is not supported.
 
 ## Use
@@ -58,6 +60,7 @@ Antigravity CLI is resumed with its own `--conversation` and the full ID. It say
 
 Known limits:
 
+- While Codex's shared local server already runs for another terminal, a new `matka run codex` can stay "session not identified yet", because hooks there have the environment of the first terminal. Track the session by hand. A start [from elsewhere](remote-launch.md#each-agent) avoids this.
 - Codex tells nobody that a conversation is open in another terminal while it is idle. A second terminal then shows the same conversation, not a copy.
 - Codex runs the hooks of all terminals in one local server, with the environment of the first. Matka therefore recognises a resumed Codex session by its ID. If you use `/resume` in a Codex that you started without Matka while a managed one is running, the hook can name the managed run. Matka then tracks that session as part of it. Untrack it if you do not want that.
 - Codex reports the end of a session late, up to 30 minutes after you leave it. Until then it is listed as idle, and a daemon in a terminal does not give way by itself.

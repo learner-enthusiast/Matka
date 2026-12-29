@@ -26,6 +26,8 @@ export const MAX_CHANGES = 30;
 export const deviceNoticeSchema = z.discriminatedUnion("type", [
   /** An answer is ready, or a question closed. */
   z.strictObject({ type: z.literal("intervention"), id: z.uuid() }),
+  /** A request to start, resume or stop an agent is ready, or was closed. */
+  z.strictObject({ type: z.literal("launch"), id: z.uuid() }),
   /** The machine lost its access. */
   z.strictObject({ type: z.literal("revoked") }),
 ]);

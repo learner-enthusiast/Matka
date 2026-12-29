@@ -17,6 +17,7 @@ export type LogMetadata = {
   runId?: string | undefined;
   /** A question to a person. Random as well. */
   interventionId?: string | undefined;
+  launchId?: string | undefined;
   /** An agent that a person connected. Random as well. */
   connectionId?: string | undefined;
   /** One of the names of Matka's MCP tools. */
@@ -51,6 +52,7 @@ const rules: Record<keyof LogMetadata, (value: unknown) => boolean> = {
   requestId: uuid,
   runId: uuid,
   interventionId: uuid,
+  launchId: uuid,
   connectionId: uuid,
   tool: matches(/^[a-z_]{1,40}$/u),
   outcome: matches(/^[a-z_]{1,32}$/u),

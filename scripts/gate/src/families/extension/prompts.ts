@@ -154,6 +154,8 @@ const toolOf = (decision: Decision) => {
     return { tool: decision.action + "_input", args: {} };
   if (decision.kind === "question")
     return { tool: "reply_to_input", args: { answers: decision.answers } };
+  if (decision.kind === "command")
+    return { tool: "run_command", args: { command: decision.command } };
   return {
     tool: decision.kind === "reply" ? "reply_to_input" : "send_prompt",
     args: { text: decision.text },

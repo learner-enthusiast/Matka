@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvalAudit,
+  deviceCommands,
   deviceAuthRequests,
   deviceCredentials,
   devices,
@@ -43,11 +44,12 @@ const TABLES = [
   sessionMessageConsents,
   sessionMessages,
   mcpAudit,
+  deviceCommands,
 ] as const;
 
 describe("@matka/db schema package", () => {
-  it("exports twenty table definitions without opening a connection", async () => {
-    expect(TABLES).toHaveLength(20);
+  it("exports twenty-one table definitions without opening a connection", async () => {
+    expect(TABLES).toHaveLength(21);
     for (const table of TABLES) {
       expect(table).toBeDefined();
     }

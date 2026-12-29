@@ -1,6 +1,6 @@
 # Sharing sessions with the server
 
-A paired machine can send the metadata of single agent sessions to your Matka account. Sharing is off until you turn it on for one session that you already [track locally](local-monitoring.md). The server stores the events in PostgreSQL. No app shows them yet, and nobody can control a session remotely.
+A paired machine can send the metadata of single agent sessions to your Matka account. Sharing is off until you turn it on for one session that you already [track locally](local-monitoring.md). The server stores the events in PostgreSQL. The dashboard and the phone app show them. Controlling a session needs [another choice](remote-answers.md).
 
 ## Use it
 
@@ -14,11 +14,12 @@ matka unshare codex:0000000a
 
 In interactive mode, `/share` shows the same information and asks. Nothing is preselected. `/matka start` inside an agent starts local tracking only. `matka share` refuses to run in a shell that belongs to an agent. That prevents accidents, not a determined program running as you.
 
-| Sent                                                                                | Never sent                                              |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Agent, its session ID, times                                                        | Prompts, answers, transcripts                           |
-| Kind of event, hook name, status, order                                             | Commands, output, file names, paths, project names      |
-| Tool group: shell, read, edit, search, web, agent, mcp or other. Whether it failed¹ | Tool names, because MCP and plugin names can be private |
+| Sent                                                                                  | Never sent                                                     |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Agent, its session ID, times                                                          | Prompts, answers, transcripts                                  |
+| Kind of event, hook name, status, order                                               | Commands, output, file names, paths, project names             |
+| Tool group: shell, read, edit, search, web, agent, mcp or other. Whether it failed¹   | Tool names, because MCP and plugin names can be private        |
+| [Subagents](subagents.md): the ID and kind that the agent gave it, and who started it | What they were asked and answered, and names of your own kinds |
 
 ¹ Codex does not report failed tools. See [agent capabilities](agent-capabilities.md#events).
 

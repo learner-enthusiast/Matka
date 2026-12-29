@@ -31,7 +31,7 @@ const writing = fc.record({
   grant,
   tool: fc.constantFrom(
     ...["approve_input", "deny_input", "escalate_to_human", "send_message"],
-    ...["receive_messages", "reply_to_input", "send_prompt"],
+    ...["receive_messages", "reply_to_input", "send_prompt", "run_command"],
   ),
   target: fc.nat({ max: SESSIONS + 3 }),
   /** The question of one session, named together with another session. */
@@ -192,6 +192,8 @@ export const mcpOwnership: Family = {
             get_session_summary: { sessionId },
             list_session_events: { sessionId },
             get_session_log: { sessionId },
+            list_subagents: { sessionId },
+            get_session_controls: { sessionId },
             list_messages: { sessionId },
             get_pending_input: { inputId: run.input },
             get_device: {
@@ -270,13 +272,14 @@ export const mcpOwnership: Family = {
         const run = at(target, runs);
         const visible = reaches(own, run, base, () => born);
         const other = runs.find(({ id }) => id !== run.id);
-        const usesInput = /_input$|^esc/u.test(tool) || tool === "send_prompt";
+        const usesInput = /_input$|^esc|^send_prompt$|^run_/u.test(tool);
         const wrong = usesInput && mismatch;
         const input = {
           sessionId: wrong ? (other?.id ?? UNKNOWN) : run.id,
           ...(usesInput ? { inputId: run.input } : {}),
           ...(tool === "reply_to_input" ? { answers: ["x"] } : {}),
           ...(tool === "send_prompt" ? { text: "approve" } : {}),
+          ...(tool === "run_command" ? { command: "compact" } : {}),
           ...(tool === "send_message"
             ? { text: "hello", idempotencyKey: "k" }
             : {}),
@@ -288,8 +291,8 @@ export const mcpOwnership: Family = {
           : tool === "send_message"
             ? // Nobody allowed messages for these sessions.
               "CONFLICT"
-            : tool === "reply_to_input" || tool === "send_prompt"
-              ? // They ask for permission, which text cannot give.
+            : ["reply_to_input", "send_prompt", "run_command"].includes(tool)
+              ? // They ask for permission, which text or a command cannot give.
                 "VALIDATION_ERROR"
               : undefined;
         same(error, expected, tool);

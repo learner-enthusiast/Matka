@@ -3,17 +3,22 @@ import {
   controlActionSchema,
   observationSchema,
   startSourceSchema,
+  subagentIdSchema,
+  subagentKindSchema,
   type AgentKind,
   type HookName,
   type InterventionKind,
   type ControlAction,
   type LifecycleEvent,
+  type LaunchMode,
   type Observation,
   type SessionAgent,
   type ShownState,
+  type SubagentKind,
 } from "@matka/protocol";
 import { z } from "zod";
 import type { DescribeOptions, Interaction } from "./intervention.ts";
+import type { ModelList } from "./models.ts";
 
 export type Ignored =
   | "unknown_event"
@@ -87,6 +92,29 @@ export type Launch = {
   };
   /** Goes on with exactly this conversation. Never the latest, never a copy. */
   resume: (sessionId: string) => string[];
+  /**
+   * Starts it with a first message, as its own argument for that. The message
+   * follows a space, so that it is never read as an option or a command.
+   */
+  prompt: (text: string) => string[];
+  /**
+   * It runs no hook for a message that it was started with, only for typed
+   * ones. The first finished turn then shows that it got the message.
+   */
+  silentPrompt?: true;
+  /**
+   * For a new session that is started from elsewhere, where hooks have to name
+   * the run. Only set where they would not, since one server runs them for all
+   * terminals. A resumed session is known by its ID instead.
+   */
+  alone?: readonly string[];
+  /** Only modes that ask as often as the default, or do less. */
+  modes: Partial<Record<LaunchMode, readonly string[]>>;
+  /** The option that names a model for a start. */
+  model: string;
+  /** It then keeps that model for later sessions, and has no way not to. */
+  savesModel?: true;
+  models: ModelList;
   /**
    * Hooks have the environment of the terminal that started the agent. False
    * where one server runs them for all terminals, so that they prove nothing
@@ -267,8 +295,33 @@ export function toolEvent<
     type,
     tool,
     ...(payload.agent_id ? { subagent: true as const } : {}),
+    ...named("by", payload.agent_id),
   };
 }
+
+/** Something else than an ID says nothing about which one it was. */
+export function named(
+  key: "by" | "id" | "started",
+  id: unknown,
+): { by?: string; id?: string; started?: string } {
+  const { data } = subagentIdSchema.safeParse(id);
+  return data ? { [key]: data } : {};
+}
+/** The names of kinds that a person made can say what they work on. */
+function kindOf(type: unknown): { kind?: SubagentKind } {
+  if (typeof type !== "string" || !type) return {};
+  return { kind: subagentKindSchema.safeParse(type).data ?? "custom" };
+}
+export const subagentEvent = <
+  T extends "subagent.started" | "subagent.finished",
+>(
+  type: T,
+  payload: Payload,
+) => ({
+  type,
+  ...named("id", payload.agent_id),
+  ...kindOf(payload["agent_type"]),
+});
 
 /** The last folder name only. The daemon drops it unless asked to keep it. */
 function projectLabel(cwd: string | undefined) {

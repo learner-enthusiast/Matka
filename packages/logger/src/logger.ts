@@ -17,6 +17,7 @@ export type LogEvent =
   | "worker ready"
   | "run ended"
   | "run continued"
+  | "launch reported"
   | "intervention registered"
   | "intervention reported"
   | "messages retrieved"

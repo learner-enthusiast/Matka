@@ -372,3 +372,34 @@ test("stopping delivers quickly, or keeps the rest for later", async () => {
   expect(Date.now() - started).toBeLessThan(900);
   expect(outbox.totals().queued).toBe(1);
 });
+
+test("only a server that knows subagents hears which one it was", async () => {
+  const server = await scripted();
+  const account = credentials(server.origin);
+  share(account);
+  const body: RunEvent["event"] = {
+    ...{ type: "tool.finished", category: "agent", subagent: true },
+    ...{ by: "a1", started: "a2" },
+  };
+  const link = { open: true, refused: false, takesSubagents: false };
+  const uploader = begin(account, { link });
+  const sent = () =>
+    server.seen.flatMap(({ body: one }) =>
+      ingestRequestSchema.parse(one).events.map(({ event: item }) => item),
+    );
+  outbox.append("t1", event(body));
+  uploader.wake();
+  await vi.waitFor(() => {
+    expect(sent()).toHaveLength(2);
+  });
+  expect(sent()[1]).toEqual({
+    ...{ type: "tool.finished", category: "agent", subagent: true },
+  });
+  // The machine kept it all along, so nothing is lost for a newer server.
+  link.takesSubagents = true;
+  outbox.append("t1", event(body));
+  uploader.wake();
+  await vi.waitFor(() => {
+    expect(sent()[2]).toEqual(body);
+  });
+});

@@ -1,0 +1,30 @@
+{
+  "agent": "copilot",
+  "version": "GitHub Copilot CLI 1.0.114.",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [],
+  "ready": "Ready: Copilot CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 6
+  },
+  "models": {
+    "source": "version",
+    "count": 30
+  },
+  "conversationsListed": 1,
+  "changedModel": {
+    "from": "claude-sonnet-5.5",
+    "to": "gpt-6.2-sol",
+    "sameSession": true,
+    "seconds": 5
+  },
+  "modelsAsked": ["claude-sonnet-4.5", "claude-sonnet-5.5", "gpt-6.2-sol"],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

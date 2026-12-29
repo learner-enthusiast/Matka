@@ -1,0 +1,41 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Codex.",
+  "start": {
+    "applied": true,
+    "seconds": 2
+  },
+  "models": {
+    "source": "account",
+    "count": 12
+  },
+  "conversationsListed": 1,
+  "modelsAsked": ["gpt-5.5"],
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 2
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "its own conversation, tracked from then on",
+  "planMode": "not offered",
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

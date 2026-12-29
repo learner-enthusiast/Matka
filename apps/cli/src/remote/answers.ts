@@ -13,6 +13,7 @@ import {
   INTERVENTION_VERSION,
   MAX_OPEN_INTERVENTIONS,
   MAX_OPEN_PROMPTS,
+  remoteCommands,
   type AgentKind,
   type CancelReason,
   type Command,
@@ -22,6 +23,7 @@ import {
   type LinkClosed,
   type LinkStatus,
   type LocalResult,
+  type NativeCommandId,
   type Observation,
   type RemoteStatus,
   type SessionSelector,
@@ -74,6 +76,8 @@ const RETRY_MS = 500;
 const MAX_RETRY_MS = 15_000;
 /** Codex could not say this often in a row whether it read a message. */
 const MAX_UNKNOWN = 5;
+/** An agent reports the end of a turn shortly before it is idle. */
+const COMMAND_MS = 4_000;
 /** How long reports of closed questions go before the end of consent. */
 const REPORTS_FIRST_MS = 1_000;
 const MAX_REPORT_DELAY_MS = 30_000;
@@ -91,6 +95,8 @@ type Grant = {
   account: string;
   /** Its owner also allows messages that it did not ask for. */
   prompts: boolean;
+  /** And some of the agent's own commands. */
+  commands: boolean;
   offeredAt: number;
   passing: boolean;
   /** Something happened in the session, so it may take a message now. */
@@ -109,6 +115,8 @@ type Question = {
   used: boolean;
   /** Set once somebody used this place for a message. */
   message?: { text: string; n: number };
+  /** This place also takes commands. */
+  commands: boolean;
   answer: (decision: InterventionDecision | null) => void;
   answered: Promise<InterventionDecision | null>;
 };
@@ -124,6 +132,7 @@ const connectionOf = (
         ? "connecting"
         : "closed";
 
+const canRun = (agent: AgentKind) => remoteCommands[agent].length > 0;
 const isOffer = (kind: InterventionRequest["kind"]) =>
   kind === "reply" || kind === "prompt";
 
@@ -238,6 +247,7 @@ export class RemoteAnswers {
     return {
       ...{ ...session, remote: true },
       ...(grant.prompts ? { prompts: true } : {}),
+      ...(grant.commands ? { commands: true } : {}),
     };
   }
   status(): RemoteStatus {
@@ -256,8 +266,9 @@ export class RemoteAnswers {
     registry: SessionRegistry,
     selector: SessionSelector,
     destination: Destination,
-    prompts = false,
+    also: { prompts?: true | undefined; commands?: true | undefined } = {},
   ): Promise<Change> {
+    const { prompts = false } = also;
     if (!this.journal) throw new TrackingError("storage_failed");
     let account;
     try {
@@ -274,8 +285,12 @@ export class RemoteAnswers {
       throw new TrackingError("destination_changed");
     const before = this.shared(registry, selector);
     const extend = (known: Grant): Change => {
-      const changed = prompts && !known.prompts;
+      const commands = also.commands === true && canRun(known.agent);
+      const changed =
+        (prompts && !known.prompts) || (commands && !known.commands);
       known.prompts ||= prompts;
+      known.commands ||= commands;
+      if (changed) known.offeredAt = 0;
       this.offerPrompt(known);
       return { session: this.view(registry, selector), changed };
     };
@@ -299,6 +314,7 @@ export class RemoteAnswers {
       if (meanwhile) return extend(meanwhile);
       grant = {
         ...{ ...now, account: accountKey(account), prompts },
+        commands: also.commands === true && canRun(now.agent),
         ...{ offeredAt: 0, passing: false, wake: () => undefined },
       };
       this.grants.set(now.tracked, grant);
@@ -457,6 +473,7 @@ export class RemoteAnswers {
     const question: Question = {
       ...{ id, grant, kind: request.kind, answer, answered },
       ...{ registered: false, claimed: false, used: false },
+      commands: request.kind === "prompt" && request.commands !== undefined,
       registering: Promise.resolve(),
       deadline: Date.now() + waitMs,
       timer: setTimeout(() => {
@@ -576,6 +593,8 @@ export class RemoteAnswers {
     }
     if (verdict === "hold" && decision.kind === "prompt")
       this.hold(question, decision.text);
+    if (verdict === "hold" && decision.kind === "command")
+      void this.runCommand(question, decision.command);
     if (verdict !== "deliver") return;
     clearTimeout(question.timer);
     try {
@@ -611,6 +630,50 @@ export class RemoteAnswers {
     this.offerPrompt(grant);
     grant.wake();
     void this.passToCodex(grant);
+  }
+  /**
+   * Runs one of the agent's own commands now or not at all. Messages that came
+   * first go first, and one that the agent refused is never tried again.
+   */
+  private async runCommand(question: Question, command: NativeCommandId) {
+    const { id, grant } = question;
+    try {
+      this.journal?.hold(id);
+    } catch {
+      this.settle(id, "receiver_gone");
+      return;
+    }
+    this.report();
+    grant.offeredAt = 0;
+    this.offerPrompt(grant);
+    const until = Date.now() + COMMAND_MS;
+    while (this.book.has(id)) {
+      if (!grant.passing && !this.held(grant).length) {
+        grant.passing = true;
+        let begun = false;
+        const result = await this.codex
+          .command(grant.sessionId, command, () => {
+            begun = this.begin(question);
+            return begun;
+          })
+          .catch(() => "uncertain" as const);
+        grant.passing = false;
+        // Messages that came meanwhile.
+        void this.passToCodex(grant);
+        if (begun) {
+          this.finish(
+            id,
+            result === "unavailable"
+              ? { outcome: "closed", reason: "busy" }
+              : { outcome: result === "started" ? "handed_off" : "uncertain" },
+          );
+          return;
+        }
+      }
+      if (Date.now() > until || this.stopping.signal.aborted) break;
+      await delay(RETRY_MS, undefined, { ref: false });
+    }
+    this.settle(id, "busy");
   }
   private held(
     grant: Grant,
@@ -761,20 +824,31 @@ export class RemoteAnswers {
     )
       return;
     void this.passToCodex(grant);
+    const commands =
+      grant.commands && this.options.link?.takesCommands === true;
     const mine = [...this.questions.values()].filter(
       ({ grant: owner, kind }) => owner === grant && kind === "prompt",
     );
     if (
       mine.filter(({ message }) => message).length >= MAX_HELD ||
       mine.some(
-        ({ message, deadline }) =>
-          !message && deadline - Date.now() > REPLY_MS / 2,
+        (one) =>
+          !one.used &&
+          one.commands === commands &&
+          one.deadline - Date.now() > REPLY_MS / 2,
       )
     )
       return;
     grant.offeredAt = Date.now();
     try {
-      this.open(grant, { kind: "prompt" }, REPLY_MS);
+      this.open(
+        grant,
+        {
+          kind: "prompt",
+          ...(commands ? { commands: [...remoteCommands[grant.agent]] } : {}),
+        },
+        REPLY_MS,
+      );
     } catch {
       // Tried again soon.
     }

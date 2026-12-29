@@ -16,10 +16,12 @@ import {
 } from "./bench.ts";
 import { ClaudeHost, events, type ClaudeOptions } from "./claude-host.ts";
 import { cloudJourney } from "./cloud.ts";
-import { interfaceRun, type Terminal } from "./interface.ts";
+import { interfaceRun, Terminal } from "./interface.ts";
+import { lineage, understood } from "./lineage.ts";
 import { keptOutput, managedRun } from "./managed.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type ModelRequest, type Step } from "./model.ts";
+import { firstTime, remoteJourney } from "./remote.ts";
 import { keptFiles, resumeRun } from "./resume.ts";
 
 /** Answers what the agent asks at its first start, as a person would. */
@@ -78,6 +80,27 @@ function script({ marker, prompt, results, tools }: ModelRequest): Step {
         tool: tools.includes("Agent") ? "Agent" : "Task",
         input: {
           description: "Lab child",
+          prompt: "LAB:child",
+          subagent_type: "general-purpose",
+        },
+      });
+    // Two children, of which the first has one of its own.
+    case "family":
+      return results < 2
+        ? {
+            tool: tools.includes("Agent") ? "Agent" : "Task",
+            input: {
+              description: "Lab child",
+              prompt: results ? "LAB:child" : "LAB:parent",
+              subagent_type: "general-purpose",
+            },
+          }
+        : { text: "done" };
+    case "parent":
+      return once({
+        tool: tools.includes("Agent") ? "Agent" : "Task",
+        input: {
+          description: "Lab grandchild",
           prompt: "LAB:child",
           subagent_type: "general-purpose",
         },
@@ -405,6 +428,24 @@ await runLab(
       });
     },
     /** Needs the server that lab/launch.ts bridges for the cloud lab. */
+    /** Started, resumed and stopped by the server outside. */
+    async slowCloudRemote() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      writeFileSync(
+        join(matka.home, ".claude.json"),
+        JSON.stringify({ hasCompletedOnboarding: true }),
+      );
+      return remoteJourney({
+        ...{ bench, matka },
+        first: () =>
+          firstTime({
+            ...{ bench, matka, command: "claude", settleIn: claudeSettlesIn },
+            ...{ prompt: "LAB:plain", reply: /[●⏺] ok/u, quit: "/exit" },
+            kept: keptFiles(join(matka.home, ".claude/projects")),
+          }),
+      });
+    },
     async slowCloudSharesOnlyA() {
       const bench = new Bench();
       const matka = new Matka(bench, "claude");
@@ -687,6 +728,70 @@ await runLab(
           label,
           insideSubagent: typeof payload?.["agent_id"] === "string",
         })),
+      };
+    },
+    async childLineage() {
+      const bench = new Bench();
+      const claude = new Claude(bench);
+      await claude.turn("LAB:family");
+      await sleep(3_000);
+      await finish(claude);
+      return {
+        rows: lineage(bench.hooks()) as unknown as Json,
+        shown: understood("claude_code", bench.hooks()),
+      };
+    },
+    /**
+     * The real /btw, typed by a person in Claude's own interface while a turn
+     * runs. Needs tmux, on the PATH or in LAB_TMUX.
+     */
+    async slowSideQuestion() {
+      const bench = new Bench();
+      const matka = managed(bench);
+      writeFileSync(
+        join(matka.home, ".claude.json"),
+        JSON.stringify({ hasCompletedOnboarding: true }),
+      );
+      const settings = join(bench.root, "side.json");
+      const events = ["UserPromptSubmit", "SubagentStart", "SubagentStop"];
+      writeFileSync(
+        settings,
+        JSON.stringify({
+          hooks: Object.fromEntries(
+            [...events, "PreToolUse", "PostToolUse", "Stop"].map((event) => {
+              const [command, ...args] = bench.hook(event);
+              return [event, [{ hooks: [{ type: "command", command, args }] }]];
+            }),
+          ),
+        }),
+      );
+      const terminal = new Terminal(matka, bench.project, "side");
+      terminal.open();
+      terminal.type(`claude --settings ${settings}`);
+      terminal.key("Enter");
+      await claudeSettlesIn(terminal);
+      const say = async (text: string) => {
+        terminal.type(text);
+        await sleep(800);
+        terminal.key("Enter");
+      };
+      await say("LAB:plain");
+      await terminal.shows(/[●⏺] ok/u);
+      await sleep(1_500);
+      const before = bench.hooks().length;
+      const calls = model.requests.length;
+      await say("/btw LAB:say_side");
+      await sleep(5_000);
+      const screen = terminal.screen();
+      terminal.key("Escape");
+      await sleep(1_500);
+      terminal.vanish();
+      return {
+        hooksBefore: before,
+        shown: understood("claude_code", bench.hooks()),
+        rows: lineage(bench.hooks().slice(before)) as unknown as Json,
+        modelCalls: model.requests.length - calls,
+        answerShown: /MARK-side/u.test(screen),
       };
     },
     async twoSessionsOneDirectory() {

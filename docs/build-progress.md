@@ -290,3 +290,18 @@ Prompts 2 to 5 of the same plan, built on 2026-12-28. The full report is in [mor
 - **Migration `0002_more_agents.sql` has still not run on the owner's database.** The new agents can be shared only after that.
 - A campaign of its own covers all seven agents, and thousands of real processes of Copilot CLI and Gemini CLI ran with a scripted model. What broke is in the [journal](testing/failure-journal.md#five-more-agents-used-like-a-person-would-2026-12-28).
 - The large campaigns of E19 were not repeated. Nothing was committed, pushed, published or deployed.
+
+## RA01–RA06 · Remote agents
+
+Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 on top of session resume and the seven agents. The report is in [remote agents](verification/remote-agents.md).
+
+- **Prompt 0, baseline:** all checks passed before the first change. Reused: the daemon's one connection, managed runs, one run for each conversation, and the path of an answer for commands. Missing were a consent for starting agents and a durable record of requests.
+- **RA01 and RA02:** start, resume and stop for all seven agents, each with the real program. See [remote launch](remote-launch.md).
+- **RA03:** `/compact` and `/review` of Codex. `/btw` stays in the terminal for every agent, because none offers a way to it from outside. See [native commands](native-commands.md).
+- **RA04:** subagents of Claude Code, Codex and Copilot CLI, only as far as the agent names them. See [subagents](subagents.md).
+- **Models and earlier sessions:** a model can be chosen for a start and changed in a running session, from what each agent offers on that machine. Earlier sessions are listed if the owner allows it. Both on the dashboard and the phone.
+- **RA05:** dashboard, phone app and eight MCP tools with four new scopes that nobody has by default. The desktop app has no such pages.
+- **Migration `0003_device_commands.sql`:** approved by the owner before it was written. One new table, nothing to fill in, nothing that can collide. **It ran only on disposable databases, not on the owner's.**
+- tmux 3.8a was installed for the owner's user at their request. No dependency was added.
+- **Models:** Grok Build, Cursor CLI and Antigravity CLI used the owner's sign-in with a few one-line prompts. The other four used a scripted model.
+- **Open:** `matka run codex` beside another Codex can still stay unidentified. Nothing was published or deployed.

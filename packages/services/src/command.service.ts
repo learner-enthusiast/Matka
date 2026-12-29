@@ -59,16 +59,24 @@ export class CommandService {
 
   /** Committed commands whose machine has not confirmed them. */
   async undelivered(limit = 1_000): Promise<CommandNotice[]> {
-    const rows = await models.listUndelivered(
-      this.db,
-      { olderThanSeconds: RELAY_AFTER_SECONDS },
-      limit,
-    );
-    return rows.map(({ deviceId, id }) => ({ deviceId, commandId: id }));
+    const old = { olderThanSeconds: RELAY_AFTER_SECONDS };
+    const [answers, launches] = await Promise.all([
+      models.listUndelivered(this.db, old, limit),
+      models.listUndeliveredLaunches(this.db, old, limit),
+    ]);
+    return [
+      ...answers.map(({ deviceId, id }) => ({ deviceId, commandId: id })),
+      ...launches.map(({ deviceId, id }) => ({
+        ...{ deviceId, commandId: id, kind: "launch" as const },
+      })),
+    ];
   }
 
   /** Asked right before a delivery, which may have happened long ago. */
-  isUndelivered({ deviceId, commandId }: CommandNotice): Promise<boolean> {
-    return models.isUndelivered(this.db, { deviceId, id: commandId });
+  isUndelivered(notice: CommandNotice): Promise<boolean> {
+    const { deviceId, commandId: id, kind } = notice;
+    return kind === "launch"
+      ? models.isUndeliveredLaunch(this.db, { deviceId, id })
+      : models.isUndelivered(this.db, { deviceId, id });
   }
 }

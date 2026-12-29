@@ -31,6 +31,8 @@ import { createApi } from "../auth/api.ts";
 import { Renewal } from "../auth/renewal.ts";
 import { linkApi } from "../link/api.ts";
 import { DeviceLink, type LinkTimings } from "../link/connection.ts";
+import { Launches, type LaunchOptions } from "../launch/service.ts";
+import { removePolicy } from "../launch/policy.ts";
 import { RemoteAnswers, type RemoteOptions } from "../remote/answers.ts";
 import { TerminalLogs, type LogOptions } from "../logs/service.ts";
 import { Runs, type Conversation } from "../runtime/runs.ts";
@@ -64,6 +66,7 @@ export type DaemonOptions = {
   sharing?: Partial<SharingOptions>;
   remote?: RemoteOptions;
   logs?: LogOptions;
+  launch?: LaunchOptions;
   /** False when a test stands in for the server, so nothing is connected. */
   link?: LinkTimings | false;
   /** How often to look whether the credential ends soon. */
@@ -94,6 +97,9 @@ type Parts = {
   runs: Runs | undefined;
   logs: TerminalLogs;
   link: DeviceLink;
+  /** Starts agents for the paired account. Needs the runs. */
+  launches: () => Launches | undefined;
+  home: string;
   feed: ActivityFeed;
   /** The event that the registry stored last, if any. */
   takeEvent: () =>
@@ -281,6 +287,7 @@ function handler(parts: Parts) {
         if (!(error instanceof TrackingError)) throw error;
       }
     }
+    parts.launches()?.seen(observation);
   };
   const conversationOf = (observation: Observation): Conversation => {
     const { agent, sessionId, profile } = observation;
@@ -338,6 +345,7 @@ function handler(parts: Parts) {
   const closeAbandoned = () => {
     for (const session of runs?.takeAbandoned() ?? []) close(session);
     closeGone();
+    parts.launches()?.settle();
   };
   const handle = async (
     request: LocalRequest,
@@ -397,7 +405,7 @@ function handler(parts: Parts) {
         if (!permission && !question) throw new TrackingError("unavailable");
         return remote.enable(
           ...([registry, request.selector, request.destination] as const),
-          request.prompts,
+          { prompts: request.prompts, commands: request.commands },
         );
       }
       case "unremote":
@@ -419,12 +427,22 @@ function handler(parts: Parts) {
         return {};
       }
       case "withdraw":
+        // Before anything else, so that nothing more is started.
+        await removePolicy(parts.home);
+        await parts.launches()?.refresh();
         remote.withdraw();
         logs.withdrawAll();
         return sharing.withdraw();
       case "paired":
         await link.refresh();
         return {};
+      case "launching":
+        return (
+          (await parts.launches()?.refresh()) ?? {
+            state: "storage",
+            running: 0,
+          }
+        );
       case "expect":
         return expect(request);
       case "status":
@@ -478,7 +496,11 @@ function handler(parts: Parts) {
         return registry.events(request.selector, request.limit);
     }
   };
-  return { handle, closeAbandoned, questions };
+  const isAnnounced = (one: Pick<Conversation, keyof Conversation>) => {
+    const found = expected.get(expectedKey(one));
+    return found !== undefined && found.until >= Date.now();
+  };
+  return { handle, closeAbandoned, questions, isAnnounced };
 }
 type Handle = ReturnType<typeof handler>["handle"];
 
@@ -549,9 +571,12 @@ function serve(socket: Socket, handle: Handle, idleMs: number) {
     try {
       for (const frame of decoder.push(chunk)) {
         frames++;
+        // It limits how long the other side is silent, not how long this one
+        // works. The other side stops waiting when it wants to.
         clearTimeout(deadline);
-        deadline = setTimeout(expire, idleMs);
-        const accepted = respond(await answer(frame, handle, hold));
+        const response = await answer(frame, handle, hold);
+        if (!held && !socket.destroyed) deadline = setTimeout(expire, idleMs);
+        const accepted = respond(response);
         if (held) {
           socket.end();
           return;
@@ -702,6 +727,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   let logs: TerminalLogs | undefined;
   let link: DeviceLink | undefined;
   let renewal: Renewal | undefined;
+  let launches: Launches | undefined;
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
@@ -789,7 +815,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     answers.connect(registry);
     parts = handler({
       ...{ registry, sharing: share, remote: answers, runs },
-      ...{ logs: terminal, link },
+      ...{ logs: terminal, link, home: options.home },
+      launches: () => launches,
       feed,
       takeEvent: () => {
         const event = latest;
@@ -800,6 +827,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       projectNames: options.keepProjectNames ?? false,
       stop,
     });
+    if (runs)
+      launches = new Launches(options.home, {
+        ...{ credentials, link, runs, registry },
+        ...{ sharing: share, answers, isExpected: parts.isAnnounced },
+        options: options.launch,
+      });
   });
   server.on("error", () => undefined);
   // Whatever sessions there are. It stays until this daemon stops.
@@ -845,6 +878,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     const flushMs = reason === "displaced" ? 0 : FLUSH_MS;
     await Promise.all([remote?.stop(flushMs), sharing?.stop(flushMs)]);
     parts.questions.stop();
+    await launches?.stop();
     logs?.stop();
     renewal?.stop();
     link?.stop();

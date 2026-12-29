@@ -1,0 +1,45 @@
+{
+  "agent": "copilot",
+  "version": "GitHub Copilot CLI 1.0.114.",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Copilot CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 5
+  },
+  "models": {
+    "source": "version",
+    "count": 30
+  },
+  "conversationsListed": 1,
+  "modelsAsked": ["claude-sonnet-4.5"],
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 4
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "its own conversation, tracked from then on",
+  "planMode": [
+    "← open sidebar · Plan · Manual Approval · / commands · ? help · tab next tab                         claude-sonnet-4.5"
+  ],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

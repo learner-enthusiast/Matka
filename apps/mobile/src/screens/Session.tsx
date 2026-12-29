@@ -26,7 +26,9 @@ import { useScreenResource } from "../lib/live";
 import { Timeline } from "../lib/timeline";
 import { Button, Heading, Muted, Problem, useNow } from "../ui";
 import { QuestionRow } from "./Inbox";
+import { LaunchControls } from "./Launch";
 import { Steer } from "./Steer";
+import { Subagents } from "./Subagents";
 
 export function SessionScreen({ id }: { id: string }) {
   const { api } = useAccount();
@@ -106,6 +108,7 @@ export function SessionScreen({ id }: { id: string }) {
           {data ? (
             <>
               <Facts session={data} />
+              <LaunchControls session={data} />
               {data.tracking === "active" ? (
                 <>
                   <Open sessionId={id} session={data} />
@@ -119,6 +122,7 @@ export function SessionScreen({ id }: { id: string }) {
                   router.push(`/output/${id}`);
                 }}
               />
+              <Subagents session={data} />
               <Earlier id={id} />
               <View className="gap-1">
                 <Heading>Events</Heading>

@@ -1,0 +1,32 @@
+{
+  "agent": "cursor",
+  "version": "2026.12.15-99da7c2",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [
+    ".cursor/cli-config.json: .model.modelId",
+    ".cursor/cli-config.json: .model.displayModelId"
+  ],
+  "ready": "Ready: Cursor CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 5
+  },
+  "models": {
+    "source": "account",
+    "count": 11
+  },
+  "conversationsListed": 0,
+  "changedModel": {
+    "from": "composer-2.5",
+    "to": "grok-4.7-low",
+    "sameSession": true,
+    "seconds": 6
+  },
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

@@ -2,6 +2,7 @@ import type {
   DeviceAuthService,
   DeviceService,
   InterventionService,
+  LaunchService,
   McpConnectionService,
   MessageService,
   Principal,
@@ -12,7 +13,10 @@ import type {
 export interface HumanServices {
   deviceAuth: Pick<DeviceAuthService, "lookup" | "decide">;
   devices: Pick<DeviceService, "list" | "revoke">;
-  sessions: Pick<SessionService, "list" | "get" | "events" | "activity">;
+  sessions: Pick<
+    SessionService,
+    "list" | "get" | "events" | "activity" | "subagents"
+  >;
   terminal: Pick<
     TerminalService,
     "read" | "settings" | "setSettings" | "remove"
@@ -23,6 +27,10 @@ export interface HumanServices {
     "list" | "create" | "update" | "revoke" | "audit"
   >;
   messages: Pick<MessageService, "list" | "consent" | "setConsent">;
+  launches: Pick<
+    LaunchService,
+    "targets" | "controls" | "list" | "get" | "request" | "cancel"
+  >;
   /** False once this user has tried too many human codes. */
   allowCodeAttempt(userId: string): boolean;
 }

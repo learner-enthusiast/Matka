@@ -115,6 +115,15 @@ Added by migration `0001` for [MCP](mcp/README.md), without changing anything ab
 - `session_messages`: the mailbox of a run. `retrieved` means fetched, not read or done.
 - `mcp_audit`: append-only record of changes and refusals, without text or tokens.
 
+### 21 `device_commands`
+
+Added by migration `0003` for [starting agents from elsewhere](remote-launch.md), without changing anything above. One row for each request to start, resume or stop an agent on a machine, and what became of it.
+
+- `idempotency_key` is unique for an owner and a machine. `request_digest` tells a repetition from a conflict.
+- `request` can hold the first message. It becomes null once the machine has the request or never will.
+- `session_id` is the run that the agent's own hook named. `connection_id` is set when a connected agent asked.
+- States are text with a check, not an enum, so the table can be dropped by itself: `DROP TABLE device_commands;` and the line of `0003` in `drizzle.__drizzle_migrations`.
+
 ## ER diagram
 
 ```mermaid
@@ -149,6 +158,9 @@ erDiagram
   sessions ||--o| session_message_consents : allows
   sessions ||--o{ session_messages : mailbox
   mcp_connections ||--o{ session_messages : sends
+  devices ||--o{ device_commands : receives
+  mcp_connections ||--o{ device_commands : requests
+  sessions ||--o{ device_commands : results
   mcp_connections ||--o{ mcp_audit : record
 ```
 

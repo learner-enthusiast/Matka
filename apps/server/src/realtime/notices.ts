@@ -39,7 +39,7 @@ export function listenToOthers(
         const notice = readCommandNotice(payload);
         if (notice)
           signals.devices.emit(notice.deviceId, {
-            ...{ type: "intervention", id: notice.commandId },
+            ...{ type: notice.kind ?? "intervention", id: notice.commandId },
           });
       },
     }),

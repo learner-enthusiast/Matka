@@ -62,7 +62,33 @@ export const sequenceSchema = z
 
 const word = (max: number) =>
   z.string().regex(new RegExp(`^[A-Za-z0-9_.-]{1,${String(max)}}$`, "u"));
-const subagent = { subagent: z.literal(true).optional() };
+/** The agent's own ID of a subagent. Only unique within its session. */
+export const subagentIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u);
+const subagent = {
+  subagent: z.literal(true).optional(),
+  /** Which one it was. */
+  by: subagentIdSchema.optional(),
+};
+/** Kinds that agents bring along. The names of a person's own are private. */
+export const subagentKindSchema = z.enum([
+  ...["general-purpose", "Explore", "Plan", "default", "worker", "explorer"],
+  ...["explore", "task", "code-review", "research", "custom"],
+] as const);
+export type SubagentKind = z.infer<typeof subagentKindSchema>;
+export const subagentStarted = z.strictObject({
+  type: z.literal("subagent.started"),
+  id: subagentIdSchema.optional(),
+  kind: subagentKindSchema.optional(),
+  /** The agent said that the session itself started it. */
+  parent: z.literal("root").optional(),
+});
+export const subagentFinished = z.strictObject({
+  type: z.literal("subagent.finished"),
+  id: subagentIdSchema.optional(),
+  kind: subagentKindSchema.optional(),
+  /** The agent's own helper, for example for a side question. */
+  helper: z.literal(true).optional(),
+});
 
 export const startSourceSchema = z.enum([
   ...["startup", "resume", "clear", "compact", "fork"],
@@ -96,6 +122,8 @@ export const lifecycleEventSchema = z.discriminatedUnion("type", [
     type: z.literal("tool.finished"),
     tool: word(64),
     failed: z.literal(true).optional(),
+    /** The subagent that this call started. */
+    started: subagentIdSchema.optional(),
     ...subagent,
   }),
   z.strictObject({
@@ -105,8 +133,8 @@ export const lifecycleEventSchema = z.discriminatedUnion("type", [
   }),
   /** Allowed in the terminal, so the agent goes on. Few agents tell. */
   z.strictObject({ type: z.literal("permission.answered") }),
-  z.strictObject({ type: z.literal("subagent.started") }),
-  z.strictObject({ type: z.literal("subagent.finished") }),
+  subagentStarted,
+  subagentFinished,
   z.strictObject({ type: z.literal("turn.completed") }),
   z.strictObject({ type: z.literal("turn.failed") }),
   z.strictObject({ type: z.literal("turn.interrupted") }),
@@ -165,6 +193,8 @@ export const sessionViewSchema = z.strictObject({
   remote: z.literal(true).optional(),
   /** Set when it can also be sent messages that it did not ask for. */
   prompts: z.literal(true).optional(),
+  /** Set when some of its own commands can be run from there, too. */
+  commands: z.literal(true).optional(),
   /** Set when Matka started the agent and its own hook proved which run. */
   managed: z
     .strictObject({
@@ -329,6 +359,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     destination: destinationSchema,
     /** Also takes messages that the session did not ask for. */
     prompts: z.literal(true).optional(),
+    /** Also runs some of its own commands. Needs `prompts`. */
+    commands: z.literal(true).optional(),
   }),
   z.strictObject({
     ...envelope,
@@ -356,6 +388,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
   }),
   /** Stops all sharing and deletes everything not yet sent. */
   z.strictObject({ ...envelope, type: z.literal("withdraw") }),
+  /** What may be started from elsewhere has changed. Reads it again. */
+  z.strictObject({ ...envelope, type: z.literal("launching") }),
   /** This machine was just paired, so the daemon can connect. */
   z.strictObject({ ...envelope, type: z.literal("paired") }),
   z.strictObject({ ...envelope, type: z.literal("status") }),
@@ -496,6 +530,17 @@ export const logStatusSchema = z.strictObject({
 export type LogStatus = z.infer<typeof logStatusSchema>;
 export type RemoteStatus = z.infer<typeof remoteStatusSchema>;
 
+export const launchingSchema = z.strictObject({
+  /**
+   * `off`: nothing may be started. `waiting`: the server does not know yet, or
+   * is too old for it. `storage`: Matka's own record cannot be used.
+   */
+  state: z.enum(["off", "waiting", "offered", "storage"]),
+  /** Agents that run because of a request from elsewhere. */
+  running: z.int().nonnegative(),
+});
+export type Launching = z.infer<typeof launchingSchema>;
+
 export const localResults = {
   observe: z.strictObject({
     /** For the agent, from someone its owner allowed to send it. */
@@ -527,6 +572,7 @@ export const localResults = {
   upload: z.strictObject({ changed: z.boolean() }),
   unupload: z.strictObject({ changed: z.boolean() }),
   withdraw: z.strictObject({ runs: z.int().nonnegative() }),
+  launching: launchingSchema,
   paired: z.strictObject({}),
   expect: z.strictObject({ tracked: z.boolean() }),
   status: z.strictObject({

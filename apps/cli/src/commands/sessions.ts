@@ -93,7 +93,7 @@ const trackingWords = ({ tracking }: SessionView) =>
     ? `${tracking.active ? "" : "was "}tracked, ${String(tracking.events)} ${tracking.events === 1 ? "event" : "events"}`
     : "not tracked";
 
-const sharingWords = ({ sharing, remote, prompts }: SessionView) =>
+const sharingWords = ({ sharing, remote, prompts, commands }: SessionView) =>
   sharing
     ? [
         {
@@ -102,7 +102,13 @@ const sharingWords = ({ sharing, remote, prompts }: SessionView) =>
           blocked: "sharing refused by the server",
         }[sharing.state],
         ...(remote
-          ? [prompts ? "remote answers and messages on" : "remote answers on"]
+          ? [
+              commands
+                ? "remote answers, messages and commands on"
+                : prompts
+                  ? "remote answers and messages on"
+                  : "remote answers on",
+            ]
           : []),
       ]
     : [];
@@ -170,7 +176,7 @@ export const usages: Record<Kind, string> = {
   events: "events <session>",
   share: "share <session> [--yes]",
   unshare: "unshare <session>",
-  remote: "remote <session> [--prompts] [--yes]",
+  remote: "remote <session> [--prompts [--commands]] [--yes]",
   unremote: "unremote <session>",
 };
 

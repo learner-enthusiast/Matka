@@ -1,0 +1,204 @@
+{
+  "agent": "claude",
+  "version": "2.1.358 (Claude Code)",
+  "platform": "linux-x64",
+  "environment": "isolated",
+  "results": {
+    "childLineage": {
+      "rows": [
+        {
+          "label": "SessionStart",
+          "session": "s1"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "tool": "Agent"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "tool": "Agent",
+          "answer": {
+            "agentId": "a0000000000000001"
+          }
+        },
+        {
+          "label": "SubagentStart",
+          "session": "s1",
+          "agent": "a2",
+          "type": "general-purpose"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "tool": "Agent"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "agent": "a2",
+          "type": "general-purpose",
+          "tool": "Agent"
+        },
+        {
+          "label": "SubagentStart",
+          "session": "s1",
+          "agent": "a3",
+          "type": "general-purpose"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "tool": "Agent",
+          "answer": {
+            "agentId": "a3"
+          }
+        },
+        {
+          "label": "SubagentStart",
+          "session": "s1",
+          "agent": "a4",
+          "type": "general-purpose"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "agent": "a3",
+          "type": "general-purpose",
+          "tool": "Bash"
+        },
+        {
+          "label": "PreToolUse",
+          "session": "s1",
+          "agent": "a4",
+          "type": "general-purpose",
+          "tool": "Bash"
+        },
+        {
+          "label": "Stop",
+          "session": "s1"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "agent": "a3",
+          "type": "general-purpose",
+          "tool": "Bash",
+          "answer": {}
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "agent": "a4",
+          "type": "general-purpose",
+          "tool": "Bash",
+          "answer": {}
+        },
+        {
+          "label": "SubagentStop",
+          "session": "s1",
+          "agent": "a3",
+          "type": "general-purpose"
+        },
+        {
+          "label": "SubagentStop",
+          "session": "s1",
+          "agent": "a4",
+          "type": "general-purpose"
+        },
+        {
+          "label": "PostToolUse",
+          "session": "s1",
+          "agent": "a2",
+          "type": "general-purpose",
+          "tool": "Agent",
+          "answer": {
+            "agentId": "a4",
+            "agentType": "general-purpose"
+          }
+        },
+        {
+          "label": "Stop",
+          "session": "s1"
+        },
+        {
+          "label": "SubagentStop",
+          "session": "s1",
+          "agent": "a2",
+          "type": "general-purpose"
+        },
+        {
+          "label": "Stop",
+          "session": "s1"
+        },
+        {
+          "label": "SessionEnd",
+          "session": "s1"
+        }
+      ],
+      "shown": {
+        "helpers": 0,
+        "unclear": 0,
+        "more": false,
+        "items": [
+          {
+            "id": "a1",
+            "kind": "general-purpose",
+            "state": "finished",
+            "tools": [
+              {
+                "category": "agent",
+                "count": 1
+              }
+            ],
+            "parent": "root"
+          },
+          {
+            "id": "a2",
+            "kind": "general-purpose",
+            "state": "finished",
+            "tools": [
+              {
+                "category": "shell",
+                "count": 1
+              }
+            ],
+            "parent": "root"
+          },
+          {
+            "id": "a3",
+            "kind": "general-purpose",
+            "state": "finished",
+            "tools": [
+              {
+                "category": "shell",
+                "count": 1
+              }
+            ],
+            "parent": "a1"
+          }
+        ]
+      }
+    },
+    "slowSideQuestion": {
+      "hooksBefore": 2,
+      "shown": {
+        "helpers": 1,
+        "unclear": 0,
+        "more": false,
+        "items": []
+      },
+      "rows": [
+        {
+          "label": "SubagentStop",
+          "session": "s1",
+          "agent": "a2",
+          "type": ""
+        }
+      ],
+      "modelCalls": 1,
+      "answerShown": true
+    }
+  }
+}

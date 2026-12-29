@@ -20,7 +20,7 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 - Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
 - `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer or a message that was given under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
 - Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a field for prompts, commands, output, paths or transcripts to events. Only a question of a session with remote answers may carry what it asks about.
-- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked. `matka run` and `matka resume` are such a choice, once the agent's own hook has confirmed the session. A conversation keeps one run: after a resumption it goes on there, with `tracking.resumed` first. That never brings back remote answers, messages or terminal upload.
+- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked. `matka run` and `matka resume` are such a choice, and so is `matka launch allow` for what is started under it, once the agent's own hook has confirmed the session. A conversation keeps one run: after a resumption it goes on there, with `tracking.resumed` first. That never brings back remote answers, messages or terminal upload.
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 
@@ -60,17 +60,25 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Sharing with the server
 
 - Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.
-- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. It does not turn on remote answers.
+- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. For sessions that are started from elsewhere, `matka launch allow` is that choice. It does not turn on remote answers.
 - Change what is sent only in packages/protocol/src/v1/ingestion.ts. When you do, also change what `matka share` shows, and the table in the document. Never add free text, tool names or paths.
 - Give an event its sequence only in the transaction that stores it. Delete it only after the server confirmed it, or when consent ends. If one is lost, end the run.
 - Never put a token in the outbox, a log or an error. Never upload from `matka hook`.
 - After changes to hooks, the outbox or ingestion, run the live lab for both agents.
 
+## Starting agents from elsewhere
+
+- Read [remote launch](docs/remote-launch.md) before you change `apps/cli/src/launch`, `launch.service.ts` or the launch contract, [native commands](docs/native-commands.md) before you offer another command, and [subagents](docs/subagents.md) before you change who started whom.
+- Only the owner allows it, on the machine, for named folders. A request is data: never add a field for a path, an argument, an environment variable, a program or a mode that asks less often.
+- Write a request down before you act, and the run before you start it. Never start one again after a crash or without a clear result.
+- Say `running` only after the agent's own hook named the session.
+- Offer an agent, a command or a tree only with evidence of the live lab for it. Never replace a missing command with a prompt, a second session or keys. Never guess who started a subagent.
+
 ## Remote answers
 
 - Read [remote answers](docs/remote-answers.md) before you change `apps/cli/src/remote`, interventions, the device socket or the live connection of pages.
 - Each needs its own choice for one shared session, never made by an agent, setup or login. If anything is missing, late or broken, let the agent ask by itself.
-- Use only channels that the live lab proved for that agent. Never type into a terminal, start a session, weaken an approval policy or repeat an unclear delivery.
+- Use only channels that the live lab proved for that agent. Never type into a terminal, weaken an approval policy or repeat an unclear delivery. An answer or a message never starts a session. Only [a request to start one](docs/remote-launch.md) does.
 - Announce every change with `publish()` in its transaction. Signals carry only IDs, and every read checks the rights again.
 - Show terminal output as text only, never as HTML, and never use it to guess what an agent does.
 - Offer approval only when the person sees everything. Store an answer before anyone hears of it. The first one wins.

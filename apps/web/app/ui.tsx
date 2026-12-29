@@ -108,6 +108,53 @@ export function Select({
   );
 }
 
+/** One line of text that names something, so nothing corrects or completes it. */
+export function TextField({
+  label,
+  value,
+  max,
+  error = "",
+  help,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  max: number;
+  error?: string;
+  help: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="block text-body text-muted-foreground">
+        {label}
+      </label>
+      <input
+        id={id}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={max}
+        aria-invalid={error !== ""}
+        aria-describedby={id + "help"}
+        className="mt-1 block min-h-10 w-full rounded-field border border-border bg-input px-3 text-body text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        value={value}
+        onChange={(event) => {
+          onChange(event.currentTarget.value);
+        }}
+      />
+      <p
+        id={id + "help"}
+        className="mt-1 text-body leading-5 text-muted-foreground"
+      >
+        {error && <strong className="text-foreground">{error} </strong>}
+        {help}
+      </p>
+    </div>
+  );
+}
+
 /** Lets relative times move on without reading anything again. */
 export function useNow(intervalMs = 10_000): number {
   const [now, setNow] = useState(() => Date.now());

@@ -136,6 +136,10 @@ export function questionChange(
       : []),
   ];
 }
+/** Only for the pages of its owner. The machine is told apart from that. */
+export const launchChange = (userId: string, id: string): Change => ({
+  ...{ to: "user", userId, signal: { type: "launch", id } },
+});
 export const sessionChange = (userId: string, sessionId: string): Change => ({
   ...{ to: "user", userId, signal: { type: "session", sessionId } },
 });

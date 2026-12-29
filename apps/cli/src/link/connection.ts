@@ -15,6 +15,7 @@ import {
   type LinkCall,
   type LinkClosed,
   type LinkFrame,
+  type LaunchCommand,
   type LinkResult,
   type LinkStatus,
 } from "@matka/protocol";
@@ -46,6 +47,7 @@ export type LinkListener = {
   change?: () => void;
   reply?: (reply: BatchReply) => void;
   command?: (command: Command) => void;
+  launch?: (command: LaunchCommand) => void;
   closed?: (frame: LinkClosed) => void;
 };
 type State = LinkStatus["state"];
@@ -80,6 +82,8 @@ const results: {
   report: (value) => linkCalls.report.result.safeParse(value).data,
   end_run: (value) => linkCalls.end_run.result.safeParse(value).data,
   continue_run: (value) => linkCalls.continue_run.result.safeParse(value).data,
+  offer: (value) => linkCalls.offer.result.safeParse(value).data,
+  launched: (value) => linkCalls.launched.result.safeParse(value).data,
 };
 
 /**
@@ -106,6 +110,10 @@ export class DeviceLink {
   /** Counts attempts. Whatever belongs to an older one is ignored. */
   private attempt = 0;
   private generation: string | undefined;
+  /** This server knows requests to start agents. */
+  private launches = false;
+  private commands = false;
+  private subagents = false;
   private failures = 0;
   private reconnects = 0;
   private calls = 0;
@@ -181,6 +189,17 @@ export class DeviceLink {
       const timer = setTimeout(done, ms);
       const unlisten = this.listen({ change: done });
     });
+  }
+  get takesOffers() {
+    return this.open && this.launches;
+  }
+  /** Whether a place for messages may also take commands of the agent. */
+  get takesCommands() {
+    return this.open && this.commands;
+  }
+  /** Whether events may say which subagent they are about. */
+  get takesSubagents() {
+    return this.open && this.subagents;
   }
   /** Whether what is sent now reaches this very account. */
   speaksFor(server: string, token: string) {
@@ -417,6 +436,9 @@ export class DeviceLink {
     switch (frame.type) {
       case "ready":
         this.generation = frame.generation;
+        this.launches = frame.launches ?? false;
+        this.commands = frame.commands ?? false;
+        this.subagents = frame.subagents ?? false;
         this.state = "connected";
         this.reason = null;
         this.times.connected = Date.now();
@@ -430,6 +452,11 @@ export class DeviceLink {
         if (frame.generation !== this.generation) return;
         this.times.command = Date.now();
         this.tell((one) => one.command?.(frame.command));
+        return;
+      case "launch":
+        if (frame.generation !== this.generation) return;
+        this.times.command = Date.now();
+        this.tell((one) => one.launch?.(frame.command));
         return;
       case "closed":
         this.tell((one) => one.closed?.(frame));

@@ -245,6 +245,8 @@ function Request({
     );
   return decision?.kind === "reply" || decision?.kind === "prompt" ? (
     <Answer text={decision.text} />
+  ) : decision?.kind === "command" ? (
+    <Answer text={`/${decision.command}`} />
   ) : null;
 }
 

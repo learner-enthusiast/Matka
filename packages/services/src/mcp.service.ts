@@ -4,11 +4,16 @@ import type {
   DecideInput,
   McpDevice,
   McpScope,
+  LaunchInput,
+  ResumeSessionInput,
+  StartAgentInput,
+  StopAgentInput,
   SendMessageInput,
   TerminalInput,
 } from "@matka/protocol";
 import type { DeviceService } from "./device.service.ts";
 import { scopeOf, type InterventionService } from "./intervention.service.ts";
+import type { LaunchService } from "./launch.service.ts";
 import type { MessageService } from "./message.service.ts";
 import type { ConnectionPrincipal } from "./principal.ts";
 import type { SessionService } from "./session.service.ts";
@@ -21,6 +26,7 @@ type Services = {
   interventions: InterventionService;
   messages: MessageService;
   terminal: Pick<TerminalService, "log">;
+  launches: Pick<LaunchService, "targets" | "controls" | "get" | "request">;
 };
 type Page = { cursor?: string | undefined; limit: number };
 
@@ -124,6 +130,77 @@ export class McpService {
     return this.services.sessions.events(by, input);
   }
 
+  async subagents(by: ConnectionPrincipal, sessionId: string) {
+    this.allow(by, "matka:events:read");
+    return this.services.sessions.subagents(by, sessionId);
+  }
+
+  async targets(by: ConnectionPrincipal) {
+    this.allow(by, "matka:agents:read");
+    const { items } = await this.services.launches.targets(by);
+    // They may only resume sessions that are assigned to them.
+    return {
+      items: items.map(({ machine, offer }) => ({
+        machine,
+        offer: { ...offer, conversations: null },
+      })),
+    };
+  }
+  async controls(by: ConnectionPrincipal, sessionId: string) {
+    this.allow(by, "matka:agents:read");
+    const controls = await this.services.launches.controls(by, sessionId);
+    return { ...controls, change: null };
+  }
+  /** Only what it asked for itself. */
+  async launch(by: ConnectionPrincipal, id: string) {
+    this.allow(by, "matka:agents:read");
+    return this.services.launches.get(by, id);
+  }
+  start(by: ConnectionPrincipal, input: StartAgentInput) {
+    const { deviceId, idempotencyKey, ...choices } = input;
+    return this.requestLaunch(by, "matka:agents:start", () =>
+      Promise.resolve({
+        ...{ deviceId, idempotencyKey },
+        request: { type: "start", ...choices },
+      }),
+    );
+  }
+  resume(by: ConnectionPrincipal, input: ResumeSessionInput) {
+    const { idempotencyKey, ...choices } = input;
+    return this.requestLaunch(by, "matka:agents:start", async () => {
+      const { machine } = await this.services.sessions.get(by, input.sessionId);
+      return {
+        ...{ deviceId: machine.id, idempotencyKey },
+        request: { type: "resume", ...choices },
+      };
+    });
+  }
+  stop(by: ConnectionPrincipal, { launchId, idempotencyKey }: StopAgentInput) {
+    return this.requestLaunch(by, "matka:agents:stop", async () => {
+      const { machine } = await this.services.launches.get(by, launchId);
+      return {
+        ...{ deviceId: machine.id, idempotencyKey },
+        request: { type: "stop", launchId },
+      };
+    });
+  }
+  private requestLaunch(
+    by: ConnectionPrincipal,
+    scope: McpScope,
+    find: () => Promise<LaunchInput>,
+  ) {
+    const action = scope === "matka:agents:stop" ? "stop" : "start";
+    return this.change(by, scope, action, async () => {
+      const result = await this.services.launches.request(by, await find());
+      await models.insertMcpAudit(this.db, {
+        ...{ connectionId: by.connectionId, userId: by.userId, action },
+        ...{ outcome: result.status, requestId: by.requestId },
+        sessionId: result.launch.sessionId,
+      });
+      return result;
+    });
+  }
+
   async log(by: ConnectionPrincipal, input: TerminalInput) {
     this.allow(by, "matka:logs:read");
     return this.services.terminal.log(by, input);
@@ -146,8 +223,8 @@ export class McpService {
     const action =
       input.decision.kind === "permission"
         ? input.decision.action
-        : input.decision.kind === "prompt"
-          ? "prompt"
+        : ["prompt", "command"].includes(input.decision.kind)
+          ? input.decision.kind
           : "reply";
     return this.change(by, scope, action, async () => {
       const result = await this.services.interventions.decide(by, input);

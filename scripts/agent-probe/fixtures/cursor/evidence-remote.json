@@ -1,0 +1,35 @@
+{
+  "agent": "cursor",
+  "version": "2026.12.15-99da7c2",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Cursor CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 7
+  },
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 4
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "not tested, to spare the account",
+  "planMode": ["Plan (shift+tab to cycle)"],
+  "stopped": true,
+  "sessionsLeftOpen": 1,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

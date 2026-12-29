@@ -1,3 +1,4 @@
+import { withoutSubagentDetails } from "@matka/core/tracking";
 import { INGEST_VERSION, type SyncStatus } from "@matka/protocol";
 import { ApiError, type Api } from "../auth/api.ts";
 import type { Credentials } from "../auth/store.ts";
@@ -19,7 +20,11 @@ export type UploaderDeps = {
   credentials: () => Promise<Credentials | undefined>;
   api: (server: string) => Pick<Api, "ingest" | "endRun">;
   /** The connection that `api` uses. Without it, every try is worth making. */
-  link?: { readonly open: boolean; readonly refused: boolean };
+  link?: {
+    readonly open: boolean;
+    readonly refused: boolean;
+    readonly takesSubagents?: boolean;
+  };
   now?: () => number;
   random?: () => number;
   minIntervalMs?: number;
@@ -244,7 +249,13 @@ export class Uploader {
       return;
     }
     const { run, events } = job;
-    const body = { v: INGEST_VERSION, run, events } as const;
+    const sent = this.deps.link?.takesSubagents
+      ? events
+      : events.map((one) => ({
+          ...one,
+          event: withoutSubagentDetails(one.event),
+        }));
+    const body = { v: INGEST_VERSION, run, events: sent } as const;
     const result = await api.ingest(token, body, signal);
     if (result.status === "conflict") outbox.block(run.id, result.reason);
     // Always sent from the oldest unconfirmed event, so the server lost some.

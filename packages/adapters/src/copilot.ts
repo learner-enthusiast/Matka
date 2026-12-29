@@ -7,12 +7,14 @@ import {
   renaming,
   shellLine,
   startMeaning,
+  subagentEvent,
   toolEvent,
   waitsForPermission,
   type Adapter,
   type Meaning,
   type Payload,
 } from "./adapter.ts";
+import { linesLike } from "./models.ts";
 
 /**
  * A subagent reports under a session ID of its own, which nobody opened. Its
@@ -23,6 +25,26 @@ const ofMain =
   (payload: Payload) =>
     payload.agent_id === payload.session_id ? undefined : toMeaning(payload);
 
+/**
+ * One that a subagent started is reported under a session ID that nobody
+ * knows, so only those of the session itself can be told.
+ */
+const ofItsOwn =
+  (toMeaning: (payload: Payload) => Meaning) => (payload: Payload) =>
+    payload["parent_agent_id"] === payload.session_id
+      ? toMeaning(payload)
+      : undefined;
+
+const renamed = renaming({ sessionId: "session_id" });
+/** The only report that Copilot sends without the name of its hook. */
+const namedStart = (payload: unknown) =>
+  typeof payload === "object" &&
+  payload !== null &&
+  "agentName" in payload &&
+  !("hook_event_name" in payload)
+    ? { ...payload, hook_event_name: "SubagentStart" }
+    : payload;
+
 export const copilot: Adapter = {
   agent: "copilot",
   name: "Copilot CLI",
@@ -30,6 +52,17 @@ export const copilot: Adapter = {
     ...{ word: "copilot", programs: [{ name: "copilot" }], firstWins: false },
     directory: { folder: ".copilot", variable: "COPILOT_HOME" },
     resume: (sessionId) => ["--resume", sessionId],
+    prompt: (text) => ["-i", ` ${text}`],
+    modes: { plan: ["--plan"] },
+    model: "--model",
+    // It lists them only inside of a session, but its help has all it knows.
+    models: {
+      ...{ source: "version", args: ["help", "config"] },
+      read: (output) =>
+        linesLike(/^\s+- "([^"]+)"$/u)(
+          /`model`:[^\n]*\n((?:\s+- "[^\n]*\n)+)/u.exec(output)?.[1] ?? "",
+        ),
+    },
     shellMark: "COPILOT_AGENT_SESSION_ID",
     ...{ hooksInherit: true, endsReplaced: true, named: "first_prompt" },
     // /new leaves the session before it running, and /resume changes views.
@@ -57,14 +90,15 @@ export const copilot: Adapter = {
   // Not PermissionRequest: it also runs for what Copilot allows by itself.
   hooks: [
     ...["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"],
-    ...["PostToolUseFailure", "Notification", "SubagentStop", "Stop"],
+    ...["PostToolUseFailure", "Notification", "SubagentStart"],
+    ...["SubagentStop", "Stop"],
   ]
     .map((event) => ({ event, timeoutSeconds: 5 }))
     .concat({ event: "SessionEnd", timeoutSeconds: 3 }),
   limitations: [
     "Copilot names a session to its hooks only with the first prompt.",
     "Sessions that you open with /new in a run of Matka are found, but not tracked by themselves.",
-    "Which tools subagents use is not reported, nor that a command failed.",
+    "Which tools subagents use is not reported, nor what their own subagents do, nor that a command failed.",
     "A permission that you refuse with Esc is not reported, so the session seems to wait until its next prompt.",
     "Nothing can be answered or sent from the dashboard.",
   ],
@@ -91,10 +125,18 @@ export const copilot: Adapter = {
           ? waitsForPermission
           : undefined,
       ),
-      SubagentStop: ofMain(() => ({ event: { type: "subagent.finished" } })),
+      SubagentStart: ofItsOwn((payload) => ({
+        event: {
+          ...subagentEvent("subagent.started", payload),
+          parent: "root",
+        },
+      })),
+      SubagentStop: ofItsOwn((payload) => ({
+        event: subagentEvent("subagent.finished", payload),
+      })),
       Stop: ofMain(() => ({ event: { type: "turn.completed" } })),
       SessionEnd: ofMain(() => ({ event: { type: "session.ended" } })),
     },
-    { translate: renaming({ sessionId: "session_id" }) },
+    { translate: (payload) => renamed(namedStart(payload)) },
   ),
 };

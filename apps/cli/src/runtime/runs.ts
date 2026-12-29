@@ -252,6 +252,15 @@ export class Runs {
       .get(agent, nameOf(sessionId, profile));
     return row && rowSchema.parse(row);
   }
+  /** The run that had this conversation last, whether it lives or not. */
+  last({ agent, sessionId, profile }: Conversation): Run | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT * FROM runs WHERE agent = ? AND session = ? ORDER BY started_at DESC LIMIT 1",
+      )
+      .get(agent, nameOf(sessionId, profile));
+    return row && rowSchema.parse(row);
+  }
   /** The live run whose current session this is. */
   of(conversation: Conversation): Run | undefined {
     const run = this.withSession(conversation);

@@ -80,9 +80,9 @@ it("turns every local event into a valid one without the tool's name", () => {
     return runEventSchema.parse({ ...converted, seq: "2" }).event;
   };
   const category = (tool: string) =>
-    convert({ type: "tool.started", tool, subagent: true });
+    convert({ type: "tool.started", tool, subagent: true, by: "a1" });
   expect(category("Bash")).toEqual({
-    ...{ type: "tool.started", category: "shell", subagent: true },
+    ...{ type: "tool.started", category: "shell", subagent: true, by: "a1" },
   });
   expect(category("apply_patch")).toMatchObject({ category: "edit" });
   expect(category("mcp")).toMatchObject({ category: "mcp" });
@@ -107,6 +107,8 @@ it("turns every local event into a valid one without the tool's name", () => {
     { type: "turn.interrupted" },
     { type: "subagent.started" },
     { type: "subagent.finished" },
+    { type: "subagent.started", id: "a1", kind: "Explore", parent: "root" },
+    { type: "subagent.finished", id: "a1", helper: true },
     { type: "prompt.submitted" },
   ];
   for (const event of plain) expect(convert(event)).toEqual(event);

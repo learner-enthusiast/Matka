@@ -6,6 +6,7 @@
     "gate": "node src/main.ts",
     "lab": "node lab/dashboard.ts",
     "lab:mcp": "node lab/mcp.ts",
+    "lab:remote": "node lab/remote-agent.ts",
     "load": "node --expose-gc src/load.ts",
     "load:mcp": "node --expose-gc src/load-mcp.ts",
     "load:queue": "node src/load-queue.ts",

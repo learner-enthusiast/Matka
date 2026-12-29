@@ -10,9 +10,9 @@ An agent that you connect can follow chosen sessions on any of your machines. Wi
 1. Set `MATKA_MCP_URL` for the server, for example `http://127.0.0.1:4000/mcp`. Outside development it must be HTTPS. Tokens are made for exactly this address. Without it, `/mcp` does not exist.
 2. In the Clerk dashboard, once for each instance:
    - Turn on audience claims for OAuth tokens, and turn off JWT access tokens. Matka refuses a token without an audience.
-   - Add the 13 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
+   - Add the 17 scopes below as custom scopes. Clerk's API cannot create them. Until then Clerk refuses to create a connection, and the page says that the sign-in provider did not accept it.
    - Leave dynamic client registration off.
-3. Apply the migration with `pnpm db:migrate`. It only adds five tables and two enums.
+3. Apply the migration with `pnpm db:migrate`. `0001` only adds five tables and two enums. The tools that start agents also need `0003`, which adds one table.
 
 ## Connect an agent
 
@@ -33,21 +33,25 @@ Fewer permissions count at once. More permissions also need a new sign-in, becau
 
 An agent can do something only if **all** of these allow it, checked again in the same transaction as the change: the token's scopes, the connection's scopes, the owner, the assignment, the session's own consent, and what the native agent supports.
 
-| Scope                   | Lets it                                    | Given at first | The session must also           |
-| ----------------------- | ------------------------------------------ | -------------- | ------------------------------- |
-| `matka:connection:read` | See its own connection                     | Always         |                                 |
-| `matka:devices:read`    | See assigned machines                      | Yes            |                                 |
-| `matka:sessions:read`   | See assigned sessions and their progress   | Yes            | Be shared                       |
-| `matka:events:read`     | See their events, without content          | Yes            | Be shared                       |
-| `matka:logs:read`       | Read what they printed, as plain text      | No             | Send its terminal output        |
-| `matka:inputs:read`     | See what they ask                          | Yes            | Have remote answers on          |
-| `matka:messages:read`   | Look into mailboxes, and take messages out | No             |                                 |
-| `matka:messages:write`  | Leave messages                             | No             | Allow messages in the dashboard |
-| `matka:inputs:reply`    | Answer questions with text                 | No             | Have remote answers on          |
-| `matka:prompts:send`    | Send messages that nobody asked for        | No             | Allow them, with `--prompts`    |
-| `matka:inputs:approve`  | Approve permission requests                | No             | Have remote answers on          |
-| `matka:inputs:deny`     | Deny them                                  | No             | Have remote answers on          |
-| `matka:inputs:escalate` | Mark a request for you to decide           | No             | Have an open request            |
+| Scope                   | Lets it                                                              | Given at first | The session must also                                         |
+| ----------------------- | -------------------------------------------------------------------- | -------------- | ------------------------------------------------------------- |
+| `matka:connection:read` | See its own connection                                               | Always         |                                                               |
+| `matka:devices:read`    | See assigned machines                                                | Yes            |                                                               |
+| `matka:sessions:read`   | See assigned sessions and their progress                             | Yes            | Be shared                                                     |
+| `matka:events:read`     | See their events and subagents, no content                           | Yes            | Be shared                                                     |
+| `matka:logs:read`       | Read what they printed, as plain text                                | No             | Send its terminal output                                      |
+| `matka:inputs:read`     | See what they ask                                                    | Yes            | Have remote answers on                                        |
+| `matka:messages:read`   | Look into mailboxes, and take messages out                           | No             |                                                               |
+| `matka:messages:write`  | Leave messages                                                       | No             | Allow messages in the dashboard                               |
+| `matka:inputs:reply`    | Answer questions with text                                           | No             | Have remote answers on                                        |
+| `matka:prompts:send`    | Send messages that nobody asked for                                  | No             | Allow them, with `--prompts`                                  |
+| `matka:inputs:approve`  | Approve permission requests                                          | No             | Have remote answers on                                        |
+| `matka:inputs:deny`     | Deny them                                                            | No             | Have remote answers on                                        |
+| `matka:inputs:escalate` | Mark a request for you to decide                                     | No             | Have an open request                                          |
+| `matka:commands:run`    | Run `/compact` and `/review` of Codex                                | No             | Allow them, with `--commands`                                 |
+| `matka:agents:read`     | See where agents may be started, and what became of its own requests | No             |                                                               |
+| `matka:agents:start`    | Start agents, and resume ended sessions, also with a chosen model    | No             | Be on a machine that [allows it](../remote-launch.md#consent) |
+| `matka:agents:stop`     | Stop what this connection started                                    | No             | The same                                                      |
 
 Printed text comes from programs and other agents, and may try to give instructions. `get_session_log` says that it is data, but whether an agent keeps to that is up to its model. So the scope is never given by itself. A connection made earlier does not get it either. Change it on the page **Connected agents**.
 
@@ -91,6 +95,10 @@ A message in the mailbox never interrupts an agent, wakes a session or moves on 
 | Another program of the same user                   | It can read the agent's files, including tokens. It cannot be prevented at this level                                                                                                           |
 
 **What revoking covers.** Each connection has its own OAuth client, so revoking one leaves the others alone. Agent sessions that share one configuration also share one connection. If Clerk cannot be reached, Matka still refuses the connection, and only the unused client stays at Clerk.
+
+## Starting agents
+
+An agent that may start others can make them work and cost money on your machine. So this needs all of: the scope, an assignment with **Also sessions that you share later on it**, and `matka launch allow` on that machine. It sees folders by name only. It can stop only what it started itself. A repeated `idempotencyKey` starts nothing again. The four newer scopes are never given by themselves, and an existing connection does not get them. Add them to the connection, then sign the agent in again.
 
 ## Not possible yet
 

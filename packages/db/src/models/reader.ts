@@ -52,6 +52,21 @@ export const readableRun = (reader: Reader): SQL | undefined =>
         ),
   );
 
+/**
+ * Machines whose later runs may be seen as well. Only there can a connection
+ * start something, because it would not be allowed to see what it started.
+ */
+export const startableDevice = (reader: Reader): SQL | undefined =>
+  and(
+    eq(devices.userId, ownerOf(reader)),
+    typeof reader === "string"
+      ? undefined
+      : assigned(
+          reader,
+          sql`(${mcpAssignments.sessionId} IS NULL AND ${mcpAssignments.futureRuns})`,
+        ),
+  );
+
 /** For queries on devices alone. One assigned run shows its machine. */
 export const readableDevice = (reader: Reader): SQL | undefined =>
   and(

@@ -75,7 +75,7 @@ export class InterventionBook {
     if (entry.runId !== runId) return "unknown";
     if (entry.state !== "open") return "duplicate";
     if (!fits(entry.request, decision)) return "unfit";
-    if (decision.kind === "prompt") {
+    if (decision.kind === "prompt" || decision.kind === "command") {
       entry.state = "held";
       return "hold";
     }

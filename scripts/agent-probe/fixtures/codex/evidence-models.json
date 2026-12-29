@@ -1,0 +1,30 @@
+{
+  "agent": "codex",
+  "version": "codex-cli 0.180.0",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL",
+  "simulated": "model answers, Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [],
+  "ready": "Ready: Codex.",
+  "start": {
+    "applied": true,
+    "seconds": 3
+  },
+  "models": {
+    "source": "account",
+    "count": 12
+  },
+  "conversationsListed": 1,
+  "changedModel": {
+    "from": "gpt-6.2-sol",
+    "to": "gpt-6-luna",
+    "sameSession": true,
+    "seconds": 2
+  },
+  "modelsAsked": ["gpt-5.5", "gpt-6.2-sol", "gpt-6-luna"],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

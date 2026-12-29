@@ -1,4 +1,4 @@
-import { chmodSync, closeSync, constants, lstatSync, openSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, openSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { assertPrivate, errorCode, StorageError } from "../local/files.ts";
@@ -17,7 +17,14 @@ function sqlite() {
   }
 }
 
-/** The file must exist privately before SQLite opens it and adds others. */
+/**
+ * The file must exist privately before SQLite opens it and adds others.
+ *
+ * One that exists is never opened here. This process may have it open, and
+ * closing any other handle of it drops the locks of all of them, after which
+ * another process can write at the same time and corrupt it.
+ * https://www.sqlite.org/howtocorrupt.html, section 2.2
+ */
 function prepareFile(path: string) {
   try {
     closeSync(openSync(path, "wx", 0o600));
@@ -28,7 +35,6 @@ function prepareFile(path: string) {
     if (!stats.isFile())
       throw new StorageError(`${path} is not a valid Matka file.`);
     assertPrivate(stats, path, "600");
-    closeSync(openSync(path, constants.O_RDWR | constants.O_NOFOLLOW));
   }
 }
 

@@ -45,6 +45,11 @@ async function start(
         undelivered: () => Promise.resolve([]),
         ...{ register: unused, report: unused, setRemote: unused },
       },
+      launches: {
+        deliver: () => Promise.resolve(undefined),
+        undelivered: () => Promise.resolve([]),
+        ...{ offer: () => undefined, report: unused },
+      },
       ingestion: { endRun: unused, continueRun: unused },
       batches: {
         connect: () => ({

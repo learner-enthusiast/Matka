@@ -32,6 +32,13 @@ export const interventionKindSchema = z.enum([
 ]);
 export type InterventionKind = z.infer<typeof interventionKindSchema>;
 
+/**
+ * Commands of an agent itself that can be run from elsewhere, each through a
+ * typed call of that agent. Anything else that begins with a slash is text.
+ */
+export const nativeCommandIdSchema = z.enum(["compact", "review"]);
+export type NativeCommandId = z.infer<typeof nativeCommandIdSchema>;
+
 type RemoteSupport = Readonly<Record<InterventionKind, boolean>>;
 const nothing: RemoteSupport = {
   ...{ permission: false, question: false, reply: false, prompt: false },
@@ -43,6 +50,15 @@ export const remoteSupport: Record<SessionAgent, RemoteSupport> = {
   ...{ grok: nothing, cursor: nothing, copilot: nothing },
   ...{ antigravity: nothing, gemini: nothing },
 };
+
+/** Its commands that the live lab ran in an open session of each agent. */
+export const remoteCommands: Record<SessionAgent, readonly NativeCommandId[]> =
+  {
+    ...{ claude_code: [], codex: ["compact", "review"], grok: [] },
+    ...{ cursor: [], copilot: [], antigravity: [], gemini: [] },
+  };
+/** After this long nobody expects a command to run any more. */
+export const COMMAND_SECONDS = 60;
 
 /** Text that shows what it is: no control or invisible formatting. */
 const visible = (max: number) =>
@@ -82,7 +98,11 @@ export const interventionRequestSchema = z.discriminatedUnion("kind", [
     questions: z.array(agentQuestionSchema).min(1).max(4),
   }),
   z.strictObject({ kind: z.literal("reply") }),
-  z.strictObject({ kind: z.literal("prompt") }),
+  z.strictObject({
+    kind: z.literal("prompt"),
+    /** Its own commands that its owner also lets others run. */
+    commands: z.array(nativeCommandIdSchema).min(1).max(8).optional(),
+  }),
 ]);
 export type InterventionRequest = z.infer<typeof interventionRequestSchema>;
 
@@ -108,6 +128,11 @@ export const interventionDecisionSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("reply"), text: message }),
   z.strictObject({ kind: z.literal("prompt"), text: message }),
+  /** Uses the same place as a message, so it reaches the same live session. */
+  z.strictObject({
+    kind: z.literal("command"),
+    command: nativeCommandIdSchema,
+  }),
 ]);
 export type InterventionDecision = z.infer<typeof interventionDecisionSchema>;
 
@@ -125,6 +150,11 @@ export function fits(
     return (
       decision.kind === "question" &&
       decision.answers.length === request.questions.length
+    );
+  if (decision.kind === "command")
+    return (
+      request.kind === "prompt" &&
+      (request.commands?.includes(decision.command) ?? false)
     );
   return decision.kind === request.kind;
 }
@@ -170,6 +200,8 @@ export const cancelReasonSchema = z.enum([
   /** The agent went on, or its own prompt was interrupted. */
   "session_moved_on",
   "session_ended",
+  /** A command needs an idle session, and nobody expects it to run later. */
+  "busy",
   "sharing_ended",
   "remote_off",
   "daemon_stopped",

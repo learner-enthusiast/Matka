@@ -1,0 +1,29 @@
+{
+  "agent": "agy",
+  "version": "1.6.5",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "savedInSettings": [],
+  "ready": "Ready: Antigravity CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 9
+  },
+  "models": {
+    "source": "account",
+    "count": 8
+  },
+  "conversationsListed": 0,
+  "changedModel": {
+    "from": "gemini-4-hydrogen-low",
+    "to": "gemini-helium-low",
+    "sameSession": true,
+    "seconds": 8
+  },
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": ["running", "running", "stopped"]
+}

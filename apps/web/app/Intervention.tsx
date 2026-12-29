@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import {
   MAX_ANSWER_LENGTH,
@@ -206,6 +213,7 @@ function Request({
     ));
   if (decision?.kind === "reply" || decision?.kind === "prompt")
     return answered(decision.text);
+  if (decision?.kind === "command") return answered(`/${decision.command}`);
   return null;
 }
 
@@ -438,6 +446,7 @@ export function TextArea({
   invalid,
   error,
   onChange,
+  ...more
 }: {
   id: string;
   value: string;
@@ -445,7 +454,7 @@ export function TextArea({
   invalid: boolean;
   error: string;
   onChange: (value: string) => void;
-}): ReactNode {
+} & Omit<ComponentProps<"textarea">, "onChange">): ReactNode {
   return (
     <>
       <textarea
@@ -458,6 +467,7 @@ export function TextArea({
         maxLength={max}
         aria-invalid={invalid}
         aria-describedby={id + "error"}
+        {...more}
         onChange={(event) => {
           onChange(event.currentTarget.value);
         }}

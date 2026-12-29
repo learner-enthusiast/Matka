@@ -44,6 +44,27 @@ const status = [
   ...bad(["idle", "idle", "idle", "idle", "idle"]),
 ];
 const target = { sessionId: uuid, inputId: uuid };
+/** What a request to start or resume an agent may hold, and nothing else. */
+const wanted = {
+  ...{ policy: uuid, idempotencyKey: uuid },
+  runtime: [
+    ...good("0123456789abcdef", "ffffffffffffffff"),
+    ...bad("", "x", "0123456789abcde", "/usr/bin/claude", 7, null),
+  ],
+  mode: {
+    optional: [
+      ...good("plan"),
+      ...bad("bypassPermissions", "yolo", "", 1, null, ["plan"]),
+    ],
+  },
+  prompt: {
+    optional: [
+      ...good("fix the tests", "two\nlines", "日本語", "--help"),
+      ...bad("", " ", "/clear", " !rm -rf x", "$matka stop", "\u0003", 5),
+      ...bad("ü".repeat(4_001), null, ["a"], {}),
+    ],
+  },
+};
 type Field = Value[] | { optional: Value[] };
 const fields: Record<string, Record<string, Field>> = {
   get_connection: {},
@@ -70,6 +91,26 @@ const fields: Record<string, Record<string, Field>> = {
   list_session_events: {
     ...{ sessionId: uuid, limit: { optional: limit } },
     cursor: { optional: cursor },
+  },
+  list_subagents: { sessionId: uuid },
+  list_launch_targets: {},
+  get_session_controls: { sessionId: uuid },
+  get_launch: { launchId: uuid },
+  start_agent: {
+    ...{ deviceId: uuid, projectId: uuid, ...wanted },
+    agent: [
+      ...good("claude_code", "codex", "antigravity"),
+      ...bad("claude", "sh", "", null, 1),
+    ],
+  },
+  resume_session: { sessionId: uuid, ...wanted },
+  stop_agent: { launchId: uuid, idempotencyKey: uuid },
+  run_command: {
+    ...target,
+    command: [
+      ...good("compact", "review"),
+      ...bad("/compact", "btw", "clear", "", null, "compact now"),
+    ],
   },
   get_session_log: {
     sessionId: uuid,
@@ -103,10 +144,10 @@ const args = fc.record({
   kind: fc.constant("arguments"),
   tool: fc.constantFrom(...names),
   /** Which value each argument has. From 40 on, an optional one is left out. */
-  picks: fc.array(fc.nat({ max: 60 }), { minLength: 7, maxLength: 7 }),
+  picks: fc.array(fc.nat({ max: 60 }), { minLength: 8, maxLength: 8 }),
   /** Most calls have at most one wrong argument, so each is seen alone. */
-  wrong: fc.option(fc.nat({ max: 6 }), { nil: undefined }),
-  missing: fc.option(fc.nat({ max: 6 }), { nil: undefined, freq: 5 }),
+  wrong: fc.option(fc.nat({ max: 7 }), { nil: undefined }),
+  missing: fc.option(fc.nat({ max: 7 }), { nil: undefined, freq: 5 }),
   extra: fc.option(
     fc.constantFrom("sourceRunId", "userId", "scopes", "__proto__x", ""),
     { nil: undefined, freq: 4 },

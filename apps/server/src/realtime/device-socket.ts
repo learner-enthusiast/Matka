@@ -273,7 +273,7 @@ export function attachDeviceSocket(
     const unsubscribe = signals.devices.on(deviceId, (notice) => {
       if (notice.type === "revoked")
         close(socketCloseCodes.unauthorized, "unauthorized");
-      else speaker.notice(notice.id);
+      else speaker.notice(notice.id, notice.type);
     });
     const speaker: Speaker = isLink
       ? speakLink(peer, services, logger, options)
@@ -310,7 +310,12 @@ export function attachDeviceSocket(
     ws.on("error", () => undefined);
     ws.on("close", end);
     if (isLink)
-      peer.send({ v: LINK_VERSION, type: "ready", generation, deviceId });
+      peer.send({
+        ...{ v: LINK_VERSION, type: "ready", generation, deviceId },
+        launches: true,
+        commands: true,
+        subagents: true,
+      });
     else peer.send({ v: INTERVENTION_VERSION, type: "ready" });
   }
 

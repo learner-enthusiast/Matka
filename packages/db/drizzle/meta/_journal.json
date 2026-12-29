@@ -22,6 +22,13 @@
       "when": 1798455537964,
       "tag": "0002_more_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798518684188,
+      "tag": "0003_device_commands",
+      "breakpoints": true
     }
   ]
 }

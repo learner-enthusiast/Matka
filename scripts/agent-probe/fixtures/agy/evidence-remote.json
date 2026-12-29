@@ -1,0 +1,38 @@
+{
+  "agent": "agy",
+  "version": "1.6.4",
+  "real": "agent binary, interface, hooks, CLI, daemon, tmux, WebSocket, PostgreSQL, model",
+  "simulated": "Clerk identity",
+  "refusedWithoutYes": true,
+  "forbidden": 0,
+  "daemon": 0,
+  "ready": "Ready: Antigravity CLI.",
+  "start": {
+    "applied": true,
+    "seconds": 8
+  },
+  "resume": {
+    "sameSession": true,
+    "sameConversation": true,
+    "seconds": 7
+  },
+  "whileOpen": "already_open",
+  "unknownConversation": "not_found",
+  "unseenConversation": "not tested, to spare the account",
+  "planMode": [
+    "> Plan mode: research & plan only (shift+tab to cycle)",
+    "? for shortcuts                                                                              plan · Gemini Helium · high"
+  ],
+  "stopped": true,
+  "sessionsLeftOpen": 0,
+  "launches": [
+    "refused",
+    "refused",
+    "running",
+    "running",
+    "running",
+    "stopped",
+    "stopped",
+    "stopped"
+  ]
+}

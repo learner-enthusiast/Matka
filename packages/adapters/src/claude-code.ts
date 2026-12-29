@@ -3,18 +3,44 @@ import { z } from "zod";
 import {
   blockPrompt,
   createNormalizer,
+  named,
   read,
   startMeaning,
+  subagentEvent,
   toolEvent,
   type Adapter,
   type Payload,
 } from "./adapter.ts";
 import { createDescriber } from "./intervention.ts";
+import { answerLike } from "./models.ts";
 
 /** Codex puts `turn_id` on its events. Claude Code uses `prompt_id`. */
 const isClaude = (payload: Payload) => {
   read(z.undefined(), payload["turn_id"]);
 };
+
+/** What its tool for subagents answers names the one that it started. */
+const startedSchema = z
+  .looseObject({ tool_response: z.looseObject({ agentId: z.string() }) })
+  .transform(({ tool_response }) => tool_response.agentId);
+
+const initializedSchema = z
+  .looseObject({
+    type: z.literal("control_response"),
+    response: z.looseObject({
+      response: z.looseObject({
+        models: z.array(
+          z.looseObject({ value: z.string(), displayName: z.string() }),
+        ),
+      }),
+    }),
+  })
+  .transform(({ response }) =>
+    response.response.models
+      // The same as naming none.
+      .filter(({ value }) => value !== "default")
+      .map(({ value, displayName }) => ({ id: value, name: displayName })),
+  );
 
 export const claudeCode: Adapter = {
   agent: "claude_code",
@@ -23,6 +49,26 @@ export const claudeCode: Adapter = {
     ...{ word: "claude", programs: [{ name: "claude" }], firstWins: true },
     directory: { folder: ".claude", variable: "CLAUDE_CONFIG_DIR" },
     resume: (sessionId) => ["--resume", sessionId],
+    prompt: (text) => [` ${text}`],
+    modes: { plan: ["--permission-mode", "plan"] },
+    model: "--model",
+    models: {
+      source: "account",
+      // The first message of its own SDK. No hook, MCP server or record.
+      args: [
+        ...["-p", "--input-format", "stream-json"],
+        ...["--output-format", "stream-json", "--verbose"],
+        ...["--no-session-persistence", "--strict-mcp-config"],
+        ...["--settings", JSON.stringify({ disableAllHooks: true })],
+      ],
+      input: [
+        {
+          ...{ type: "control_request", request_id: "models" },
+          request: { subtype: "initialize" },
+        },
+      ],
+      read: answerLike(initializedSchema),
+    },
     shellMark: "CLAUDECODE",
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     oneAtATime: true,
@@ -122,15 +168,33 @@ export const claudeCode: Adapter = {
       return { control: action.data };
     },
     PreToolUse: (payload) => ({ event: toolEvent("tool.started", payload) }),
-    PostToolUse: (payload) => ({ event: toolEvent("tool.finished", payload) }),
+    PostToolUse: (payload) => ({
+      event: {
+        ...toolEvent("tool.finished", payload),
+        // Together with who made the call, this is the only proof of who
+        // started whom.
+        ...(["Agent", "Task"].includes(String(payload["tool_name"]))
+          ? named("started", startedSchema.safeParse(payload).data)
+          : {}),
+      },
+    }),
     PostToolUseFailure: (payload) => ({
       event: { ...toolEvent("tool.finished", payload), failed: true },
     }),
     PermissionRequest: (payload) => ({
       event: toolEvent("permission.requested", payload),
     }),
-    SubagentStart: () => ({ event: { type: "subagent.started" } }),
-    SubagentStop: () => ({ event: { type: "subagent.finished" } }),
+    SubagentStart: (payload) => ({
+      event: subagentEvent("subagent.started", payload),
+    }),
+    SubagentStop: (payload) => ({
+      event: {
+        ...subagentEvent("subagent.finished", payload),
+        // Claude Code's own, such as the one that answers /btw. It names no
+        // kind, unless the session itself runs as an agent with a name.
+        ...(payload["agent_type"] === "" ? { helper: true as const } : {}),
+      },
+    }),
     Stop: (payload) => {
       isClaude(payload);
       return { event: { type: "turn.completed" } };

@@ -1,3 +1,4 @@
+import { lineage, understood } from "./lineage.ts";
 import {
   existsSync,
   mkdirSync,
@@ -22,6 +23,7 @@ import { manySessions } from "./many.ts";
 import { Terminal } from "./interface.ts";
 import { Matka } from "./matka.ts";
 import { startModel, type Step } from "./model.ts";
+import { remoteJourney } from "./remote.ts";
 import { resumeRun } from "./resume.ts";
 
 /**
@@ -275,11 +277,12 @@ const model = await startModel(({ marker, results, tools }) => {
     test: `${process.execPath} --test sample.test.mjs`,
   }[marker ?? ""];
   if (further && guest.shell) return guest.shell(further);
-  if (marker === "task")
+  if (marker === "task" || marker === "family")
     return {
       tool: "task",
       input: {
-        ...{ description: "Lab", name: "lab", prompt: "LAB:plain" },
+        ...{ description: "Lab", name: "lab" },
+        prompt: marker === "family" ? "LAB:task" : "LAB:plain",
         agent_type: "general-purpose",
       },
     };
@@ -520,6 +523,33 @@ await runLab(
       return { events: [...new Set(bench.sequence())].sort() };
     },
 
+    ...(agent === "copilot"
+      ? {
+          /** A child with a child of its own. */
+          async childLineage() {
+            const { bench, home, open } = start();
+            const { path, settings, hooks } = readHooks(home);
+            const [shape] = hooks["Stop"] ?? [];
+            const events = [...Object.keys(hooks), "SubagentStart"];
+            write(path, {
+              ...settings,
+              [hookPlace.key]: Object.fromEntries(
+                events.map((event) => [event, [copyOf(bench, event, shape)]]),
+              ),
+            });
+            const terminal = open(guest.command);
+            await guest.settleIn(terminal);
+            await enter(terminal, "LAB:family");
+            await terminal.shows(/● done/u);
+            await sleep(3_000);
+            await quit(terminal);
+            return {
+              rows: lineage(bench.hooks()) as unknown as Json,
+              shown: understood("copilot", bench.hooks()),
+            };
+          },
+        }
+      : {}),
     /** Two sessions in one folder, of which a person tracks one. */
     async tracking() {
       const { matka, open, rows } = start();
@@ -774,6 +804,27 @@ ${terminal.screen()}`);
           await terminal.shows(ready, 60_000);
           await sleep(3_000);
           return session(terminal, id);
+        },
+      });
+    },
+
+    /**
+     * Started, resumed and stopped by the server outside. The person only
+     * trusts the folder, and has a conversation where that costs nothing.
+     */
+    async slowCloudRemote() {
+      const { bench, matka, home, open } = start();
+      return remoteJourney({
+        ...{ bench, matka },
+        first: async () => {
+          const terminal = open(guest.command);
+          await guest.settleIn(terminal);
+          if (guest.shell) {
+            await enter(terminal, prompts.plain);
+            await terminal.shows(replies.plain, 60_000);
+          }
+          await quit(terminal);
+          return guest.shell ? guest.kept(home)[0] : undefined;
         },
       });
     },

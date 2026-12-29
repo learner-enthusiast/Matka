@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import type { AgentKind, InterventionDecision } from "@matka/protocol";
 import type { CodexThreads } from "../../../cli/src/remote/codex-thread.ts";
 import type { RemoteOptions } from "../../../cli/src/remote/answers.ts";
+import type { LaunchOptions } from "../../../cli/src/launch/service.ts";
 import type { LogOptions } from "../../../cli/src/logs/service.ts";
 import type { LinkTimings } from "../../../cli/src/link/connection.ts";
 import type { buildHarness } from "./harness.ts";
@@ -48,6 +49,7 @@ const fixtures: Record<AgentKind, Record<string, Payload>> = {
 
 export type FakeThreads = CodexThreads & {
   sent: { threadId: string; text: string }[];
+  ran: { threadId: string; command: string }[];
   idle: Set<string>;
   /** In the middle of a turn, which a message can join. */
   working: Set<string>;
@@ -58,6 +60,7 @@ export type FakeThreads = CodexThreads & {
 /** Stands in for Codex's shared server. The live lab tests the real one. */
 export function fakeThreads(): FakeThreads {
   const threads: FakeThreads = {
+    ran: [],
     ...{ sent: [], idle: new Set(), working: new Set(), result: "started" },
     fates: [],
     isIdle: (id) => Promise.resolve(threads.idle.has(id)),
@@ -68,6 +71,12 @@ export function fakeThreads(): FakeThreads {
       return Promise.resolve(threads.result);
     },
     fate: () => Promise.resolve(threads.fates.shift() ?? "read"),
+    command(threadId, command, begin) {
+      if (!threads.idle.has(threadId) || !begin())
+        return Promise.resolve("unavailable");
+      if (threads.result === "started") threads.ran.push({ threadId, command });
+      return Promise.resolve(threads.result);
+    },
     prompt(threadId, { text }, begin) {
       const there = threads.idle.has(threadId) || threads.working.has(threadId);
       if (!there || !begin()) return Promise.resolve("unavailable");
@@ -87,6 +96,8 @@ type Options = {
   token?: string;
   /** Another machine's home, to restart its daemon. */
   home?: string;
+  /** Where agents are found that somebody starts from elsewhere. */
+  launch?: LaunchOptions;
   /** Another way for terminal output than the daemon's connection. */
   logs?: (destination: { server: string; deviceId: string }) => LogOptions;
 };
@@ -121,6 +132,7 @@ export async function machine(
       remote: { codex, ...options.remote },
       // Faster than in real life, so outages in tests are short.
       link: { baseMs: 100, maxMs: 1_000, ...options.link },
+      ...(options.launch ? { launch: options.launch } : {}),
       ...(options.logs ? { logs: options.logs(destination) } : {}),
     });
   let daemon = await start();
@@ -179,7 +191,9 @@ export async function machine(
     /** Tracked, shared and open to remote answers, as far as asked. */
     async session(
       agent: AgentKind = "claude_code",
-      level: "seen" | "track" | "share" | "remote" | "prompts" = "remote",
+      level:
+        | ("seen" | "track" | "share" | "remote")
+        | ("prompts" | "commands") = "remote",
     ) {
       const id = randomUUID();
       await hook(agent, "SessionStart", id, { source: "startup" });
@@ -191,7 +205,10 @@ export async function machine(
       if (level === "share") return id;
       await client.request("remote", {
         ...{ selector, destination },
-        ...(level === "prompts" ? { prompts: true } : {}),
+        ...(level === "prompts" || level === "commands"
+          ? { prompts: true }
+          : {}),
+        ...(level === "commands" ? { commands: true } : {}),
       });
       return id;
     },

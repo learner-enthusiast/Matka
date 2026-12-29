@@ -56,7 +56,9 @@ Access is checked again with every request and delivery, and for all connections
 
 ## Commands
 
-A command is an answer or a [message](remote-answers.md#messages-at-any-time), of a person or of a connected agent.
+A command is an answer, a [message](remote-answers.md#messages-at-any-time) or one of [the agent's own commands](native-commands.md), of a person or of a connected agent. Requests to [start, resume or stop an agent](remote-launch.md) use the same connection, but have a table and states of their own. No worker repeats them. The server sends one that is still valid again when the machine connects.
+
+The server's first message says which of the newer kinds it takes: `launches`, `commands` and `subagents`. A daemon sends nothing that was not named there.
 
 ```
 answer ─► one transaction: answer = command = outbox ─► NOTIFY ─► relay ─► delivery queue ─► gateway ─► daemon

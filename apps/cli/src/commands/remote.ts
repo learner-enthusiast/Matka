@@ -1,5 +1,10 @@
 import { adapters } from "@matka/adapters";
-import type { AgentKind, RemoteStatus, SessionView } from "@matka/protocol";
+import {
+  remoteCommands,
+  type AgentKind,
+  type RemoteStatus,
+  type SessionView,
+} from "@matka/protocol";
 import { Store } from "../auth/store.ts";
 import { sessionLabel } from "../local/labels.ts";
 import type { Context, Result } from "./registry.ts";
@@ -14,7 +19,11 @@ import {
 const canAnswer = (agent: AgentKind) =>
   Object.values(adapters[agent].capabilities.remote).includes(true);
 /** What the person agrees to. Keep it equal to docs/remote-answers.md. */
-function terms({ agent }: SessionView, server: string, prompts: boolean) {
+type Also = { prompts: boolean; commands: boolean };
+const runs = (agent: AgentKind) =>
+  remoteCommands[agent].map((name) => `/${name}`).join(" and ");
+function terms({ agent }: SessionView, server: string, also: Also) {
+  const { prompts, commands } = also;
   const { name, capabilities, waitMs } = adapters[agent];
   const { question, reply } = capabilities.remote;
   return [
@@ -23,6 +32,11 @@ function terms({ agent }: SessionView, server: string, prompts: boolean) {
     ...(prompts
       ? [
           `They can also send it messages at any time, without being asked, and ${name} acts on them with the permissions that this session has. ${agent === "codex" ? "A message joins the turn that is running, or starts one." : "Claude gets a message after its next tool or at the end of its turn. While it is idle, the message waits for up to an hour."} The messages are kept on the server too.`,
+        ]
+      : []),
+    ...(commands
+      ? [
+          `They can also run ${name}'s own ${runs(agent)} in it while it is idle. /compact replaces the conversation so far with a summary, which cannot be undone. /review lets ${name} look at the changes that are not committed. No other command can be run.`,
         ]
       : []),
     "Nothing is approved without an answer. You can always answer in the terminal instead.",
@@ -35,13 +49,19 @@ function terms({ agent }: SessionView, server: string, prompts: boolean) {
   ];
 }
 
+const noCommands = (agent: AgentKind) =>
+  `Matka knows no safe way to run ${adapters[agent].name}'s own commands from elsewhere.`;
+
 export const remote = (args: readonly string[], context: Context) =>
   guarded(async (): Promise<Result> => {
     const [target, ...flags] = args;
     const selector = target && parseChoice(target);
     const yes = flags.includes("--yes");
     const prompts = flags.includes("--prompts");
-    if (!selector || flags.length !== Number(yes) + Number(prompts))
+    const commands = flags.includes("--commands");
+    const count = Number(yes) + Number(prompts) + Number(commands);
+    // A command takes the place of a message.
+    if (!selector || flags.length !== count || (commands && !prompts))
       return { code: 1, message: `Usage: ${usages.remote}` };
     const refusal = refuseInsideAgent(context);
     if (refusal) return refusal;
@@ -54,8 +74,16 @@ export const remote = (args: readonly string[], context: Context) =>
       };
     const client = daemonClient(context);
     const { server, deviceId } = account;
-    const chosen = prompts ? ["--prompts", "--yes"] : ["--yes"];
-    const what = prompts ? "Remote answers and messages" : "Remote answers";
+    const chosen = [
+      ...(prompts ? ["--prompts"] : []),
+      ...(commands ? ["--commands"] : []),
+      "--yes",
+    ];
+    const what = commands
+      ? "Remote answers, messages and commands"
+      : prompts
+        ? "Remote answers and messages"
+        : "Remote answers";
     if (!yes) {
       const { sessions } = await client.request("sessions", {}, { signal });
       const found = sessions.filter(
@@ -76,7 +104,9 @@ export const remote = (args: readonly string[], context: Context) =>
           code: 1,
           message: `Matka can follow ${sessionLabel(session)}, but it cannot answer ${adapters[session.agent].name} from elsewhere. Nothing was changed.`,
         };
-      const detail = terms(session, server, prompts);
+      if (commands && !remoteCommands[session.agent].length)
+        return { code: 1, message: noCommands(session.agent) };
+      const detail = terms(session, server, { prompts, commands });
       if (context.mode === "direct")
         return {
           code: 1,
@@ -106,16 +136,25 @@ export const remote = (args: readonly string[], context: Context) =>
       {
         ...{ selector, destination: { server, deviceId } },
         ...(prompts ? { prompts: true } : {}),
+        ...(commands ? { commands: true } : {}),
       },
       // The daemon waits for the server.
       { signal, timeoutMs: 8_000 },
     );
+    if (commands && !session.commands)
+      return {
+        code: 1,
+        message: `${noCommands(session.agent)} Remote answers and messages are on.`,
+      };
     return {
       code: 0,
       kind: changed ? "success" : "info",
       message: [
         `${what} are ${changed ? "now" : "already"} on for ${sessionLabel(session)}.`,
-        ...terms(session, server, session.prompts === true),
+        ...terms(session, server, {
+          prompts: session.prompts === true,
+          commands: session.commands === true,
+        }),
       ].join("\n"),
     };
   });

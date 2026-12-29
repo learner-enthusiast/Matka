@@ -14,6 +14,7 @@ import { before, position, type Page } from "./cursor.ts";
 import { clock, type DatabaseExecutor } from "./executor.ts";
 import { readableRun, type Reader } from "./reader.ts";
 
+type EventRow = typeof events.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 /** A run is only ever addressed together with its device. */
 export type DeviceRun = { deviceId: string; runId: string };
@@ -186,8 +187,9 @@ const waiting = sql<number>`(
     AND p.expires_at > clock_timestamp()
 )`;
 /** Where the next message goes, if the machine takes one. */
-const promptInputId = sql<string | null>`(
-  SELECT p.id FROM ${pendingInputs} p
+const place = sql<{ id: string; commands: unknown } | null>`(
+  SELECT jsonb_build_object('id', p.id, 'commands', p.request->'context'->'commands')
+  FROM ${pendingInputs} p
   WHERE p.session_id = ${sessions.id} AND p.status = 'waiting'
     AND p.request->'context'->>'kind' = 'prompt'
     AND p.expires_at > clock_timestamp()
@@ -204,7 +206,7 @@ const selectSummaries = (db: DatabaseExecutor) =>
       },
       lastEvent,
       waiting,
-      promptInputId,
+      place,
       position: position(sessions.lastEventAt),
     })
     .from(sessions)
@@ -353,6 +355,43 @@ export async function listOwnedEvents(
 }
 
 /** How often each kind of event, and each group of tools, was reported. */
+/**
+ * What says something about subagents, newest first: their own events, tools
+ * that one of them used or that started one, and where the session began anew.
+ */
+export function listSubagentEvents(
+  db: DatabaseExecutor,
+  reader: Reader,
+  sessionId: string,
+  limit: number,
+): Promise<Pick<EventRow, "type" | "payload" | "occurredAt">[]> {
+  const data = sql`(${events.payload}->'data')`;
+  return db
+    .select({
+      type: events.type,
+      payload: events.payload,
+      occurredAt: events.occurredAt,
+    })
+    .from(events)
+    .innerJoin(sessions, eq(events.sessionId, sessions.id))
+    .innerJoin(devices, eq(sessions.deviceId, devices.id))
+    .where(
+      and(
+        eq(events.sessionId, sessionId),
+        readableRun(reader),
+        or(
+          inArray(events.type, [
+            ...["subagent.started", "subagent.finished"],
+            ...["session.started", "tracking.resumed"],
+          ]),
+          sql`(${data} ? 'by' OR ${data} ? 'started')`,
+        ),
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(limit);
+}
+
 export function countOwnedEvents(
   db: DatabaseExecutor,
   reader: Reader,
