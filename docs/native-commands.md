@@ -2,6 +2,8 @@
 
 An agent's own commands, such as `/compact`, belong to its terminal. Matka can run two of them from the dashboard, the phone or a connected agent, both in Codex. For all others the page says that they work only in the terminal. It never replaces one with a prompt, a second session, an API call or a key press.
 
+`/model` and `/effort` are different: they are Matka's own words for a new start of the same conversation, and work for every agent that was started from elsewhere. See [models and effort](remote-launch.md#models-and-effort).
+
 ## What can run
 
 | Agent           | From elsewhere        | Side question (`/btw`)                            | Why not more                                                              |

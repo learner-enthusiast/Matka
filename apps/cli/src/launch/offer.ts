@@ -52,6 +52,7 @@ export async function offerOf(
     modes: launchModeSchema.options.filter((mode) => modes[mode]),
     // Asked for apart, since that takes a while.
     models: null,
+    efforts: [...(adapter.launch.effort?.levels ?? [])],
     savesModel: adapter.launch.savesModel === true,
   });
   try {

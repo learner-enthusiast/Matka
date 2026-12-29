@@ -6,25 +6,22 @@
   "refusedWithoutYes": true,
   "forbidden": 0,
   "daemon": 0,
-  "savedInSettings": [
-    ".cursor/cli-config.json: .model.modelId",
-    ".cursor/cli-config.json: .model.displayModelId"
-  ],
+  "savedInSettings": [],
   "ready": "Ready: Cursor CLI.",
   "start": {
     "applied": true,
-    "seconds": 5
+    "seconds": 7
   },
   "models": {
-    "source": "account",
-    "count": 11
+    "source": "version",
+    "count": 5
   },
   "conversationsListed": 0,
   "changedModel": {
     "from": "composer-2.5",
-    "to": "grok-4.7-low",
+    "to": "cursor-grok-4.6-medium",
     "sameSession": true,
-    "seconds": 6
+    "seconds": 9
   },
   "stopped": true,
   "sessionsLeftOpen": 0,

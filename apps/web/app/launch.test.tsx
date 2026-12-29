@@ -21,6 +21,7 @@ import { fakeLive, type FakeLive } from "@matka/client/testing";
 import { LiveProvider } from "./Live";
 import { LaunchControls } from "./sessions/Launch";
 import { NewAgentView } from "./sessions/new/NewAgent";
+import { Steer } from "./sessions/[id]/Steer";
 
 // Component behavior only. The API and the stream are stubs.
 configure({ asyncUtilTimeout: 5_000 });
@@ -34,7 +35,13 @@ const agent = (
   changes: Partial<LaunchAgent> = {},
 ): LaunchAgent => ({
   ...{ agent: kind, runtime: "0123456789abcdef", version: "1.0.0" },
-  ...{ state: "ready", modes: ["plan"], models: null, savesModel: false },
+  ...{
+    state: "ready",
+    modes: ["plan"],
+    models: null,
+    efforts: [],
+    savesModel: false,
+  },
   needsPrompt: { start: false, resume: false },
   ...changes,
 });
@@ -54,6 +61,7 @@ const target = (
       { id: id(702), name: "site" },
     ],
     ...{ answers: false, conversations: null, limit: 2, running: [] },
+    using: [],
     ...changes,
   },
 });
@@ -276,7 +284,7 @@ test("offers the models of that machine's plan, or any by name", async () => {
   // It is not the model of another agent, which may not have it.
   choose("Agent", "cursor");
   expect(
-    screen.getByText(/has not listed them.*keeps a chosen model/),
+    screen.getByText(/has not listed them.*keeps what you choose/),
   ).toBeDefined();
   choose("Agent", "gemini");
   expect(screen.getByText(/may not include all/)).toBeDefined();
@@ -344,22 +352,125 @@ test("stops an agent only after a second, deliberate click", async () => {
   });
 });
 
-test("changes the model of a session that runs", async () => {
+const levels: LaunchAgent["models"] = {
+  source: "account",
+  items: [
+    { id: "opus", name: "Opus 5.6", efforts: ["low", "high", "max"] },
+    { id: "haiku", name: "Haiku 5.5", efforts: ["low", "high"] },
+    { id: "old", name: "Old", efforts: [] },
+  ],
+};
+const running = (using: { model: string | null; effort: string | null }) =>
+  ({
+    ...{ stop: id(7), resume: null },
+    change: {
+      ...agent("claude_code", { models: levels, efforts: ["low", "high"] }),
+      ...{ policy: id(800), using },
+    },
+  }) satisfies Controls;
+test("/model and /effort change a session that runs", async () => {
   const { api, calls, state, show } = setup();
-  const change = { ...agent("claude_code", { models }), policy: id(800) };
-  state.controls = { stop: id(7), resume: null, change };
+  state.controls = running({ model: "opus", effort: "max" });
   show(<LaunchControls api={api} session={session} />);
-  fireEvent.click(await screen.findByRole("button", { name: /Change model/ }));
+  await screen.findByText("Started with Opus 5.6 and max effort.");
+  fireEvent.click(screen.getByRole("button", { name: "/model" }));
   expect(screen.getByText(/right now is cut off/)).toBeDefined();
-  press("Go on with this model");
-  await screen.findByText("Enter the model to go on with.");
+  press("Apply");
+  await screen.findByText(/It runs with that already/);
   expect(calls.request).not.toHaveBeenCalled();
-  choose("Model", "opus");
-  press("Go on with this model");
+  choose("Model", "old");
+  expect(screen.queryByLabelText("Effort")).toBeNull();
+  expect(screen.getByText("This model has no levels of effort.")).toBeDefined();
+  choose("Model", "haiku");
+  // It does not have the level from before, so none is chosen for it.
+  expect(screen.getByLabelText<HTMLSelectElement>("Effort").value).toBe("");
+  choose("Effort", "high");
+  press("Apply");
   await waitFor(() => {
     expect(calls.request.mock.calls[0]?.[0].request).toEqual({
       ...{ type: "resume", sessionId: id(500), policy: id(800) },
-      ...{ replaces: id(7), model: "opus", runtime: "0123456789abcdef" },
+      ...{ replaces: id(7), runtime: "0123456789abcdef" },
+      ...{ model: "haiku", effort: "high" },
+    });
+  });
+});
+
+test("the same words work as a message, and are never sent as one", async () => {
+  const { api, calls, state, show } = setup();
+  state.controls = running({ model: "opus", effort: null });
+  const open = { ...session, promptInputId: id(9) };
+  const steer = () => {
+    show(<Steer api={api} session={open} onSent={() => undefined} />);
+    return screen.getByRole("combobox");
+  };
+  const type = (value: string) => {
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value } });
+    fireEvent.keyDown(field, { key: "Enter" });
+  };
+  steer();
+  type("/effort Extra High");
+  await screen.findByLabelText("Effort");
+  press("Apply");
+  await screen.findByText(/no effort “xhigh” for this model/);
+  press("Cancel");
+  type("/model haiku 5.5");
+  const model = await screen.findByLabelText<HTMLSelectElement>("Model");
+  expect(model.value).toBe("haiku");
+  press("Cancel");
+  type("/effort high");
+  await screen.findByLabelText("Effort");
+  press("Apply");
+  await screen.findByText(/Waiting for the machine/);
+  expect(calls.request.mock.calls.map(([one]) => one.request)).toEqual([
+    {
+      ...{ type: "resume", sessionId: id(500), policy: id(800) },
+      ...{ replaces: id(7), runtime: "0123456789abcdef" },
+      ...{ model: "opus", effort: "high" },
+    },
+  ]);
+  cleanup();
+  // Started by hand in a terminal, where nobody may stop it from here.
+  state.controls = { stop: null, resume: null, change: null };
+  steer();
+  type("/model opus");
+  await screen.findByText(/started or resumed from here/);
+  expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+});
+
+test("a level that belongs to the model has to be chosen with it", async () => {
+  const { api, calls, show } = setup([
+    target({
+      agents: [
+        agent("cursor", {
+          models: {
+            source: "account",
+            items: [
+              {
+                ...{ id: "grok-4.7", name: "Grok 4.7", needsEffort: true },
+                efforts: ["low", "xhigh"],
+              },
+            ],
+          },
+        }),
+      ],
+    }),
+  ]);
+  show(<NewAgentView api={api} />);
+  await screen.findByText(/Choose a model first/);
+  choose("Model, if you want", "grok-4.7");
+  press("Start Cursor CLI");
+  await screen.findByText(/offered only with one/);
+  expect(calls.request).not.toHaveBeenCalled();
+  choose("Effort, if you want", "xhigh");
+  choose("First message, if you want", "/effort high");
+  press("Start Cursor CLI");
+  await screen.findByText(/in their own fields/);
+  choose("First message, if you want", "");
+  press("Start Cursor CLI");
+  await waitFor(() => {
+    expect(calls.request.mock.calls[0]?.[0].request).toMatchObject({
+      ...{ type: "start", model: "grok-4.7", effort: "xhigh" },
     });
   });
 });

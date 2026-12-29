@@ -5,8 +5,10 @@ import {
   MAX_MESSAGE_LENGTH,
   SESSIONS_PATH,
   type LaunchAgent,
+  type LaunchControls as Controls,
   type LaunchInput,
   type LaunchMode,
+  type LaunchSettings,
   type SessionSummary,
 } from "@matka/protocol";
 import {
@@ -18,8 +20,18 @@ import {
   launchPromptProblem,
   launchWords,
   BY_NAME,
+  effortChoices,
+  effortHelp,
+  effortProblem,
+  firstSettings,
+  hasEffort,
+  isSame,
   modelChoices,
   modelHelp,
+  notChangeable,
+  SAME,
+  type Setting,
+  settingsWords,
   modeWords,
   refusal,
   SOON_MS,
@@ -71,40 +83,64 @@ export function useLaunch(api: Api) {
   return { busy, note, setNote, send };
 }
 
+type Asked = { setting: Setting; value: string };
 /** Everything that an agent gets with its start. */
 export function useChoices(
   agent: LaunchAgent | undefined,
   isStart: boolean,
-  needsModel = false,
+  change?: { using: LaunchSettings; asked?: Asked | undefined },
 ) {
+  const [first] = useState(() =>
+    agent && change
+      ? firstSettings(agent, change.using, change.asked)
+      : { model: "", effort: "" },
+  );
   const [text, setText] = useState("");
   const [mode, setMode] = useState<LaunchMode | "">("");
-  const [picked, setPicked] = useState("");
-  const [typed, setTyped] = useState("");
+  const [picked, setPicked] = useState(() =>
+    !first.model || agent?.models?.items.some(({ id }) => id === first.model)
+      ? first.model
+      : BY_NAME,
+  );
+  const [typed, setTyped] = useState(picked === BY_NAME ? first.model : "");
+  const [level, setLevel] = useState(first.effort);
+  const [wrongEffort, setWrongEffort] = useState("");
   const [wrong, setWrong] = useState("");
   const [wrongModel, setWrongModel] = useState("");
   const isNeeded = agent?.needsPrompt[isStart ? "start" : "resume"] ?? false;
   const chosen = agent?.modes.find((one) => one === mode);
-  const models = agent && modelChoices(agent, needsModel);
+  const models = agent && modelChoices(agent);
   // Of another agent before, or gone from the list.
   const listed = models?.some(([id]) => id === picked) ? picked : "";
   const isTyped = !models || listed === BY_NAME;
   const model = (isTyped ? typed : listed).trim();
+  const efforts = agent && effortChoices(agent, model);
+  // Not every model has the level that was chosen for the one before.
+  const effort = efforts?.some(([id]) => id === level) ? level : "";
   return {
     ...{ text, setText, mode: chosen ?? "", setMode, wrong, isNeeded },
     ...{ models, listed, setPicked, isTyped, typed, setTyped },
-    ...{ wrongModel, needsModel },
+    ...{ wrongModel, model, efforts, effort, setLevel, wrongEffort },
     /** Undefined when something has to be corrected first. */
     read: () => {
       const found = launchPromptProblem(text, isNeeded);
-      const foundModel = launchModelProblem(model, needsModel);
+      const foundModel = launchModelProblem(model);
+      const foundEffort =
+        (agent && effortProblem(agent, model, effort)) ||
+        (level && !effort && change?.asked?.setting === "effort"
+          ? `There is no effort “${level}” for this model.`
+          : change && isSame(change.using, { model, effort })
+            ? SAME
+            : "");
       setWrong(found);
       setWrongModel(foundModel);
-      if (found || foundModel || !agent) return undefined;
+      setWrongEffort(foundEffort);
+      if (found || foundModel || foundEffort || !agent) return undefined;
       return {
         runtime: agent.runtime,
         ...(chosen ? { mode: chosen } : {}),
         ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
         ...(text.trim() ? { prompt: text } : {}),
       };
     },
@@ -113,15 +149,18 @@ export function useChoices(
 export function Choices({
   agent,
   choices,
+  isChange = false,
 }: {
   agent: LaunchAgent;
   choices: ReturnType<typeof useChoices>;
+  isChange?: boolean;
 }) {
   const id = useId();
   const { text, setText, mode, setMode, wrong, isNeeded } = choices;
   const { models, listed, setPicked, isTyped, typed, setTyped } = choices;
-  const { wrongModel, needsModel } = choices;
-  const label = needsModel ? "Model" : "Model, if you want";
+  const { wrongModel, model, efforts, effort, setLevel, wrongEffort } = choices;
+  const label = isChange ? "Model" : "Model, if you want";
+  const help = effortHelp(agent, model);
   return (
     <>
       <div>
@@ -165,6 +204,22 @@ export function Choices({
           onChange={setTyped}
         />
       )}
+      {(efforts ?? help) && (
+        <div>
+          {efforts && (
+            <Select
+              label={isChange ? "Effort" : "Effort, if you want"}
+              value={effort}
+              options={efforts}
+              onChange={setLevel}
+            />
+          )}
+          <p className={(efforts ? "mt-1 " : "") + muted}>{help}</p>
+        </div>
+      )}
+      <p role="alert" className="text-body leading-5 empty:hidden">
+        {wrongEffort}
+      </p>
       {agent.modes.length > 0 && (
         <Select
           label="Mode"
@@ -265,6 +320,18 @@ export function Receipt({
   );
 }
 
+const useControls = (api: Api, sessionId: string) =>
+  useResource(
+    useCallback(
+      (options: { signal: AbortSignal }) =>
+        api.launches.controls.query({ sessionId }, options),
+      [api, sessionId],
+    ),
+    (signal) =>
+      ["devices", "launch"].includes(signal.type) ||
+      (signal.type === "session" && signal.sessionId === sessionId),
+  );
+
 /** Stops or resumes the agent of one session, where its machine allows that. */
 export function LaunchControls({
   api,
@@ -273,16 +340,7 @@ export function LaunchControls({
   api: Api;
   session: SessionSummary;
 }) {
-  const { data, refresh } = useResource(
-    useCallback(
-      (options: { signal: AbortSignal }) =>
-        api.launches.controls.query({ sessionId: session.id }, options),
-      [api, session.id],
-    ),
-    (signal) =>
-      ["devices", "launch"].includes(signal.type) ||
-      (signal.type === "session" && signal.sessionId === session.id),
-  );
+  const { data, refresh } = useControls(api, session.id);
   const [last, setLast] = useState("");
   const { stop, resume, change } = data ?? {};
   if (!stop && !resume && !last) return null;
@@ -307,7 +365,7 @@ export function LaunchControls({
       )}
       {stop && <Stop key={stop} {...{ api, session, sent }} id={stop} />}
       {stop && change && (
-        <ChangeModel
+        <Settings
           key={"change" + stop}
           {...{ api, session, sent }}
           agent={change}
@@ -375,25 +433,85 @@ function Stop({ api, session, id, sent }: ControlProps & { id: string }) {
   );
 }
 type AgentProps = ControlProps & { agent: LaunchAgent & { policy: string } };
-/** The same conversation with another model, which takes a new start. */
-function ChangeModel(props: AgentProps & { replaces: string }) {
-  const [open, setOpen] = useState(false);
+type ChangeProps = ControlProps & {
+  agent: NonNullable<Controls["change"]>;
+  replaces: string;
+};
+/** `/model` and `/effort` of an agent that runs, as buttons. */
+function Settings({ agent, ...props }: ChangeProps) {
+  const [open, setOpen] = useState<Setting>();
+  const buttons = (["model", "effort"] as const).filter(
+    (one) => one === "model" || hasEffort(agent),
+  );
   return (
     <div className="mt-3">
-      <Button
-        variant="secondary"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {open ? "Keep the model" : "Change model…"}
-      </Button>
+      <p className={muted}>{settingsWords(agent, agent.using)}</p>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {buttons.map((one) => (
+          <Button
+            key={one}
+            variant="secondary"
+            aria-expanded={open === one}
+            onClick={() => {
+              setOpen(open === one ? undefined : one);
+            }}
+          >
+            /{one}
+          </Button>
+        ))}
+      </div>
       {open && (
         <div className="mt-3">
-          <Resume {...props} />
+          <Resume {...props} agent={agent} using={agent.using} />
         </div>
       )}
+    </div>
+  );
+}
+/** The same, typed as a message to the session. */
+export function TypedSetting({
+  api,
+  session,
+  asked,
+  onClose,
+}: {
+  api: Api;
+  session: SessionSummary;
+  asked: Asked;
+  onClose: () => void;
+}) {
+  const { data, error, refresh } = useControls(api, session.id);
+  const [last, setLast] = useState("");
+  const { stop, change } = data ?? {};
+  return (
+    <div
+      role="group"
+      aria-label={`/${asked.setting}`}
+      className="mt-3 rounded-field border border-border bg-card p-3"
+    >
+      {last ? (
+        <Receipt api={api} id={last} here={session.id} />
+      ) : stop && change ? (
+        <Resume
+          {...{ api, session, asked }}
+          agent={change}
+          using={change.using}
+          replaces={stop}
+          sent={setLast}
+        />
+      ) : (
+        <p role="status" className="text-body leading-5">
+          {data
+            ? notChangeable(session.agent)
+            : error
+              ? ""
+              : "Asking what can be chosen…"}
+        </p>
+      )}
+      <Problem text={error} retry={refresh} />
+      <Button variant="secondary" className="mt-3" onClick={onClose}>
+        {last ? "Close" : "Cancel"}
+      </Button>
     </div>
   );
 }
@@ -403,9 +521,16 @@ function Resume({
   sent,
   agent,
   replaces,
-}: AgentProps & { replaces?: string }) {
+  using,
+  asked,
+}: AgentProps & {
+  /** The request whose agent runs, and what it was started with. */
+  replaces?: string;
+  using?: LaunchSettings;
+  asked?: Asked;
+}) {
   const { busy, note, send } = useLaunch(api);
-  const choices = useChoices(agent, false, replaces !== undefined);
+  const choices = useChoices(agent, false, using && { using, asked });
   const resume = async () => {
     const chosen = choices.read();
     if (!chosen) return;
@@ -428,7 +553,7 @@ function Resume({
     >
       <p className={muted}>
         {replaces
-          ? `${agentNames[session.agent]} is stopped and opens the same conversation again with that model on `
+          ? `${agentNames[session.agent]} is stopped and opens the same conversation again with what you choose here on `
           : `${agentNames[session.agent]} opens the same conversation again on `}
         <span translate="no">{session.machine.name}</span>, and this session
         goes on.{" "}
@@ -436,10 +561,10 @@ function Resume({
           ? "What it is doing right now is cut off."
           : "What happened there in between is not shown."}
       </p>
-      <Choices agent={agent} choices={choices} />
+      <Choices {...{ agent, choices }} isChange={using !== undefined} />
       <div>
         <Button type="submit" disabled={busy}>
-          {busy ? "Sending…" : replaces ? "Go on with this model" : "Resume"}
+          {busy ? "Sending…" : replaces ? "Apply" : "Resume"}
         </Button>
       </div>
       <p role="alert" className="text-body leading-5">

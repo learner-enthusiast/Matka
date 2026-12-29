@@ -30,7 +30,10 @@ const initializedSchema = z
     response: z.looseObject({
       response: z.looseObject({
         models: z.array(
-          z.looseObject({ value: z.string(), displayName: z.string() }),
+          z.looseObject({
+            ...{ value: z.string(), displayName: z.string() },
+            supportedEffortLevels: z.array(z.string()).default([]),
+          }),
         ),
       }),
     }),
@@ -39,7 +42,9 @@ const initializedSchema = z
     response.response.models
       // The same as naming none.
       .filter(({ value }) => value !== "default")
-      .map(({ value, displayName }) => ({ id: value, name: displayName })),
+      .map(({ value, displayName, supportedEffortLevels }) => ({
+        ...{ id: value, name: displayName, efforts: supportedEffortLevels },
+      })),
   );
 
 export const claudeCode: Adapter = {
@@ -52,6 +57,10 @@ export const claudeCode: Adapter = {
     prompt: (text) => [` ${text}`],
     modes: { plan: ["--permission-mode", "plan"] },
     model: "--model",
+    effort: {
+      args: (level) => ["--effort", level],
+      levels: ["low", "medium", "high", "xhigh", "max"],
+    },
     models: {
       source: "account",
       // The first message of its own SDK. No hook, MCP server or record.

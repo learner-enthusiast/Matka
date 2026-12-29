@@ -55,6 +55,10 @@ export const copilot: Adapter = {
     prompt: (text) => ["-i", ` ${text}`],
     modes: { plan: ["--plan"] },
     model: "--model",
+    effort: {
+      args: (level) => ["--reasoning-effort", level],
+      levels: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+    },
     // It lists them only inside of a session, but its help has all it knows.
     models: {
       ...{ source: "version", args: ["help", "config"] },

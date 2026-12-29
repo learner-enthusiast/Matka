@@ -22,17 +22,19 @@ This report was written before the change was committed. Nothing was published o
 
 The owner asked for the parts that were missing: a choice of the model, a list of earlier sessions, and both on the phone.
 
-| Agent           | Models listed | Changed in the same conversation                 | Kept as the usual one |
-| --------------- | ------------- | ------------------------------------------------ | --------------------- |
-| Claude Code     | By sign-in    | `opus` to `haiku`, seen at the scripted model    | No                    |
-| Codex           | By sign-in    | `gpt-6.2-sol` to `gpt-6-luna`, seen there        | No                    |
-| Copilot CLI     | By version    | `claude-sonnet-5.5` to `gpt-6.2-sol`, seen there | No                    |
-| Gemini CLI      | By version    | `flash` to `pro`, seen there                     | No                    |
-| Grok Build      | By sign-in    | `grok-4.5` to `grok-4.6`, with the real model    | **Yes**               |
-| Cursor CLI      | By sign-in    | `composer-2.5` to `grok-4.7-low`, real           | **Yes**               |
-| Antigravity CLI | By sign-in    | Hydrogen (Low) to Helium (Low), real             | No                    |
+**Later that day** `/model` and `/effort` were added, the same on the dashboard and the phone. The table shows the last runs.
 
-With the real models it was seen that the agent took the option, went on in the same conversation and answered. Which model answered is known only to its provider.
+| Agent           | Models listed | Changed in the same conversation                                                                                            | Kept as the usual one |
+| --------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Claude Code     | By sign-in    | `opus`, low to `sonnet`, max. Both seen at the scripted model                                                               | No                    |
+| Codex           | By sign-in    | `gpt-6.2-sol`, high to `gpt-6-luna`, low. Both seen there                                                                   | No                    |
+| Copilot CLI     | By version    | `gpt-6.2-sol`, high to `claude-sonnet-5.5`, max. Both seen there, the first as a larger budget for thinking                 | No                    |
+| Gemini CLI      | By version    | `flash` to `pro`, seen there. It has no effort                                                                              | No                    |
+| Grok Build      | By sign-in    | `grok-4.6`, low to `grok-4.5`, high, with the real model                                                                    | **Yes**               |
+| Cursor CLI      | By version    | `composer-2.5` to `cursor-grok-4.6-medium`, real. `grok-4.7` with low became `grok-4.7-low`, which the owner's plan refuses | **Yes**               |
+| Antigravity CLI | By sign-in    | `gemini-4-hydrogen`, low to `gemini-helium`, medium, real                                                                   | No                    |
+
+With the real models it was seen that the agent took the option, went on in the same conversation and answered a new question. The first runs of that day proved less for these three: the answer from before was still on the screen, and the lab took it for the new one. Which model answered is known only to its provider.
 
 The list of earlier sessions was read from the real records of Claude Code, Codex, Copilot CLI and Gemini CLI in the lab, and holds the conversation that a person had there before Matka ran. For Grok, Cursor and Antigravity it was tested with files in their form only.
 

@@ -11,7 +11,7 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
-import { linesLike } from "./models.ts";
+import { byLevel, linesLike } from "./models.ts";
 
 const common = renaming({
   ...{ conversationId: "session_id", hookEventName: "hook_event_name" },
@@ -80,7 +80,7 @@ export const antigravity: Adapter = {
     model: "--model",
     models: {
       ...{ source: "account", args: ["models"] },
-      read: linesLike(/^(\S+)\t(.+)$/u),
+      read: byLevel(linesLike(/^(\S+)\t(.+)$/u)),
     },
     shellMark: "ANTIGRAVITY_AGENT",
     // True for all but its shared server, which has to be asked for.

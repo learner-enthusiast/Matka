@@ -21,7 +21,7 @@ import { buildHarness, disposableDatabase } from "../helpers/harness.ts";
  * The dashboard's calls → server → WebSocket → daemon → the real agent, and
  * its own hooks back again.
  *
- *   node --env-file=.env apps/server/test/live/remote-lab.ts claude|codex|copilot|gemini|grok|cursor|agy [--sign-in FILE] [--models ONE,OTHER [--short]] [--record]
+ *   node --env-file=.env apps/server/test/live/remote-lab.ts claude|codex|copilot|gemini|grok|cursor|agy [--sign-in FILE] [--models ONE,OTHER [--efforts ONE,OTHER] [--short]] [--record]
  *
  * Isolated like cloud-lab.ts. Simulated are the Clerk identity and, without
  * --sign-in, the answers of the model. With it, three tiny prompts are sent.
@@ -33,6 +33,8 @@ const { values, positionals } = parseArgs({
     "sign-in": { type: "string" },
     /** Two of the agent's models: to start with, and to change to. */
     models: { type: "string" },
+    /** The same for the levels of effort. */
+    efforts: { type: "string" },
     /** Ends after that change. All of it would be too many requests a minute. */
     short: { type: "boolean", default: false },
   },
@@ -164,10 +166,14 @@ try {
         [sessionId],
       )
     ).rows[0]?.id;
-  const answered = async () => {
+  const answered = async (wanted = reply) => {
+    let shown = "";
     const { screens } = await until("the answer", async () => {
       const now = await look();
-      return Object.values(now.screens).some((one) => reply.test(one)) && now;
+      shown = Object.values(now.screens).join("\n---\n");
+      return wanted.test(shown) && now;
+    }).catch((error: unknown) => {
+      throw new Error(`${String(error)}:\n${shown}`);
     });
     return Object.values(screens).join("\n");
   };
@@ -203,16 +209,21 @@ try {
       "The conversation from before is not listed",
     );
   const [model, another] = values.models?.split(",") ?? [];
+  const [effort, anotherEffort] = values.efforts?.split(",") ?? [];
   if (another) writeFileSync(join(bridge, "wanted"), another);
 
   const begun = await timed({
     ...{ type: "start", agent: kind, projectId, ...choices, prompt },
     ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
   });
   const native = await nativeOf(begun.sessionId);
   await answered();
   // Another model for the conversation that is open right now.
   let changed: Awaited<ReturnType<typeof timed>> | undefined;
+  // The first answer is still on the screen, so a real model is asked for
+  // another word. What a scripted one was asked for is in `modelsAsked`.
+  const next = signIn ? prompt.replace("pineapple", "mango") : prompt;
   if (another) {
     const change = await until("the offer to change", async () => {
       const now = await api.controls.query({
@@ -221,13 +232,15 @@ try {
       return now.change ?? undefined;
     });
     deepStrictEqual(change.runtime, mine.runtime);
+    deepStrictEqual(change.using, { model, effort: effort ?? null });
     changed = await timed({
       ...{ type: "resume", sessionId: begun.sessionId ?? "" },
-      ...{ ...choices, prompt, model: another, replaces: begun.id },
+      ...{ ...choices, prompt: next, model: another, replaces: begun.id },
+      ...(anotherEffort ? { effort: anotherEffort } : {}),
     });
     deepStrictEqual(changed.sessionId, begun.sessionId, "Another session");
     deepStrictEqual(await nativeOf(changed.sessionId), native);
-    await answered();
+    await answered(signIn ? /MANGO/u : reply);
     deepStrictEqual(Object.keys((await look()).screens).length, 1);
   }
   await stop(changed?.id ?? begun.id);
@@ -320,6 +333,7 @@ try {
     ...(changed && {
       changedModel: {
         ...{ from: model, to: another, sameSession: true },
+        ...(effort ? { effortFrom: effort, effortTo: anotherEffort } : {}),
         seconds: Math.ceil(changed.ms / 1_000),
       },
     }),

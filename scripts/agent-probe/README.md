@@ -53,7 +53,7 @@ LAB_BUS=/path/lab.bus node lab/launch.ts agy --sign-in agy=FILE
 
 Three experiments belong to [remote agents](../../docs/remote-launch.md):
 
-- `slowCloudRemote` starts, resumes and stops one agent over a real server and database. `node apps/server/test/live/remote-lab.ts <agent>` starts it, with `MATKA_TEST_DATABASE_URL` set and `--record` to keep the evidence. `--models ONE,OTHER --short` tries only a start with one model and the change to another. Give each agent some room: on a full computer the lab runs out of time.
+- `slowCloudRemote` starts, resumes and stops one agent over a real server and database. `node apps/server/test/live/remote-lab.ts <agent>` starts it, with `MATKA_TEST_DATABASE_URL` set and `--record` to keep the evidence. `--models ONE,OTHER --short` tries only a start with one model and the change to another, and `--efforts ONE,OTHER` does the same for the effort. Give each agent some room: on a full computer the lab runs out of time.
 - `slowNativeCommands` runs `/compact` and `/review` in an open Codex session, through Matka's own client.
 - `childLineage` (Claude Code, Codex, Copilot CLI) starts subagents, also below each other, and passes what the hooks say through the shipped adapter. `slowSideQuestion` types `/btw` into Claude Code.
 

@@ -147,7 +147,11 @@ test("commands can be looked up where nothing can be sent", () => {
   expect(screen.getByText("/btw")).toBeDefined();
   expect(screen.queryByRole("button", { name: /Send|Run/u })).toBeNull();
   cleanup();
-  // Nothing is claimed without a source.
+  // Without a source only Matka's own are claimed.
   show({ agent: "cursor", promptInputId: null, commands: [] });
-  expect(screen.queryByText(/^Commands of/u)).toBeNull();
+  expect(
+    screen
+      .getAllByRole("listitem")
+      .map((one) => /^\/[a-z]+/u.exec(one.textContent)?.[0]),
+  ).toEqual(["/model", "/effort"]);
 });

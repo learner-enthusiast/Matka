@@ -77,7 +77,12 @@ function whenFree(action: () => void) {
  */
 export function openDatabase(
   path: string,
-  schema: { version: number; sql: string },
+  schema: {
+    version: number;
+    sql: string;
+    /** By version, what leads from it to the next one. */
+    upgrades?: Readonly<Record<number, string>>;
+  },
   problem: string,
 ): DatabaseSync {
   try {
@@ -101,6 +106,21 @@ export function openDatabase(
         if (versionOf() !== 0) return;
         db.exec(schema.sql);
         db.exec(`PRAGMA user_version = ${String(schema.version)}`);
+      });
+    const { upgrades = {} } = schema;
+    if (upgrades[versionOf()] !== undefined)
+      transaction(db, () => {
+        // All steps or none. Another process may have taken them already.
+        for (let from = versionOf(); from < schema.version; from++) {
+          const sql = upgrades[from];
+          if (sql === undefined)
+            throw new StorageError(
+              `${path} belongs to another version of Matka.`,
+            );
+          db.exec(sql);
+        }
+        if (versionOf() < schema.version)
+          db.exec(`PRAGMA user_version = ${String(schema.version)}`);
       });
     if (versionOf() !== schema.version)
       throw new StorageError(`${path} belongs to another version of Matka.`);

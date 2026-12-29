@@ -33,25 +33,25 @@ Fewer permissions count at once. More permissions also need a new sign-in, becau
 
 An agent can do something only if **all** of these allow it, checked again in the same transaction as the change: the token's scopes, the connection's scopes, the owner, the assignment, the session's own consent, and what the native agent supports.
 
-| Scope                   | Lets it                                                              | Given at first | The session must also                                         |
-| ----------------------- | -------------------------------------------------------------------- | -------------- | ------------------------------------------------------------- |
-| `matka:connection:read` | See its own connection                                               | Always         |                                                               |
-| `matka:devices:read`    | See assigned machines                                                | Yes            |                                                               |
-| `matka:sessions:read`   | See assigned sessions and their progress                             | Yes            | Be shared                                                     |
-| `matka:events:read`     | See their events and subagents, no content                           | Yes            | Be shared                                                     |
-| `matka:logs:read`       | Read what they printed, as plain text                                | No             | Send its terminal output                                      |
-| `matka:inputs:read`     | See what they ask                                                    | Yes            | Have remote answers on                                        |
-| `matka:messages:read`   | Look into mailboxes, and take messages out                           | No             |                                                               |
-| `matka:messages:write`  | Leave messages                                                       | No             | Allow messages in the dashboard                               |
-| `matka:inputs:reply`    | Answer questions with text                                           | No             | Have remote answers on                                        |
-| `matka:prompts:send`    | Send messages that nobody asked for                                  | No             | Allow them, with `--prompts`                                  |
-| `matka:inputs:approve`  | Approve permission requests                                          | No             | Have remote answers on                                        |
-| `matka:inputs:deny`     | Deny them                                                            | No             | Have remote answers on                                        |
-| `matka:inputs:escalate` | Mark a request for you to decide                                     | No             | Have an open request                                          |
-| `matka:commands:run`    | Run `/compact` and `/review` of Codex                                | No             | Allow them, with `--commands`                                 |
-| `matka:agents:read`     | See where agents may be started, and what became of its own requests | No             |                                                               |
-| `matka:agents:start`    | Start agents, and resume ended sessions, also with a chosen model    | No             | Be on a machine that [allows it](../remote-launch.md#consent) |
-| `matka:agents:stop`     | Stop what this connection started                                    | No             | The same                                                      |
+| Scope                   | Lets it                                                                      | Given at first | The session must also                                         |
+| ----------------------- | ---------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------- |
+| `matka:connection:read` | See its own connection                                                       | Always         |                                                               |
+| `matka:devices:read`    | See assigned machines                                                        | Yes            |                                                               |
+| `matka:sessions:read`   | See assigned sessions and their progress                                     | Yes            | Be shared                                                     |
+| `matka:events:read`     | See their events and subagents, no content                                   | Yes            | Be shared                                                     |
+| `matka:logs:read`       | Read what they printed, as plain text                                        | No             | Send its terminal output                                      |
+| `matka:inputs:read`     | See what they ask                                                            | Yes            | Have remote answers on                                        |
+| `matka:messages:read`   | Look into mailboxes, and take messages out                                   | No             |                                                               |
+| `matka:messages:write`  | Leave messages                                                               | No             | Allow messages in the dashboard                               |
+| `matka:inputs:reply`    | Answer questions with text                                                   | No             | Have remote answers on                                        |
+| `matka:prompts:send`    | Send messages that nobody asked for                                          | No             | Allow them, with `--prompts`                                  |
+| `matka:inputs:approve`  | Approve permission requests                                                  | No             | Have remote answers on                                        |
+| `matka:inputs:deny`     | Deny them                                                                    | No             | Have remote answers on                                        |
+| `matka:inputs:escalate` | Mark a request for you to decide                                             | No             | Have an open request                                          |
+| `matka:commands:run`    | Run `/compact` and `/review` of Codex                                        | No             | Allow them, with `--commands`                                 |
+| `matka:agents:read`     | See where agents may be started, and what became of its own requests         | No             |                                                               |
+| `matka:agents:start`    | Start agents, and resume ended sessions, also with a chosen model and effort | No             | Be on a machine that [allows it](../remote-launch.md#consent) |
+| `matka:agents:stop`     | Stop what this connection started                                            | No             | The same                                                      |
 
 Printed text comes from programs and other agents, and may try to give instructions. `get_session_log` says that it is data, but whether an agent keeps to that is up to its model. So the scope is never given by itself. A connection made earlier does not get it either. Change it on the page **Connected agents**.
 

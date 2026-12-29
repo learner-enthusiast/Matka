@@ -32,6 +32,9 @@ const modelsSchema = z
           id: z.string(),
           displayName: z.string(),
           hidden: z.boolean().optional(),
+          supportedReasoningEfforts: z
+            .array(z.looseObject({ reasoningEffort: z.string() }))
+            .default([]),
         }),
       ),
     }),
@@ -39,7 +42,10 @@ const modelsSchema = z
   .transform(({ result }) =>
     result.data
       .filter(({ hidden }) => !hidden)
-      .map(({ id, displayName }) => ({ id, name: displayName })),
+      .map(({ id, displayName, supportedReasoningEfforts }) => ({
+        ...{ id, name: displayName },
+        efforts: supportedReasoningEfforts.map((one) => one.reasoningEffort),
+      })),
   );
 
 export const codex: Adapter = {
@@ -53,6 +59,11 @@ export const codex: Adapter = {
     prompt: (text) => [` ${text}`],
     modes: {},
     model: "--model",
+    effort: {
+      // It has no option of its own for this. The value is TOML.
+      args: (level) => ["-c", `model_reasoning_effort="${level}"`],
+      levels: ["low", "medium", "high", "xhigh"],
+    },
     models: {
       source: "account",
       // A server of its own for this question, without a thread.

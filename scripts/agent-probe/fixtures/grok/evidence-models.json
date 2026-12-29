@@ -10,7 +10,7 @@
   "ready": "Ready: Grok Build.",
   "start": {
     "applied": true,
-    "seconds": 8
+    "seconds": 20
   },
   "models": {
     "source": "account",
@@ -18,10 +18,12 @@
   },
   "conversationsListed": 0,
   "changedModel": {
-    "from": "grok-4.5",
-    "to": "grok-4.6",
+    "from": "grok-4.6",
+    "to": "grok-4.5",
     "sameSession": true,
-    "seconds": 10
+    "effortFrom": "low",
+    "effortTo": "high",
+    "seconds": 16
   },
   "stopped": true,
   "sessionsLeftOpen": 0,

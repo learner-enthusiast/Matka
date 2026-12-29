@@ -238,3 +238,14 @@ Mistakes in the models of the campaign, where Matka was right: a tool that ends 
 ## Remote agents, 2026-12-29
 
 The failures of RA01 to RA06, with their causes and repairs, are in the [report](../verification/remote-agents.md#found-on-the-way).
+
+Found afterwards, by CI and by the work on `/effort`:
+
+| Symptom                                                                              | Cause                                                                                         | Repair and test                                                                      |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| One line of 60 kB without spaces held up the daemon for seconds                      | Older. The search for the last word tried every place in it                                   | It looks from the end. `terminal.test.ts`, and the same output for 2,143 random runs |
+| CI could not lint the pages, though it worked on a computer that had built them once | The lint needs types that only the type check generates                                       | `turbo.json` runs that first. A fresh clone passes                                   |
+| The lab said that a real agent answered with another model when it had not           | The answer from before was still on the screen                                                | It asks for another word. All three were run again                                   |
+| Cursor's list was described as what the plan offers                                  | It also lists models that it refuses later                                                    | The page says that a plan may not include all                                        |
+| A start could go on after the owner had just withdrawn or changed what is allowed    | New. Asking the agent for its models can take 20 seconds, and nothing looked again afterwards | The machine checks again after the wait. `launches-cli.integration.test.ts`          |
+| CI could check the server's tests and two labs before what they import was built     | Older. They read the source of other workspaces, which only their paths tell                  | `turbo.json` names them. Each workspace alone passes in a fresh clone                |

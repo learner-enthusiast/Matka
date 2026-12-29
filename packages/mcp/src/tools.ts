@@ -177,7 +177,7 @@ const tools = {
     scope: "matka:agents:read",
     title: "List where agents can be started",
     description:
-      "Connected machines whose owner allows starting agents, with the agents and folders to choose from. Only machines whose later sessions are assigned to this connection. Take `policy`, `runtime` and `projectId` for start_agent from here, and `model` from `models` if your user wants another one. With `savesModel` the agent keeps it as the owner's usual model.",
+      "Connected machines whose owner allows starting agents, with the agents and folders to choose from. Only machines whose later sessions are assigned to this connection. Take `policy`, `runtime` and `projectId` for start_agent from here, and `model` from `models` and `effort` from its `efforts` (or those of the agent) if your user wants others. A model with `needsEffort` takes no request without `effort`. With `savesModel` the agent keeps them as the owner's usual choice.",
     reads: true,
     input: nothing,
     output: launchTargetsSchema,

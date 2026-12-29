@@ -10,7 +10,7 @@
   "ready": "Ready: Codex.",
   "start": {
     "applied": true,
-    "seconds": 3
+    "seconds": 4
   },
   "models": {
     "source": "account",
@@ -21,9 +21,11 @@
     "from": "gpt-6.2-sol",
     "to": "gpt-6-luna",
     "sameSession": true,
+    "effortFrom": "high",
+    "effortTo": "low",
     "seconds": 2
   },
-  "modelsAsked": ["gpt-5.5", "gpt-6.2-sol", "gpt-6-luna"],
+  "modelsAsked": ["gpt-5.5 medium", "gpt-6.2-sol high", "gpt-6-luna low"],
   "stopped": true,
   "sessionsLeftOpen": 0,
   "launches": ["running", "running", "stopped"]

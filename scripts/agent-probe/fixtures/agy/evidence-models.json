@@ -14,14 +14,16 @@
   },
   "models": {
     "source": "account",
-    "count": 8
+    "count": 2
   },
   "conversationsListed": 0,
   "changedModel": {
-    "from": "gemini-4-hydrogen-low",
-    "to": "gemini-helium-low",
+    "from": "gemini-4-hydrogen",
+    "to": "gemini-helium",
     "sameSession": true,
-    "seconds": 8
+    "effortFrom": "low",
+    "effortTo": "medium",
+    "seconds": 10
   },
   "stopped": true,
   "sessionsLeftOpen": 0,

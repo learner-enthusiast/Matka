@@ -81,6 +81,10 @@
           "state": "native",
           "evidence": "fixtures/claude/evidence-models.json#changedModel"
         },
+        "effort.remote": {
+          "state": "native",
+          "evidence": "fixtures/claude/evidence-models.json#changedModel"
+        },
         "command.compact": {
           "state": "unsupported",
           "note": "No documented way to run its own commands in an open session from outside."
@@ -169,6 +173,10 @@
           "evidence": "fixtures/codex/evidence-remote.json#resume"
         },
         "model.remote": {
+          "state": "native",
+          "evidence": "fixtures/codex/evidence-models.json#changedModel"
+        },
+        "effort.remote": {
           "state": "native",
           "evidence": "fixtures/codex/evidence-models.json#changedModel"
         },
@@ -264,6 +272,11 @@
           "evidence": "fixtures/grok/evidence-models.json#changedModel",
           "note": "It also keeps that model as its usual one."
         },
+        "effort.remote": {
+          "state": "native",
+          "evidence": "fixtures/grok/evidence-models.json#changedModel",
+          "note": "It also keeps that effort as its usual one."
+        },
         "command.compact": {
           "state": "unsupported",
           "note": "No documented way to run its own commands in an open session from outside."
@@ -357,6 +370,11 @@
           "evidence": "fixtures/cursor/evidence-models.json#changedModel",
           "note": "It also keeps that model as its usual one."
         },
+        "effort.remote": {
+          "state": "seen",
+          "evidence": "fixtures/cursor/evidence-models.json#changedModel",
+          "note": "The level is part of the model's name. The plan in the test refused those with a choice."
+        },
         "command.compact": {
           "state": "unsupported",
           "note": "No documented way to run its own commands in an open session from outside."
@@ -446,6 +464,10 @@
           "evidence": "fixtures/copilot/evidence-remote.json#resume"
         },
         "model.remote": {
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence-models.json#changedModel"
+        },
+        "effort.remote": {
           "state": "native",
           "evidence": "fixtures/copilot/evidence-models.json#changedModel"
         },
@@ -541,6 +563,10 @@
           "state": "native",
           "evidence": "fixtures/agy/evidence-models.json#changedModel"
         },
+        "effort.remote": {
+          "state": "native",
+          "evidence": "fixtures/agy/evidence-models.json#changedModel"
+        },
         "command.compact": {
           "state": "unsupported",
           "note": "No documented way to run its own commands in an open session from outside."
@@ -631,6 +657,10 @@
         "model.remote": {
           "state": "native",
           "evidence": "fixtures/gemini/evidence-models.json#changedModel"
+        },
+        "effort.remote": {
+          "state": "unsupported",
+          "note": "It has no levels of effort."
         },
         "command.compact": {
           "state": "unsupported",

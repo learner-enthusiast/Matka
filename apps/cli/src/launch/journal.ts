@@ -33,6 +33,9 @@ const SCHEMA = `
     -- The shared run, once the server was told of it.
     shared TEXT,
     unconfirmed INTEGER NOT NULL DEFAULT 0,
+    -- What was chosen for the agent, to show it.
+    model TEXT,
+    effort TEXT,
     at INTEGER NOT NULL
   ) STRICT;
   CREATE TABLE reports (
@@ -40,6 +43,11 @@ const SCHEMA = `
     account TEXT NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
+`;
+/** For one that was made before models and levels were remembered. */
+const UPGRADE = `
+  ALTER TABLE launches ADD COLUMN model TEXT;
+  ALTER TABLE launches ADD COLUMN effort TEXT;
 `;
 export const launchesPath = (home: string) => join(home, "launches.db");
 
@@ -57,6 +65,7 @@ const rowSchema = z
     prompt: z.enum(["none", "waiting", "applied", "unknown"]),
     shared: z.string().nullable(),
     unconfirmed: z.number(),
+    ...{ model: z.string().nullable(), effort: z.string().nullable() },
     at: z.number(),
   })
   .transform(({ run_started: runStarted, ...row }) => ({
@@ -84,7 +93,7 @@ export class LaunchJournal {
     const path = launchesPath(home);
     this.db = openDatabase(
       path,
-      { version: 1, sql: SCHEMA },
+      { version: 2, sql: SCHEMA, upgrades: { 1: UPGRADE } },
       `${path} could not be opened. Nothing can be started from elsewhere until it is deleted or repaired.`,
     );
     this.run(
@@ -132,14 +141,17 @@ export class LaunchJournal {
       project?: string | undefined;
       answers?: boolean;
       prompt?: LaunchPromptState;
+      model?: string | undefined;
+      effort?: string | undefined;
     },
   ) {
     const { agent, run, runStarted, chosen, project, answers, prompt } = plan;
+    const { model = null, effort = null } = plan;
     transaction(this.db, () => {
       const changed = this.run(
-        "UPDATE launches SET state = 'planned', agent = ?, run = ?, run_started = ?, chosen = ?, project = ?, answers = ?, prompt = ? WHERE id = ? AND state = 'received'",
+        "UPDATE launches SET state = 'planned', agent = ?, run = ?, run_started = ?, chosen = ?, project = ?, answers = ?, prompt = ?, model = ?, effort = ? WHERE id = ? AND state = 'received'",
         ...[agent, run, runStarted, chosen ?? null, project ?? null],
-        ...[Number(answers ?? false), prompt ?? "none", id],
+        ...[Number(answers ?? false), prompt ?? "none", model, effort, id],
       );
       if (!changed) throw new Error("This request was handled before");
       this.add(id, { outcome: "starting" });

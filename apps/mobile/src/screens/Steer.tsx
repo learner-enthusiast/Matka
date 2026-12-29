@@ -13,7 +13,9 @@ import {
   promptNotes,
   promptRefused,
   promptTarget,
+  readSetting,
   sessionName,
+  settingOf,
   slashWord,
   SOON_MS,
   stateWords,
@@ -27,6 +29,7 @@ import { useAccount } from "../lib/account";
 import { useScreenResource } from "../lib/live";
 import { Announce, Button, Heading, mono, Muted } from "../ui";
 import { Field, type Input } from "../ui/Field";
+import { TypedSetting } from "./Launch";
 
 /**
  * Sends the agent a message that it did not ask for, or runs one of its own
@@ -102,6 +105,20 @@ export function Steer({
         <Heading>Send a message</Heading>
         <Muted>{promptRefused}</Muted>
         <CommandList session={session} />
+      </View>
+    );
+  const setting = chosen && settingOf(chosen);
+  if (setting)
+    return (
+      <View className="gap-3">
+        <Heading>Send a message</Heading>
+        <TypedSetting
+          session={session}
+          asked={{ setting, value: readSetting(text)?.value ?? "" }}
+          onClose={() => {
+            change("");
+          }}
+        />
       </View>
     );
   return (

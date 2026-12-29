@@ -10,7 +10,7 @@
   "ready": "Ready: Gemini CLI.",
   "start": {
     "applied": true,
-    "seconds": 5
+    "seconds": 6
   },
   "models": {
     "source": "version",

@@ -60,7 +60,8 @@ if (args[0] === "--version") {
 }
 if (args[0] === "-p") {
   appendFileSync(join(home, "asked"), "x");
-  console.log(JSON.stringify({ type: "control_response", response: { response: { models: [{ value: "opus", displayName: "Opus" }] } } }));
+  const answer = () => existsSync(join(home, "ponders")) ? setTimeout(answer, 50) : console.log(JSON.stringify({ type: "control_response", response: { response: { models: [{ value: "opus", displayName: "Opus", supportedEffortLevels: ["low", "max"] }] } } }));
+  answer();
   setInterval(() => undefined, 1_000);
   return;
 }
@@ -379,6 +380,29 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
   );
 
   it(
+    "are not started once the owner has changed what is allowed",
+    () =>
+      world(async (one) => {
+        const { allow, home, mark, reaches, request, starts } = one;
+        const asked = () =>
+          existsSync(join(home, "asked"))
+            ? readFileSync(join(home, "asked"), "utf8").length
+            : 0;
+        mark("ponders");
+        await allow();
+        await until(() => asked() === 1, "the question", 20_000);
+        // The list is not known yet, so this start asks for itself.
+        const id = await request({ model: "opus" });
+        await until(() => asked() === 2, "its own question", 20_000);
+        await allow();
+        mark("ponders", false);
+        expect((await reaches(id, "refused")).reason).toBe("policy_changed");
+        expect(starts()).toEqual([]);
+      }),
+    60_000,
+  );
+
+  it(
     "offer their models and earlier conversations, and change the model",
     () =>
       world(
@@ -388,14 +412,19 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
           record(known);
           record(elsewhere, home);
           await allow();
-          const offer = await until(async () => {
-            const { offer } = await one.target();
-            return offer.agents.some(({ models }) => models) && offer;
-          }, "models");
+          const offer = await until(
+            async () => {
+              const { offer } = await one.target();
+              return offer.agents.some(({ models }) => models) && offer;
+            },
+            "models",
+            20_000,
+          );
           expect(
             offer.agents.find(({ agent }) => agent === "claude_code")?.models,
           ).toEqual({
-            ...{ source: "account", items: [{ id: "opus", name: "Opus" }] },
+            source: "account",
+            items: [{ id: "opus", name: "Opus", efforts: ["low", "max"] }],
           });
           expect(offer.conversations).toEqual([
             {
@@ -413,7 +442,7 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
           const change = {
             ...{ type: "resume", sessionId, replaces: first.id },
             ...{ agent: undefined, projectId: undefined },
-            ...{ model: "opus", prompt: "go on" },
+            ...{ model: "opus", effort: "max", prompt: "go on" },
           };
           // It keeps running if its conversation could not be opened again.
           expect((await reaches(await request(change), "refused")).reason).toBe(
@@ -423,15 +452,27 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
           expect(starts()).toHaveLength(1);
 
           record(native);
+          // A level that this model does not have stops nothing either.
+          const wrong = await request({ ...change, effort: "high" });
+          expect((await reaches(wrong, "refused")).reason).toBe(
+            "not_supported",
+          );
+          expect((await controls()).change?.using).toEqual({
+            ...{ model: null, effort: null },
+          });
           // Also where no further agent would be allowed.
           const next = await reaches(await request(change), "running");
           expect(next).toMatchObject({ kind: "resume", sessionId });
           expect(starts()[1]?.args).toEqual([
-            ...["--resume", native, "--model", "opus", " go on"],
+            ...["--resume", native, "--model", "opus"],
+            ...["--effort", "max", " go on"],
           ]);
           expect(await one.sessions()).toHaveLength(1);
           await until(async () => (await controls()).stop === next.id, "stop");
           expect((await one.target()).offer.running).toEqual([next.id]);
+          expect((await controls()).change?.using).toEqual({
+            ...{ model: "opus", effort: "max" },
+          });
           // The one before is gone, so it cannot be replaced again.
           await expect(request(change)).rejects.toThrow("does not run");
         },

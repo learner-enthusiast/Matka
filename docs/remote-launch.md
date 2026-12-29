@@ -27,7 +27,7 @@ matka launch forbid
 
 ## What a request can say
 
-It is data and never a command line. A request names an agent, its version as the machine offered it, a folder by its ID, and may add a first message, a [model](#models) and the `plan` mode where the agent has one. There is no field for a path, an argument, an environment variable, a program or a key, and no mode that asks less often than the agent's own default.
+It is data and never a command line. A request names an agent, its version as the machine offered it, a folder by its ID, and may add a first message, a [model, an effort](#models-and-effort) and the `plan` mode where the agent has one. There is no field for a path, an argument, an environment variable, a program or a key, and no mode that asks less often than the agent's own default.
 
 The machine offers what it can do when it connects and whenever that changes. The server keeps this in memory only. Each request names the version of the policy it was made for, so a change on the machine refuses requests that did not know of it.
 
@@ -60,33 +60,42 @@ These are conversations that a person had with an agent on the machine, also one
 
 Nothing is chosen in advance, because the list moves on while somebody looks at it. One that is not listed can still be named by its full ID.
 
-## Models
+## Models and effort
 
-A start and a resumption can name a model. Without one the agent takes what it is set to there. The name follows the agent's own `--model` option and has to begin with a letter or digit, so it is never read as an option. Whether the model exists is known only to the agent. If it ends because of that, the request fails with `ended_early`.
+A start and a resumption can name a model and an effort, which is how hard the model thinks. Without them the agent takes what it is set to there. People choose the same everywhere, and the machine turns it into the words of the agent:
 
-The machine asks each agent which models can be chosen, after it was allowed, when the agent changes and then every six hours. That starts no session, runs no hook and costs nothing. The list is offered with the agent, for every session on that machine, and is not stored in the database.
+| Agent           | Model     | Effort `high`                           | Levels come from      | Keeps both as its usual choice |
+| --------------- | --------- | --------------------------------------- | --------------------- | ------------------------------ |
+| Claude Code     | `--model` | `--effort high`                         | Its list, by model    | No                             |
+| Codex           | `--model` | `-c model_reasoning_effort="high"`      | Its list, by model    | No                             |
+| Copilot CLI     | `--model` | `--reasoning-effort high`               | Its help              | No                             |
+| Grok Build      | `--model` | `--reasoning-effort high`               | Its documentation     | **Yes**, in `config.toml`      |
+| Cursor CLI      | `--model` | Another model, `grok-4.7-high`          | The names of its list | **Yes**, in `cli-config.json`  |
+| Antigravity CLI | `--model` | Another model, `gemini-4-hydrogen-high` | The names of its list | No                             |
+| Gemini CLI      | `--model` | None                                    |                       | No                             |
 
-| Agent           | Where the list comes from              | What it holds                 | Keeps the chosen model as its usual one |
-| --------------- | -------------------------------------- | ----------------------------- | --------------------------------------- |
-| Claude Code     | The first message of its own SDK       | What the sign-in there offers | No                                      |
-| Codex           | `model/list` of a server for this      | What the sign-in there offers | No                                      |
-| Grok Build      | `grok models`                          | What the sign-in there offers | **Yes**, in `config.toml`               |
-| Cursor CLI      | `cursor-agent models`                  | What the sign-in there offers | **Yes**, in `cli-config.json`           |
-| Antigravity CLI | `agy models`                           | What the sign-in there offers | No                                      |
-| Copilot CLI     | `copilot help config`                  | All that this version knows   | No                                      |
-| Gemini CLI      | Its aliases, such as `pro` and `flash` | All that this version knows   | No                                      |
+Cursor and Antigravity have a model of its own for each level. Matka shows them as one model with levels, and such a model cannot be asked for without one. A level that the model does not have is refused before anything is stopped or started. Nothing is replaced by something similar.
 
-Copilot and Gemini list the models of a plan only inside of a session, and would leave an empty one behind each time. The page says that a plan may not include all of them. Grok and Cursor have no documented way to use a model once without keeping it, so the page says that too before the choice.
+A name begins with a letter or digit and a level has only small letters, so neither is ever read as an option. Whether a model exists is known only to the agent. If it ends because of that, the request fails with `ended_early`.
 
-### Another model while a session runs
+The machine asks each agent for its list after it was allowed, when the agent changes and then every six hours. That starts no session, runs no hook and costs nothing. The list is offered with the agent, for every session on that machine, and is not stored in the database.
 
-No agent has a tested way to change the model from outside of its terminal. So **Change model** is one request that stops the agent and opens the same conversation again with that model. What the agent does at that moment is cut off, and the page says so first.
+- **Claude Code, Codex, Grok Build and Antigravity CLI** list what their sign-in there offers.
+- **Copilot CLI, Gemini CLI and Cursor CLI** also list what a plan may not include, and the page says so. Copilot and Gemini tell a plan's models only inside of a session, and would leave an empty one behind each time. Cursor lists models that it refuses when the first message arrives. It then runs on, and says so only in its own terminal.
+- **Grok Build and Cursor CLI** have no documented way to use a model once without keeping it. The page says so before the choice.
 
-- It works for agents that were started or resumed from elsewhere, like stopping. For one that a person started in a terminal, end it there and resume it with another model.
+### `/model` and `/effort`
+
+They work on the dashboard and the phone alike, for every agent. A session whose agent runs has them as two buttons, with what the agent was started with. Where messages can be sent, they can also be typed, such as `/model opus` or `/effort high`. Both ways lead to the same fields, and nothing happens before **Apply**. They are never sent to the agent as text.
+
+No agent has a tested way to change this from outside of its terminal. So it is one request that stops the agent and opens the same conversation again. What the agent does at that moment is cut off, and the page says so first.
+
+- It works for agents that were started or resumed from elsewhere, like stopping. For one that a person started in a terminal, use the agent's own command there, or end it there and resume it.
 - The machine checks everything else before it stops the agent. If the conversation could not be opened again, the agent goes on as it was.
 - If it was stopped and then could not be started, the request is `failed`, and the session can be resumed.
 - Agents that need a first message to name their session need one here too.
-- Connected agents can name a model for a start or a resumption, but cannot change that of a running session.
+- What is shown is what was asked for at the start. Matka does not see a change that somebody makes in the terminal.
+- Connected agents can name both for a start or a resumption, but cannot change those of a running session.
 
 ## Stopping
 
@@ -110,7 +119,7 @@ All seven were started, resumed and stopped by the real server, daemon and progr
 - **An agent that asks first**, for example whether it may trust a folder, waits for a person at the machine. The state stays `unconfirmed`, and `matka attach` opens it. Matka never answers that question.
 - **Antigravity CLI** notes the folder of a conversation only for prompts that were typed into it. For one that was started from elsewhere, Matka remembers the allowed folder. Without either, it is not resumed.
 
-`evidence-models.json` beside it is the record of a start with one model and a change to another in the same conversation, for all seven. With a scripted model it also holds the names that reached it.
+`evidence-models.json` beside it is the record of a start with one model and effort and a change to others in the same conversation, for all seven. With a scripted model it also holds what reached it.
 
 ## Connected agents
 

@@ -26,6 +26,8 @@ const RUNTIME = "0123456789abcdef";
 const { database, cleanup } = await disposableDatabase();
 const site = await browserPage();
 const { home, page, accessible, fits } = site;
+// Otherwise a color is measured while a button still fades to it.
+await page.emulateMedia({ reducedMotion: "reduce" });
 const harness = buildHarness(database, {}, home);
 const server = await harness.listen();
 await site.start(server.origin);
@@ -66,10 +68,11 @@ const ready: Omit<LaunchOffer["agents"][number], "agent"> = {
   models: {
     source: "account",
     items: [
-      { id: "opus", name: "Opus 5.6" },
-      { id: "haiku", name: "Haiku 5.5" },
+      { id: "opus", name: "Opus 5.6", efforts: ["low", "high"] },
+      { id: "haiku", name: "Haiku 5.5", efforts: [] },
     ],
   },
+  efforts: ["low", "high"],
   savesModel: false,
   needsPrompt: { start: false, resume: false },
 };
@@ -89,6 +92,7 @@ const offer: LaunchOffer = {
     },
   ],
   ...{ answers: false, limit: 4, running: [] },
+  using: [],
 };
 /** Each once. The server sends one again until the machine has it. */
 const launches = () => [
@@ -138,13 +142,16 @@ await step("an earlier conversation is chosen from a list", async () => {
 });
 await step("two fast clicks start one agent, with every step", async () => {
   await page.getByLabel(/^Model/u).selectOption("opus");
+  await page.getByLabel(/^Effort/u).selectOption("high");
   await page.getByLabel(/^First message/u).fill("fix the tests");
   await page.getByRole("button", { name: "Start Claude Code" }).dblclick();
   const command = await until(() => launches()[0], "the launch");
   launchId = command.commandId;
   check(
-    command.request.type === "start" && command.request.model === "opus",
-    "Another model",
+    command.request.type === "start" &&
+      command.request.model === "opus" &&
+      command.request.effort === "high",
+    "Another model or effort",
   );
   await report(launchId, "received");
   await report(launchId, "starting");
@@ -194,15 +201,19 @@ await step(
   async () => {
     await link.call("offer", {
       v: 1,
-      offer: { ...offer, running: [launchId] },
+      offer: {
+        ...{ ...offer, running: [launchId] },
+        using: [{ launchId, model: "opus", effort: "high" }],
+      },
     });
     // Another model says what it does before anything is sent.
-    await page.getByRole("button", { name: "Change model…" }).click();
+    await page.getByRole("button", { name: "/effort" }).click();
     await page.getByText(/right now is cut off/u).waitFor();
-    await page.getByRole("button", { name: "Go on with this model" }).click();
-    await page.getByText("Enter the model to go on with.").waitFor();
+    await page.getByText("Started with Opus 5.6 and high effort.").waitFor();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByText(/It runs with that already/u).waitFor();
     await look("model");
-    await page.getByRole("button", { name: "Keep the model" }).click();
+    await page.getByRole("button", { name: "/effort" }).click();
     await page.getByRole("button", { name: "Stop Claude Code…" }).click();
     const group = page.getByRole("group", { name: "Confirm stopping" });
     // The safe choice has the focus.

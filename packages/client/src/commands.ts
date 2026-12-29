@@ -6,6 +6,8 @@ import {
 } from "@matka/protocol";
 import { agentNames } from "./words.ts";
 
+/** What `/model` and `/effort` change. */
+export type Setting = "model" | "effort";
 /**
  * Commands of the agents themselves, as their makers document them. Only those
  * with an `id` can be run from elsewhere, through a typed call that the live
@@ -22,8 +24,12 @@ export type AgentCommand = {
   id?: NativeCommandId;
   /** What the person agrees to when it runs from here. */
   confirm?: string;
-  /** Its own dialog, or an answer that only the terminal shows. */
-  kind?: "side";
+  /**
+   * `side`: its own dialog, or an answer that only the terminal shows.
+   * `setting`: Matka's own, the same for every agent. The machine says it in
+   * the agent's words, with a new start of the same conversation.
+   */
+  kind?: "side" | "setting";
 };
 export type CommandCatalog = {
   /** Where its maker describes them. */
@@ -43,7 +49,6 @@ const about = {
   compact: "Replace the conversation so far with a summary",
   context: "Show how full the context window is",
   fork: "Go on in a copy of the conversation",
-  model: "Choose the model",
   permissions: "Change what it may do without asking",
   plan: "Plan before changing anything",
   resume: "Switch to an earlier conversation",
@@ -56,7 +61,17 @@ const one = (
 ): AgentCommand => ({ name, description: about[name], ...more });
 const checked = "2026-12-29";
 
-export const agentCommands: Record<SessionAgent, CommandCatalog> = {
+const settings: readonly (AgentCommand & { name: Setting })[] = [
+  {
+    ...{ name: "model", kind: "setting", args: "[name]" },
+    description: "Choose the model",
+  },
+  {
+    ...{ name: "effort", kind: "setting", args: "[level]" },
+    description: "Choose how hard the model thinks",
+  },
+];
+const own: Record<SessionAgent, CommandCatalog> = {
   claude_code: {
     ...{ source: "https://code.claude.com/docs/en/commands", checked },
     commands: [
@@ -64,7 +79,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
       one("clear"),
       one("compact", { args: "[instructions]" }),
       one("context"),
-      one("model"),
       one("permissions"),
       one("resume"),
       { name: "review", description: "Review code changes" },
@@ -91,7 +105,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
       one("clear"),
       { name: "diff", description: "Show the changes in the project" },
       one("fork"),
-      one("model"),
       one("permissions"),
       one("resume"),
       { name: "status", description: "Show its settings and token usage" },
@@ -106,7 +119,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
       one("compact", { args: "[context]" }),
       one("context"),
       one("fork"),
-      one("model", { aliases: ["m"] }),
       one("plan", { args: "[description]" }),
       one("resume"),
       one("rewind"),
@@ -125,7 +137,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
       one("compact", { args: "[instructions]" }),
       one("context"),
       one("fork", { aliases: ["branch"] }),
-      one("model"),
       one("plan", { args: "[prompt]" }),
       one("resume", { aliases: ["continue"] }),
       { name: "review", description: "Review code changes" },
@@ -142,7 +153,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
       one("compact", { args: "[message]" }),
       one("context"),
       one("fork"),
-      one("model"),
       one("permissions"),
       one("resume"),
       one("rewind"),
@@ -155,7 +165,6 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
     commands: [
       one("clear"),
       one("compact", { name: "compress" }),
-      one("model"),
       one("permissions"),
       one("plan"),
       one("resume"),
@@ -164,6 +173,32 @@ export const agentCommands: Record<SessionAgent, CommandCatalog> = {
     ],
   },
 };
+
+const withSettings = (agent: SessionAgent): CommandCatalog => ({
+  ...own[agent],
+  commands: [...settings, ...own[agent].commands],
+});
+export const agentCommands: Record<SessionAgent, CommandCatalog> = {
+  claude_code: withSettings("claude_code"),
+  codex: withSettings("codex"),
+  grok: withSettings("grok"),
+  cursor: withSettings("cursor"),
+  copilot: withSettings("copilot"),
+  antigravity: withSettings("antigravity"),
+  gemini: withSettings("gemini"),
+};
+
+/** `/model opus` or `/effort high`, with nothing after it to choose there. */
+export function readSetting(
+  text: string,
+): { setting: Setting; value: string } | undefined {
+  const [, name, value = ""] =
+    /^\s*\/(model|effort)(?:\s+(\S.*?))?\s*$/isu.exec(text) ?? [];
+  const found = settings.find((one) => one.name === name?.toLowerCase());
+  return found && { setting: found.name, value };
+}
+export const settingOf = ({ name }: AgentCommand): Setting | undefined =>
+  settings.find((one) => one.name === name)?.name;
 
 /** The word after a slash that starts the text, or undefined for prose. */
 export function slashWord(text: string): string | undefined {
@@ -199,6 +234,11 @@ export function commandProblem(
   const called = agentNames[agent];
   if (kind === "side")
     return `Only in the terminal. ${called} shows the answer there and offers no way to ask from outside. Matka does not imitate it.`;
+  if (kind === "setting") {
+    if (name === "effort" && agent === "gemini")
+      return `${called} has no levels of effort.`;
+    return session.machineConnected ? "" : "The machine is not connected.";
+  }
   if (!id || !remoteCommands[agent].includes(id))
     return `Only in the terminal. Matka knows no checked way to run it in an open ${called} session.`;
   if (!session.commands.includes(id))

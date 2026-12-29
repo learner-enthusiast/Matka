@@ -216,10 +216,20 @@ export class LaunchService {
     );
     const again =
       agent?.state === "ready" ? { ...agent, policy: offer.policy } : null;
+    const using = offer.using.find(({ launchId }) => launchId === stop);
     return {
       stop: stop ?? null,
       resume: isOpen ? null : again,
-      change: isOpen && stop ? again : null,
+      change:
+        isOpen && stop && again
+          ? {
+              ...again,
+              using: {
+                model: using?.model ?? null,
+                effort: using?.effort ?? null,
+              },
+            }
+          : null,
     };
   }
 
@@ -413,11 +423,12 @@ export class LaunchService {
     const isReplaced = request.type === "resume" && request.replaces;
     if (!isReplaced && offer.running.length >= offer.limit)
       throw refuse("As many agents run there as the machine allows");
-    const { policy, runtime, mode, model, prompt } = request;
+    const { policy, runtime, mode, model, effort, prompt } = request;
     const choices = {
       ...{ policy, agent, runtime },
       ...(mode ? { mode } : {}),
       ...(model ? { model } : {}),
+      ...(effort ? { effort } : {}),
       ...(prompt ? { prompt } : {}),
     };
     const promptState = prompt ? "waiting" : "none";

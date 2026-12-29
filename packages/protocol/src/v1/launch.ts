@@ -45,6 +45,13 @@ export const launchModelSchema = z
   .string()
   .regex(/^[a-z\d][\w.:/@-]{0,99}(?:\[[\w.,=-]{1,80}\])?$/iu);
 
+/**
+ * How hard the model thinks, in the agent's own word for it, such as `high`.
+ * The levels differ between agents and models, so they are not listed here.
+ */
+export const launchEffortSchema = z.string().regex(/^[a-z]{2,16}$/u);
+const levels = z.array(launchEffortSchema).max(12);
+
 export const MAX_MODELS = 100;
 export const launchModelsSchema = z.strictObject({
   /**
@@ -58,6 +65,10 @@ export const launchModelsSchema = z.strictObject({
       z.strictObject({
         id: launchModelSchema,
         name: z.string().min(1).max(80),
+        /** Those that this model takes. Absent when the agent does not say. */
+        efforts: levels.optional(),
+        /** This agent offers the model only together with a level. */
+        needsEffort: z.literal(true).optional(),
       }),
     )
     .min(1)
@@ -89,7 +100,9 @@ export const launchAgentSchema = z.strictObject({
   modes: z.array(launchModeSchema).max(4),
   /** Null while the agent has not told, or cannot. A name can still be given. */
   models: launchModelsSchema.nullable(),
-  /** A chosen model also becomes the usual one of that person there. */
+  /** Those that it takes with any model, as far as is known. */
+  efforts: levels,
+  /** What is chosen also becomes the usual choice of that person there. */
   savesModel: z.boolean(),
 });
 export type LaunchAgent = z.infer<typeof launchAgentSchema>;
@@ -106,6 +119,13 @@ export const keptConversationSchema = z.strictObject({
   at: time,
 });
 export type KeptConversation = z.infer<typeof keptConversationSchema>;
+
+/** Null is what the agent is set to there, which Matka does not read. */
+export const launchSettingsSchema = z.strictObject({
+  model: launchModelSchema.nullable(),
+  effort: launchEffortSchema.nullable(),
+});
+export type LaunchSettings = z.infer<typeof launchSettingsSchema>;
 
 /** What the owner of a machine lets their account start there. */
 export const launchOfferSchema = z.strictObject({
@@ -129,6 +149,10 @@ export const launchOfferSchema = z.strictObject({
   limit: z.int().min(1).max(MAX_LAUNCHED),
   /** The requests whose agents run right now. */
   running: z.array(z.uuid()).max(MAX_LAUNCHED * 2),
+  /** What was chosen for them. Those without a choice are left out. */
+  using: z
+    .array(launchSettingsSchema.extend({ launchId: z.uuid() }))
+    .max(MAX_LAUNCHED * 2),
 });
 export type LaunchOffer = z.infer<typeof launchOfferSchema>;
 export const launchOfferRequestSchema = z.strictObject({
@@ -186,6 +210,7 @@ const choices = {
   runtime: launchAgentSchema.shape.runtime,
   mode: launchModeSchema.optional(),
   model: launchModelSchema.optional(),
+  effort: launchEffortSchema.optional(),
   prompt: launchPromptSchema.optional(),
 };
 export const launchCommandSchema = z.object({
@@ -259,8 +284,9 @@ const wanted = {
   policy: z.uuid(),
   runtime: launchAgentSchema.shape.runtime,
   mode: launchModeSchema.optional(),
-  /** Without one the agent takes what it is set to there. */
+  /** Without them the agent takes what it is set to there. */
   model: launchModelSchema.optional(),
+  effort: launchEffortSchema.optional(),
   prompt: launchPromptSchema.optional(),
 };
 export const launchInputSchema = z.strictObject({
@@ -279,7 +305,7 @@ export const launchInputSchema = z.strictObject({
       type: z.literal("resume"),
       sessionId: z.uuid(),
       /**
-       * For one that is still open, as with another model: the request that
+       * For one that is still open, as for `/model`: the request that
        * started its agent, which the machine stops first.
        */
       replaces: z.uuid().optional(),
@@ -373,6 +399,8 @@ export const launchControlsSchema = z.object({
    * The same for one that is open, whose agent would be stopped and started
    * again. Always null for connected agents.
    */
-  change: launchAgentSchema.extend({ policy: z.uuid() }).nullable(),
+  change: launchAgentSchema
+    .extend({ policy: z.uuid(), using: launchSettingsSchema })
+    .nullable(),
 });
 export type LaunchControls = z.infer<typeof launchControlsSchema>;

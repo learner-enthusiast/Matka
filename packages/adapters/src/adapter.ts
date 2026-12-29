@@ -112,7 +112,12 @@ export type Launch = {
   modes: Partial<Record<LaunchMode, readonly string[]>>;
   /** The option that names a model for a start. */
   model: string;
-  /** It then keeps that model for later sessions, and has no way not to. */
+  /**
+   * How a level of effort is asked for, and the levels that its option knows.
+   * Absent where it has none, or where the level is part of the model's name.
+   */
+  effort?: { args: (level: string) => string[]; levels: readonly string[] };
+  /** It keeps both for later sessions, and has no way not to. */
   savesModel?: true;
   models: ModelList;
   /**

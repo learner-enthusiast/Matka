@@ -27,11 +27,13 @@ const settings = [
   ...[".cursor/cli-config.json", ".config/cursor/cli-config.json"],
   ...[".grok/config.toml", ".grok/settings.json"],
 ];
-/** The names of the settings that have this value. */
+/** The names of the settings that have this value, or a level of effort. */
 function placesOf(text: string, wanted: string): string[] {
   const found: string[] = [];
+  const isWanted = (at: string, value: string) =>
+    value.includes(wanted) || /effort/iu.test(at);
   const walk = (value: unknown, at: string) => {
-    if (typeof value === "string" && value.includes(wanted)) found.push(at);
+    if (typeof value === "string" && isWanted(at, value)) found.push(at);
     else if (value && typeof value === "object")
       for (const [key, one] of Object.entries(value)) walk(one, `${at}.${key}`);
   };
@@ -39,7 +41,7 @@ function placesOf(text: string, wanted: string): string[] {
     walk(JSON.parse(text), "");
   } catch {
     for (const line of text.split("\n"))
-      if (line.includes(wanted)) found.push(line.split("=")[0]?.trim() ?? "");
+      if (isWanted(line, line)) found.push(line.split("=")[0]?.trim() ?? "");
   }
   return found;
 }

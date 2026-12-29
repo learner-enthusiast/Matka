@@ -24,12 +24,19 @@ const router = useRouter() as unknown as { push: jest.Mock };
 const machine = { id: uuid(900), name: "workstation", revoked: false };
 const agent = (more: Partial<LaunchAgent> = {}): LaunchAgent => ({
   ...{ agent: "claude_code", runtime: "0123456789abcdef", version: "2.1.358" },
-  ...{ state: "ready", modes: ["plan"], models: null, savesModel: false },
+  ...{
+    state: "ready",
+    modes: ["plan"],
+    models: null,
+    efforts: [],
+    savesModel: false,
+  },
   needsPrompt: { start: false, resume: false },
   ...more,
 });
 const offer = (agents = [agent()]) => ({
   ...{ policy: uuid(700), agents, answers: false, limit: 4, running: [] },
+  using: [] as LaunchOffer["using"],
   conversations: null as LaunchOffer["conversations"],
   projects: [{ id: uuid(701), name: "app" }],
 });
@@ -230,30 +237,51 @@ describe("one session", () => {
     });
   });
 
-  test("another model goes on with the same session", async () => {
+  test("/model and /effort are the same as on the dashboard", async () => {
+    const models: LaunchAgent["models"] = {
+      source: "account",
+      items: [
+        { id: "opus", name: "Opus 5.6", efforts: ["low", "high"] },
+        { id: "haiku", name: "Haiku 5.5", efforts: ["low"] },
+      ],
+    };
     const { api, fake } = fakeApi({
-      sessions: [session(1)],
+      sessions: [session(1, { promptInputId: uuid(7) })],
       controls: {
         ...{ stop: uuid(800), resume: null },
-        change: { ...agent(), policy: uuid(700) },
+        change: {
+          ...agent({ models, efforts: ["low", "high"] }),
+          ...{ policy: uuid(700), using: { model: "opus", effort: "high" } },
+        },
       },
     });
     fake.launch.mockRejectedValue(new Error("offline"));
     await show(api, <SessionScreen id={uuid(1)} />);
-    await screen.findByText("Change model…");
-    await press("Change model…");
-    await press("Go on with this model");
-    await screen.findByText("Enter the model to go on with.");
+    await screen.findByText("Started with Opus 5.6 and high effort.");
+    expect(screen.getByRole("button", { name: "/effort" })).toBeOnTheScreen();
+    await press("/model");
+    await press("Apply");
+    await screen.findByText(/It runs with that already/u);
     expect(fake.launch).not.toHaveBeenCalled();
-    await fireEvent.changeText(screen.getByLabelText("Model"), "opus");
-    await press("Go on with this model");
+    await press(/^Model/u);
+    await pick("Haiku 5.5");
+    await press("Apply");
+    await press("/model");
+    // Typed as a message, it is still not one.
+    const [shown] = fake.sessions;
+    const field = screen.getByLabelText(shown ? promptHelp(shown) : "");
+    await fireEvent.changeText(field, "/effort low");
+    await press(/^\/effort \[level\]/u);
+    await screen.findByRole("button", { name: "Cancel" });
+    await press("Apply");
+    expect(fake.decide).not.toHaveBeenCalled();
+    const request = {
+      ...{ type: "resume", sessionId: uuid(1), replaces: uuid(800) },
+      ...{ policy: uuid(700), runtime: "0123456789abcdef" },
+    };
     expect(calls(fake.launch)).toMatchObject([
-      {
-        request: {
-          ...{ type: "resume", sessionId: uuid(1), replaces: uuid(800) },
-          model: "opus",
-        },
-      },
+      { request: { ...request, model: "haiku" } },
+      { request: { ...request, model: "opus", effort: "low" } },
     ]);
   });
 

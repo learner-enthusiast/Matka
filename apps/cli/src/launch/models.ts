@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { adapters } from "@matka/adapters";
+import { adapters, type Model } from "@matka/adapters";
 import {
   launchModelsSchema,
   type AgentKind,
@@ -13,30 +13,45 @@ import { findProgram } from "../setup/programs.ts";
 const TIMEOUT_MS = 20_000;
 const MAX_OUTPUT = 4 * 1024 * 1024;
 
+/** What is told of them, and what only this machine needs. */
+export type KnownModels = { offered: LaunchModels | null; items: Model[] };
+const NONE: KnownModels = { offered: null, items: [] };
+const known = (source: LaunchModels["source"], items: Model[]): KnownModels => {
+  const offered = launchModelsSchema.safeParse({
+    source,
+    items: items.map(({ id, name, efforts, needsEffort }) => ({
+      ...{ id, name },
+      ...(efforts ? { efforts } : {}),
+      ...(needsEffort ? { needsEffort } : {}),
+    })),
+  }).data;
+  return offered ? { offered, items } : NONE;
+};
+
 /**
  * Asks the agent itself which models can be chosen, since only it knows what
- * its sign-in and plan include. Null when it does not say.
+ * its sign-in and plan include. None when it does not say.
  */
 export async function modelsOf(
   agent: AgentKind,
   environment: SetupEnvironment,
-): Promise<LaunchModels | null> {
+): Promise<KnownModels> {
   const adapter = adapters[agent];
   const { models } = adapter.launch;
   const { source } = models;
-  if ("items" in models) return { source, items: [...models.items] };
+  if ("items" in models) return known(source, [...models.items]);
   try {
     const found = await findProgram(adapter, environment);
-    if (found.state !== "found") return null;
+    if (found.state !== "found") return NONE;
     // An empty folder, so that no project's settings are read.
     const cwd = join(environment.matkaHome, "run", "ask");
     await ensurePrivateDirectory(cwd);
     const items = await ask(found.program.path, models, {
       ...{ cwd, env: environment.env },
     });
-    return launchModelsSchema.safeParse({ source, items }).data ?? null;
+    return known(source, items);
   } catch {
-    return null;
+    return NONE;
   }
 }
 

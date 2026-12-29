@@ -299,7 +299,7 @@ Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 
 - **RA01 and RA02:** start, resume and stop for all seven agents, each with the real program. See [remote launch](remote-launch.md).
 - **RA03:** `/compact` and `/review` of Codex. `/btw` stays in the terminal for every agent, because none offers a way to it from outside. See [native commands](native-commands.md).
 - **RA04:** subagents of Claude Code, Codex and Copilot CLI, only as far as the agent names them. See [subagents](subagents.md).
-- **Models and earlier sessions:** a model can be chosen for a start and changed in a running session, from what each agent offers on that machine. Earlier sessions are listed if the owner allows it. Both on the dashboard and the phone.
+- **Models and earlier sessions:** a model and an effort can be chosen for a start, and changed in a running session with `/model` and `/effort`, from what each agent offers on that machine. Earlier sessions are listed if the owner allows it. Both on the dashboard and the phone.
 - **RA05:** dashboard, phone app and eight MCP tools with four new scopes that nobody has by default. The desktop app has no such pages.
 - **Migration `0003_device_commands.sql`:** approved by the owner before it was written. One new table, nothing to fill in, nothing that can collide. **It ran only on disposable databases, not on the owner's.**
 - tmux 3.8a was installed for the owner's user at their request. No dependency was added.

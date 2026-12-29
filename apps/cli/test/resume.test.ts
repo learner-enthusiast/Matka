@@ -321,20 +321,34 @@ describe("the agents' own records", () => {
     const program = (name: string, body: string) => {
       writeFileSync(join(home, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     };
-    expect(await modelsOf("cursor", place)).toBeNull();
+    const none = { offered: null, items: [] };
+    expect(await modelsOf("cursor", place)).toEqual(none);
     program("cursor-agent", "echo 'grok-9 - Grok 9'; exit 1");
-    expect(await modelsOf("cursor", place)).toBeNull();
+    expect(await modelsOf("cursor", place)).toEqual(none);
     program("cursor-agent", "[ \"$1\" = models ] && echo 'grok-9 - Grok 9'");
-    expect(await modelsOf("cursor", place)).toEqual({
-      ...{ source: "account", items: [{ id: "grok-9", name: "Grok 9" }] },
+    expect((await modelsOf("cursor", place)).offered).toEqual({
+      ...{ source: "version", items: [{ id: "grok-9", name: "Grok 9" }] },
     });
+    // The names behind the levels stay on this machine.
+    program(
+      "cursor-agent",
+      "echo 'grok-9-low - Grok 9 Low'; echo 'grok-9-high - Grok 9 High'",
+    );
+    const { offered, items } = await modelsOf("cursor", place);
+    expect(items[0]?.byEffort).toBeDefined();
+    expect(offered?.items).toEqual([
+      {
+        ...{ id: "grok-9", name: "Grok 9", needsEffort: true },
+        efforts: ["low", "high"],
+      },
+    ]);
     // It answers and stays, and has to end all the same.
     program(
       "codex",
       `echo $$ > ${home}/pid; read a; read b; read c; echo '{"id":2,"result":{"data":[{"id":"m-1","displayName":"M"}]}}'; while :; do read x || /bin/sleep 1; done`,
     );
-    expect((await modelsOf("codex", place))?.items).toEqual([
-      { id: "m-1", name: "M" },
+    expect((await modelsOf("codex", place)).items).toEqual([
+      { id: "m-1", name: "M", efforts: [] },
     ]);
     const pid = Number(readFileSync(join(home, "pid"), "utf8"));
     await vi.waitFor(() => {

@@ -19,7 +19,7 @@ export type {
   StateCommand,
 } from "./adapter.ts";
 export { isRunByOther, renaming, shellLine } from "./adapter.ts";
-export type { ModelList } from "./models.ts";
+export { settingArguments, type Model, type ModelList } from "./models.ts";
 export const adapters: Record<AgentKind, Adapter> = {
   claude_code: claudeCode,
   ...{ codex, grok, cursor, copilot, antigravity, gemini },

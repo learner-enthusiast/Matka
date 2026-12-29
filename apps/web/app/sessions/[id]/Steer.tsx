@@ -18,7 +18,9 @@ import {
   promptNotes,
   promptRefused,
   promptTarget,
+  readSetting,
   sessionName,
+  settingOf,
   slashWord,
   SOON_MS,
   stateWords,
@@ -26,6 +28,7 @@ import {
 import { TextArea } from "../../Intervention";
 import { useResource } from "../../Live";
 import { Button } from "../../ui";
+import { TypedSetting } from "../Launch";
 import { CommandList, Picker } from "./Commands";
 
 const muted = "text-body leading-5 text-muted-foreground";
@@ -62,6 +65,7 @@ export function Steer({
   const commands = word === undefined ? [] : findCommands(session.agent, word);
   const isOpen = word !== undefined && !closed && !chosen;
   const current = isOpen ? commands[active] : undefined;
+  const setting = chosen && settingOf(chosen);
 
   const focus = () => form.current?.querySelector("textarea")?.focus();
   const change = (value: string) => {
@@ -125,9 +129,19 @@ export function Steer({
         {allowed ? promptTarget(session) : promptRefused}
       </p>
       {!allowed && <CommandList session={session} />}
+      {allowed && setting && (
+        <TypedSetting
+          {...{ api, session }}
+          asked={{ setting, value: readSetting(text)?.value ?? "" }}
+          onClose={() => {
+            change("");
+            focus();
+          }}
+        />
+      )}
       <form
         ref={form}
-        hidden={!allowed}
+        hidden={!allowed || setting !== undefined}
         className="mt-1"
         onSubmit={(event) => {
           event.preventDefault();

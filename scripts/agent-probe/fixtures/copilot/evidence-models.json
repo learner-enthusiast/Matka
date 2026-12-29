@@ -10,7 +10,7 @@
   "ready": "Ready: Copilot CLI.",
   "start": {
     "applied": true,
-    "seconds": 6
+    "seconds": 5
   },
   "models": {
     "source": "version",
@@ -18,12 +18,14 @@
   },
   "conversationsListed": 1,
   "changedModel": {
-    "from": "claude-sonnet-5.5",
-    "to": "gpt-6.2-sol",
+    "from": "gpt-6.2-sol",
+    "to": "claude-sonnet-5.5",
     "sameSession": true,
-    "seconds": 5
+    "effortFrom": "high",
+    "effortTo": "max",
+    "seconds": 4
   },
-  "modelsAsked": ["claude-sonnet-4.5", "claude-sonnet-5.5", "gpt-6.2-sol"],
+  "modelsAsked": ["claude-sonnet-4.5", "gpt-6.2-sol", "claude-sonnet-5.5 max"],
   "stopped": true,
   "sessionsLeftOpen": 0,
   "launches": ["running", "running", "stopped"]

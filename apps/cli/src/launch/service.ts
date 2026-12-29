@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { adapters } from "@matka/adapters";
+import { adapters, settingArguments } from "@matka/adapters";
 import type { SessionRegistry } from "@matka/core/tracking";
 import {
   LAUNCH_VERSION,
@@ -8,7 +8,6 @@ import {
   type KeptConversation,
   type LaunchAgent,
   type LaunchCommand,
-  type LaunchModels,
   type Launching,
   type LaunchReason,
   type LinkClosed,
@@ -31,7 +30,7 @@ import { systemEnvironment, type SetupEnvironment } from "../setup/agents.ts";
 import { accountKey } from "../sync/account.ts";
 import type { Sharing } from "../sync/sharing.ts";
 import { LaunchJournal, type Launched } from "./journal.ts";
-import { modelsOf } from "./models.ts";
+import { modelsOf, type KnownModels } from "./models.ts";
 import { offerAll, offerOf } from "./offer.ts";
 import {
   isUnchanged,
@@ -115,7 +114,7 @@ export class Launches {
   /** By agent, as long as that is the same program with the same settings. */
   private readonly models = new Map<
     AgentKind,
-    { at: number; runtime: string; list: LaunchModels | null }
+    { at: number; runtime: string; list: KnownModels }
   >();
   private asking = false;
   private policy: LaunchPolicy | undefined;
@@ -195,6 +194,7 @@ export class Launches {
               ...{ projects: projectsOf(policy), answers: policy.answers },
               conversations: this.kept?.list ?? null,
               ...{ limit: policy.limit, running: this.live() },
+              using: this.using(),
             }
           : null;
         const text = JSON.stringify(offer);
@@ -212,9 +212,15 @@ export class Launches {
     return (this.agents?.list ?? []).map((one) => {
       const known = this.models.get(one.agent);
       return known?.runtime === one.runtime
-        ? { ...one, models: known.list }
+        ? { ...one, models: known.list.offered }
         : one;
     });
+  }
+  private async ask(agent: AgentKind, runtime: string) {
+    const list = await modelsOf(agent, this.environment);
+    if (!this.stopped)
+      this.models.set(agent, { at: Date.now(), runtime, list });
+    return list;
   }
   /** One after another, after the offer, which does not wait for it. */
   private async askForModels() {
@@ -226,9 +232,8 @@ export class Launches {
         const isNew =
           known?.runtime !== runtime || Date.now() - known.at > MODELS_AGAIN_MS;
         if (state !== "ready" || !isNew) continue;
-        const list = await modelsOf(agent, this.environment);
+        await this.ask(agent, runtime);
         if (this.stopped) return;
-        this.models.set(agent, { at: Date.now(), runtime, list });
       }
     } finally {
       this.asking = false;
@@ -291,6 +296,12 @@ export class Launches {
       )
       .map(({ id }) => id);
   }
+  private using() {
+    return this.live().flatMap((launchId) => {
+      const { model = null, effort = null } = this.journal?.get(launchId) ?? {};
+      return (model ?? effort) ? [{ launchId, model, effort }] : [];
+    });
+  }
 
   // Requests
 
@@ -343,7 +354,7 @@ export class Launches {
     if (!allowed) throw new Refusal("not_allowed");
     const { policy } = allowed;
     if (request.policy !== policy.id) throw new Refusal("policy_changed");
-    const { agent, prompt, mode, model } = request;
+    const { agent, prompt, mode, model, effort } = request;
     const { launch } = adapters[agent];
     const found = await offerOf(agent, this.environment);
     if (found.state !== "ready") throw new Refusal("agent_unavailable");
@@ -356,6 +367,19 @@ export class Launches {
       (!prompt && (isStart ? needsPrompt.start : needsPrompt.resume))
     )
       throw new Refusal("not_supported");
+    // Only the agent's own list tells how it calls a level of a model.
+    const known = this.models.get(agent);
+    let items = known?.runtime === found.runtime ? known.list.items : undefined;
+    if (!items && (model ?? effort) !== undefined) {
+      ({ items } = await this.ask(agent, found.runtime));
+      if (this.stopped) return;
+      // That can take long, and the owner may have changed their mind.
+      const now = await this.allowed();
+      if (!now) throw new Refusal("not_allowed");
+      if (now.policy.id !== policy.id) throw new Refusal("policy_changed");
+    }
+    const settings = settingArguments(launch, { model, effort }, items ?? []);
+    if (!settings) throw new Refusal("not_supported");
     await liveRuns(this.environment);
     const replaces = isStart ? undefined : request.replaces;
     if (this.live().filter((one) => one !== replaces).length >= policy.limit)
@@ -371,7 +395,7 @@ export class Launches {
         ? (launch.alone ?? [])
         : launch.resume(request.agentSessionId)),
       ...modeArguments,
-      ...(model ? [launch.model, model] : []),
+      ...settings,
       ...(prompt ? launch.prompt(prompt) : []),
     ];
     let planned: Run | undefined;
@@ -392,6 +416,7 @@ export class Launches {
             project: policy.folders.find(({ path }) => path === cwd)?.id,
             answers: policy.answers,
             prompt: prompt ? "waiting" : "none",
+            ...{ model, effort },
           });
           planned = run;
           this.report();

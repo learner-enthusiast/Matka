@@ -43,22 +43,41 @@ describe.runIf(ready)("requests to start agents", () => {
     agents: [
       {
         ...{ agent: "claude_code", runtime: RUNTIME, version: "2.1.358" },
-        ...{ state: "ready", modes: ["plan"], models: null, savesModel: false },
+        ...{
+          state: "ready",
+          modes: ["plan"],
+          models: null,
+          efforts: [],
+          savesModel: false,
+        },
         needsPrompt: { start: false, resume: false },
       },
       {
         ...{ agent: "codex", runtime: RUNTIME, version: "0.180.0" },
-        ...{ state: "ready", modes: [], models: null, savesModel: false },
+        ...{
+          state: "ready",
+          modes: [],
+          models: null,
+          efforts: [],
+          savesModel: false,
+        },
         needsPrompt: { start: true, resume: true },
       },
       {
         ...{ agent: "gemini", runtime: RUNTIME, version: null },
-        ...{ state: "missing", modes: [], models: null, savesModel: false },
+        ...{
+          state: "missing",
+          modes: [],
+          models: null,
+          efforts: [],
+          savesModel: false,
+        },
         needsPrompt: { start: false, resume: false },
       },
     ],
     projects: [{ id: randomUUID(), name: "app" }],
     ...{ answers: false, conversations: null, limit: 4, running: [] },
+    using: [],
     ...changes,
   });
   async function world(offer: LaunchOffer | null = offerOf()) {
@@ -383,6 +402,13 @@ describe.runIf(ready)("requests to start agents", () => {
       "launch",
     );
     expect(sent.request).toMatchObject({ model: "claude-opus-5[1m]" });
+    for (const effort of ['high"', "a b", "--max", "HIGH", ""])
+      await expect(
+        api.request.mutate({
+          ...{ ...one, idempotencyKey: randomUUID() },
+          request: { ...one.request, effort } as LaunchInput["request"],
+        }),
+      ).rejects.toThrow();
     link.close();
   });
 

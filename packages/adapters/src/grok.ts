@@ -39,6 +39,10 @@ export const grok: Adapter = {
     prompt: (text) => [` ${text}`],
     modes: { plan: ["--permission-mode", "plan"] },
     ...{ model: "--model", savesModel: true },
+    effort: {
+      args: (level) => ["--reasoning-effort", level],
+      levels: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+    },
     models: {
       ...{ source: "account", args: ["models"] },
       read: linesLike(/^\s+[*-] (\S+)/u),

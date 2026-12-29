@@ -20,26 +20,26 @@ Sources: Claude Code [hooks](https://code.claude.com/docs/en/hooks), [skills](ht
 
 ## Summary
 
-| Capability                                     | Claude Code                                         | Codex                                    | Matka                               |
-| ---------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ----------------------------------- |
-| Metadata from lifecycle hooks                  | Live                                                | Live                                     | Built                               |
-| Session ID that separates same-directory use   | Live                                                | Live                                     | Built                               |
-| Exact command consumed without a model         | Live                                                | Live                                     | Built                               |
-| Proof that a person typed the command          | Live for scheduled prompts, see [consent](#consent) | Unsupported                              | See consent                         |
-| Remote allow or deny through a hook            | Live, headless only                                 | Live, headless only                      | [Remote answers](remote-answers.md) |
-| Answering the agent's question with text       | Live, headless only (`updatedInput`)                | Unsupported                              | Claude Code only                    |
-| Message to an idle session                     | Live, but framed as not from the user               | Live, only through a shared app-server   | Codex only                          |
-| Start, resume and stop from elsewhere          | Live, in its own interface                          | Live, in its own interface               | [Remote launch](remote-launch.md)   |
-| Another model from elsewhere                   | Live, by opening the session again                  | Live, by opening the session again       | [Models](remote-launch.md#models)   |
-| Its own commands from elsewhere                | Unsupported                                         | Live: `/compact`, `/review`              | [Codex only](native-commands.md)    |
-| Side question (`/btw`, `/side`) from elsewhere | Unsupported. Live in the terminal                   | Unsupported. Documented for the terminal | Not offered                         |
-| Which subagent started which                   | Live                                                | Unsupported. Only that they exist        | [Subagents](subagents.md)           |
+| Capability                                     | Claude Code                                         | Codex                                    | Matka                                        |
+| ---------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | -------------------------------------------- |
+| Metadata from lifecycle hooks                  | Live                                                | Live                                     | Built                                        |
+| Session ID that separates same-directory use   | Live                                                | Live                                     | Built                                        |
+| Exact command consumed without a model         | Live                                                | Live                                     | Built                                        |
+| Proof that a person typed the command          | Live for scheduled prompts, see [consent](#consent) | Unsupported                              | See consent                                  |
+| Remote allow or deny through a hook            | Live, headless only                                 | Live, headless only                      | [Remote answers](remote-answers.md)          |
+| Answering the agent's question with text       | Live, headless only (`updatedInput`)                | Unsupported                              | Claude Code only                             |
+| Message to an idle session                     | Live, but framed as not from the user               | Live, only through a shared app-server   | Codex only                                   |
+| Start, resume and stop from elsewhere          | Live, in its own interface                          | Live, in its own interface               | [Remote launch](remote-launch.md)            |
+| Another model or effort from elsewhere         | Live, by opening the session again                  | Live, by opening the session again       | [Models](remote-launch.md#models-and-effort) |
+| Its own commands from elsewhere                | Unsupported                                         | Live: `/compact`, `/review`              | [Codex only](native-commands.md)             |
+| Side question (`/btw`, `/side`) from elsewhere | Unsupported. Live in the terminal                   | Unsupported. Documented for the terminal | Not offered                                  |
+| Which subagent started which                   | Live                                                | Unsupported. Only that they exist        | [Subagents](subagents.md)                    |
 
 Monitoring needs only the first three. What acts on a session or a machine stays off until its owner chooses it there.
 
 ## Other agents
 
-Matka finds, starts, resumes and tracks these five, and shares them with your account. You can also [start, resume and stop](remote-launch.md) them from elsewhere, and choose their [model](remote-launch.md#models). Matka cannot answer them or send them anything while they run. Checked on 2026-12-28, on Linux x64 only, in their own interfaces.
+Matka finds, starts, resumes and tracks these five, and shares them with your account. You can also [start, resume and stop](remote-launch.md) them from elsewhere, and choose their [model and effort](remote-launch.md#models-and-effort). Matka cannot answer them or send them anything while they run. Checked on 2026-12-28, on Linux x64 only, in their own interfaces.
 
 | Agent           | Matka calls it | Version tested     | Status  | Model in the tests                   |
 | --------------- | -------------- | ------------------ | ------- | ------------------------------------ |

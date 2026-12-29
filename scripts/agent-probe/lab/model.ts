@@ -6,6 +6,15 @@ import { join } from "node:path";
 /** Only there when a server outside takes part. */
 const bridge = join(process.env["LAB_ROOT"] ?? "/nowhere", "bridge");
 
+/** Each API has its own place for how hard the model should think. */
+function effortOf(body: Record<string, unknown>): string | undefined {
+  const effort = (key: string) =>
+    (body[key] as { effort?: unknown } | null | undefined)?.effort;
+  const found =
+    effort("output_config") ?? effort("reasoning") ?? body["reasoning_effort"];
+  return typeof found === "string" ? found : undefined;
+}
+
 /** What the scripted model does next. No real model is ever contacted. */
 export type Step =
   | { text: string }
@@ -112,7 +121,10 @@ export async function startModel(script: (request: ModelRequest) => Step) {
       );
       const name = body["model"] ?? /models\/([^:]+)/u.exec(path)?.[1];
       if (existsSync(bridge) && typeof name === "string")
-        appendFileSync(join(bridge, "models"), name + "\n");
+        appendFileSync(
+          join(bridge, "models"),
+          [name, effortOf(body)].filter(Boolean).join(" ") + "\n",
+        );
       const seen: ModelRequest = {
         at: Date.now(),
         api,

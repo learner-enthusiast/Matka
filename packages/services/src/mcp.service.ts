@@ -142,7 +142,7 @@ export class McpService {
     return {
       items: items.map(({ machine, offer }) => ({
         machine,
-        offer: { ...offer, conversations: null },
+        offer: { ...offer, conversations: null, using: [] },
       })),
     };
   }

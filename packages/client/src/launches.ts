@@ -6,8 +6,10 @@ import {
   type LaunchMode,
   type LaunchOffer,
   type LaunchReason,
+  type LaunchSettings,
   type LaunchView,
 } from "@matka/protocol";
+import { readSetting, type Setting } from "./commands.ts";
 import { agentNames, exactly, messageProblem } from "./words.ts";
 
 export const modeWords: Record<LaunchMode, string> = {
@@ -37,6 +39,8 @@ export function launchPromptProblem(text: string, isNeeded: boolean): string {
       ? "This agent names its session only with a first message. Write one."
       : "";
   if (/^\s*[$/]matka\b/iu.test(text)) return messageProblem(text);
+  if (readSetting(text))
+    return "Choose the model and the effort in their own fields. The first message is for the agent.";
   if (/^\s*[/!&]/u.test(text))
     return "A message cannot begin with /, ! or &, because agents read that as a command.";
   return launchPromptSchema.safeParse(text).success
@@ -46,14 +50,16 @@ export function launchPromptProblem(text: string, isNeeded: boolean): string {
 
 /** Instead of a model from the list. No model can have this name. */
 export const BY_NAME = "?";
+const asSetUp = (agent: LaunchAgent["agent"]) =>
+  `As ${agentNames[agent]} is set up there`;
 /** What can be chosen, or nothing when the machine could not tell. */
-export function modelChoices(
-  { agent, models }: LaunchAgent,
-  isNeeded: boolean,
-): (readonly [string, string])[] | undefined {
+export function modelChoices({
+  agent,
+  models,
+}: LaunchAgent): (readonly [string, string])[] | undefined {
   if (!models) return undefined;
   return [
-    ["", isNeeded ? "Choose one" : `As ${agentNames[agent]} is set up there`],
+    ["", asSetUp(agent)],
     ...models.items.map(({ id, name }) => [id, name] as const),
     [BY_NAME, "Another one, by its name"],
   ];
@@ -61,7 +67,7 @@ export function modelChoices(
 export function modelHelp(one: LaunchAgent): string {
   const from = modelSource(one);
   return one.savesModel
-    ? `${from} ${agentNames[one.agent]} also keeps a chosen model as its usual one on that machine.`
+    ? `${from} ${agentNames[one.agent]} also keeps what you choose as its usual choice on that machine.`
     : from;
 }
 function modelSource({ agent, models }: LaunchAgent): string {
@@ -75,12 +81,113 @@ function modelSource({ agent, models }: LaunchAgent): string {
       return `The machine has not listed them. Write the name as ${name} does, for example in its /model.`;
   }
 }
-export const launchModelProblem = (text: string, isNeeded = false): string =>
-  isNeeded && !text.trim()
-    ? "Enter the model to go on with."
-    : !text.trim() || launchModelSchema.safeParse(text.trim()).success
+export const launchModelProblem = (text: string): string =>
+  !text.trim() || launchModelSchema.safeParse(text.trim()).success
+    ? ""
+    : "That cannot be the name of a model. Write it as the agent does, without spaces.";
+
+const levelWords: Record<string, string> = {
+  minimal: "Minimal",
+  xhigh: "Extra high",
+};
+export const effortWords = (level: string): string =>
+  levelWords[level] ?? level.charAt(0).toUpperCase() + level.slice(1);
+const listedModel = ({ models }: LaunchAgent, model: string) =>
+  models?.items.find(({ id }) => id === model);
+/** Whether `/effort` makes sense for it at all. */
+export const hasEffort = ({ efforts, models }: LaunchAgent): boolean =>
+  efforts.length > 0 ||
+  models?.items.some((one) => one.efforts?.length) === true;
+/** The levels for the chosen model, or nothing when it has none. */
+export function effortChoices(
+  agent: LaunchAgent,
+  model: string,
+): (readonly [string, string])[] | undefined {
+  const one = listedModel(agent, model);
+  const levels = one?.efforts ?? agent.efforts;
+  if (!levels.length) return undefined;
+  return [
+    ["", one?.needsEffort ? "Choose one" : asSetUp(agent.agent)],
+    ...levels.map((level) => [level, effortWords(level)] as const),
+  ];
+}
+/** Why there is nothing to choose, or what to know about it. */
+export function effortHelp(agent: LaunchAgent, model: string): string {
+  const name = agentNames[agent.agent];
+  const one = listedModel(agent, model);
+  if (!hasEffort(agent)) return "";
+  if (one?.efforts?.length === 0) return "This model has no levels of effort.";
+  if (effortChoices(agent, model))
+    return one?.efforts
       ? ""
-      : "That cannot be the name of a model. Write it as the agent does, without spaces.";
+      : `What ${name} knows. A model may not take all of them.`;
+  return model
+    ? `${name} has no levels of effort for this model.`
+    : "Choose a model first. Each has its own levels of effort.";
+}
+export const effortProblem = (
+  agent: LaunchAgent,
+  model: string,
+  effort: string,
+): string =>
+  !effort && listedModel(agent, model)?.needsEffort
+    ? "Choose the effort. This model is offered only with one."
+    : "";
+
+/** What an agent was started with. It may have been changed there since. */
+export function settingsWords(
+  agent: LaunchAgent,
+  { model, effort }: LaunchSettings,
+): string {
+  const name = agentNames[agent.agent];
+  if (!model && !effort) return `Started as ${name} is set up there.`;
+  return `Started with ${[
+    ...(model ? [listedModel(agent, model)?.name ?? model] : []),
+    ...(effort ? [`${effortWords(effort).toLowerCase()} effort`] : []),
+  ].join(" and ")}.`;
+}
+/** The one that somebody means who writes `/model opus` or `/model Opus 5.6`. */
+function findModel({ models }: LaunchAgent, text: string): string {
+  const items = models?.items ?? [];
+  const words = text.toLowerCase().split(/\s+/u);
+  const exact = items.find(({ id, name }) =>
+    [id, name].some((one) => one.toLowerCase() === words.join(" ")),
+  );
+  const close = items.filter(({ id, name }) =>
+    words.every((word) => `${id} ${name}`.toLowerCase().includes(word)),
+  );
+  return (exact ?? (close.length === 1 ? close[0] : undefined))?.id ?? text;
+}
+/** What the fields show at first: what it runs with, and what was typed. */
+export function firstSettings(
+  agent: LaunchAgent,
+  using: LaunchSettings,
+  asked?: { setting: Setting; value: string },
+): { model: string; effort: string } {
+  const value = asked?.value ?? "";
+  const level = value.toLowerCase().replace(/[\s_-]/gu, "");
+  return {
+    model:
+      asked?.setting === "model" && value
+        ? findModel(agent, value)
+        : (using.model ?? ""),
+    effort:
+      asked?.setting === "effort" && value
+        ? level === "extrahigh"
+          ? "xhigh"
+          : level
+        : (using.effort ?? ""),
+  };
+}
+export const isSame = (
+  using: LaunchSettings,
+  { model, effort }: { model: string; effort: string },
+) => (using.model ?? "") === model && (using.effort ?? "") === effort;
+export const SAME =
+  "It runs with that already. Choose another model or effort.";
+/** Why `/model` and `/effort` cannot be used for an open session. */
+export const notChangeable = (agent: LaunchAgent["agent"]): string =>
+  `Matka can change this only for agents that were started or resumed from here. Use the command of ${agentNames[agent]} in its own terminal, or end it there and resume it here.`;
 
 /** Instead of a conversation from the list. */
 export const BY_ID = "by-id";
@@ -148,7 +255,7 @@ const reasons: Record<LaunchReason, string> = {
   stale: "What was to be stopped has ended, or was started again since.",
   start_failed: "The agent could not be started.",
   ended_early:
-    "The agent ended before it named its session. If you chose a model, check its name.",
+    "The agent ended before it named its session. If you chose a model or an effort, check that it exists there.",
   stop_failed: "The agent could not be stopped.",
   daemon_stopped: "Matka stopped on the machine before it began.",
   access_revoked: "The machine lost its access.",

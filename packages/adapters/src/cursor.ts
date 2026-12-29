@@ -11,7 +11,7 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
-import { linesLike } from "./models.ts";
+import { byLevel, linesLike } from "./models.ts";
 
 /** Agents that Cursor runs elsewhere are not sessions of this terminal. */
 const inTerminal = (meaning: Meaning) => (payload: Payload) =>
@@ -35,8 +35,11 @@ export const cursor: Adapter = {
     modes: { plan: ["--plan"] },
     ...{ model: "--model", savesModel: true },
     models: {
-      ...{ source: "account", args: ["models"] },
-      read: linesLike(/^(\S+) - (.+?)(?: \((?:current|default)[^)]*\))?$/u),
+      // Also those that it then refuses, because the plan lacks them.
+      ...{ source: "version", args: ["models"] },
+      read: byLevel(
+        linesLike(/^(\S+) - (.+?)(?: \((?:current|default)[^)]*\))?$/u),
+      ),
     },
     ...{ hooksInherit: true, endsReplaced: true, named: "at_start" },
     ...{ oneAtATime: false, resumesSilently: true, unmarkedSubagents: true },

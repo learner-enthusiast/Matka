@@ -10,7 +10,7 @@
   "ready": "Ready: Claude Code.",
   "start": {
     "applied": true,
-    "seconds": 2
+    "seconds": 3
   },
   "models": {
     "source": "account",
@@ -19,11 +19,17 @@
   "conversationsListed": 1,
   "changedModel": {
     "from": "opus",
-    "to": "haiku",
+    "to": "sonnet",
     "sameSession": true,
-    "seconds": 1
+    "effortFrom": "low",
+    "effortTo": "max",
+    "seconds": 2
   },
-  "modelsAsked": ["claude-opus-5-6", "claude-haiku-5-5"],
+  "modelsAsked": [
+    "claude-opus-5-6 medium",
+    "claude-opus-5-6 low",
+    "claude-sonnet-5-6 max"
+  ],
   "stopped": true,
   "sessionsLeftOpen": 0,
   "launches": ["running", "running", "stopped"]
