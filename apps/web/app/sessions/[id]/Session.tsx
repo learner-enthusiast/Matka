@@ -66,7 +66,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
   );
   if (data === null) return <NoSession />;
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4">
         <Link href={SESSIONS_PATH} className={back}>
           <ArrowLeftIcon aria-hidden className="size-4" />

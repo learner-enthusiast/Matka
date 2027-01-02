@@ -57,7 +57,7 @@ export const Tile = ({
   children,
 }: {
   name: string;
-  value: string;
+  value: ReactNode;
   /** It waits for the person. */
   ask?: boolean;
   children: ReactNode;
@@ -296,12 +296,13 @@ export function Week({
                       setOver([rowDay, column]);
                     }}
                     className={cn(
-                      "h-6 min-w-0 flex-1 rounded-[3px]",
+                      "pops h-6 min-w-0 flex-1 rounded-[3px] transition-colors duration-500",
                       day === rowDay &&
                         hour === column &&
                         "outline-2 outline-foreground",
                     )}
                     style={{
+                      animationDelay: `${String((rowDay + column) * 14)}ms`,
                       background: shadeColor(
                         shades[Math.ceil((value / top) * 4)] ?? 0,
                       ),
@@ -396,7 +397,7 @@ export function Shares({
                     className="mt-1.5 block h-2 overflow-hidden rounded-full bg-background"
                   >
                     <span
-                      className="block h-full rounded-full bg-chart-read transition-[width,opacity] duration-500 ease-settle"
+                      className="grows block h-full rounded-full bg-chart-read transition-[width,opacity] duration-500 ease-settle"
                       style={{
                         width: `${String((100 * count) / top)}%`,
                         opacity: faded ? 0.35 : 1,

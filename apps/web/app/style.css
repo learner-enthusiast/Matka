@@ -391,6 +391,167 @@
     }
   }
 
+  /* One word of a heading. Its edge hides the word until it rises. */
+  .word {
+    display: inline-block;
+    overflow: clip;
+    overflow-clip-margin: 0.04em;
+    margin-block: -0.14em;
+    padding-block: 0.14em;
+    vertical-align: top;
+  }
+  .word > span {
+    display: inline-block;
+    transform-origin: 0 100%;
+  }
+  /* How far a guide was read, where the browser can tell. */
+  .read-so-far {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The parts of a page come one after another. */
+    .arrive > * {
+      animation: rise 480ms var(--ease-settle) backwards;
+    }
+    .arrive > :nth-child(2) {
+      animation-delay: 60ms;
+    }
+    .arrive > :nth-child(3) {
+      animation-delay: 120ms;
+    }
+    .arrive > :nth-child(4) {
+      animation-delay: 180ms;
+    }
+    .arrive > :nth-child(n + 5) {
+      animation-delay: 240ms;
+    }
+    .hero .word > span {
+      animation: word 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .hero > :not(h1) {
+      animation: rise 700ms 420ms var(--ease-settle) backwards;
+    }
+    .hero > :nth-child(3) {
+      animation-delay: 520ms;
+    }
+    .hero > :nth-child(4) {
+      animation-delay: 620ms;
+    }
+    .hero-stage {
+      animation: stage 1s 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .drifts {
+      animation: drifts 2.4s linear infinite;
+    }
+    .pot {
+      animation: pot 620ms var(--ease-settle) backwards;
+    }
+    .pot[data-state="answered"] {
+      animation: answered 560ms var(--ease-settle);
+    }
+    .grows {
+      transform-origin: 0 50%;
+      animation: grows 800ms var(--ease-settle) backwards;
+    }
+    .pops {
+      animation: pops 420ms var(--ease-settle) backwards;
+    }
+    .shard {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: shard 900ms linear backwards;
+    }
+    .spills {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: grows 900ms 420ms var(--ease-settle) backwards;
+    }
+    @supports (animation-timeline: scroll()) {
+      .read-so-far {
+        display: block;
+        position: fixed;
+        z-index: 21;
+        inset: calc(4rem - 2px) 0 auto;
+        height: 3px;
+        background: var(--color-ask);
+        transform-origin: 0 50%;
+        animation: grows linear both;
+        animation-timeline: scroll(root);
+      }
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes word {
+    from {
+      transform: translateY(115%) rotate(6deg);
+    }
+  }
+  @keyframes stage {
+    from {
+      opacity: 0;
+      transform: translateY(90px) scale(0.94);
+    }
+  }
+  @keyframes drifts {
+    to {
+      mask-position: calc(50% + 2.5rem) center;
+    }
+  }
+  @keyframes pot {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.985);
+    }
+  }
+  @keyframes answered {
+    30% {
+      transform: scale(1.012, 0.975);
+    }
+    60% {
+      transform: scale(0.996, 1.008);
+    }
+  }
+  @keyframes grows {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes pops {
+    from {
+      opacity: 0;
+      transform: scale(0.2);
+    }
+  }
+  /* Falls, and jumps twice, each time less. */
+  @keyframes shard {
+    0% {
+      transform: translateY(-190px) rotate(-14deg);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    42% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.1, 0.4, 0.5, 1);
+    }
+    60% {
+      transform: translateY(-26px) rotate(7deg);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    80% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.1, 0.4, 0.5, 1);
+    }
+    90% {
+      transform: translateY(-6px);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+  }
+
   /* The painted band around a pot. */
   .band {
     height: 1.25rem;

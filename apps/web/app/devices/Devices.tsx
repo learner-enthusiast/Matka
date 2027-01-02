@@ -47,7 +47,7 @@ export function DeviceList({ api }: { api: Api }) {
   const now = useNow();
 
   return (
-    <section className="w-full animate-arrive">
+    <section className="arrive w-full">
       <PageHead
         title="Devices"
         lead="Machines paired with your account."

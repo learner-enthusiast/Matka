@@ -9,6 +9,7 @@ import {
   type AuditEntry,
 } from "@matka/protocol";
 import { agentNames, type Api, exactly, readPages } from "@matka/client";
+import { CountUp } from "../CountUp";
 import { LiveStatus, useResource } from "../Live";
 import { Loading } from "../Loading";
 import { muted, textLink } from "../look";
@@ -146,7 +147,7 @@ export function DashboardView({ api, start }: { api: Api; start: View }) {
   }, [facts, view, now, picked]);
 
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <PageHead
         title="Dashboard"
         lead="What your agents did, and how you answered them."
@@ -388,10 +389,10 @@ function Tiles({
   const sessions = new Set(steps.map(({ session }) => session)).size;
   const machines = new Set(steps.map(({ machine }) => machine.id)).size;
   return (
-    <dl className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <dl className="arrive mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Tile
         name="Waiting for you now"
-        value={facts.waiting.toLocaleString()}
+        value={<CountUp value={facts.waiting} />}
         ask={facts.waiting > 0}
       >
         {isExample ? (
@@ -402,14 +403,18 @@ function Tiles({
           </Link>
         )}
       </Tile>
-      <Tile name="Sessions" value={sessions.toLocaleString()}>
+      <Tile name="Sessions" value={<CountUp value={sessions} />}>
         On {machines} {machines === 1 ? "machine" : "machines"}
       </Tile>
       <Tile
         name="Steps by agents"
-        value={steps
-          .filter(({ kind }) => kind !== null && kind !== "ask")
-          .length.toLocaleString()}
+        value={
+          <CountUp
+            value={
+              steps.filter(({ kind }) => kind !== null && kind !== "ask").length
+            }
+          />
+        }
       >
         Each use of a tool
       </Tile>

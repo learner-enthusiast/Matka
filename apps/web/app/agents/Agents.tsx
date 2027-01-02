@@ -90,7 +90,7 @@ export function AgentsView({ api }: { api: Api }) {
   const active = connections.filter(({ state }) => state === "active");
   const ended = connections.filter(({ state }) => state !== "active");
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <PageHead
         title="Connected agents"
         lead="Agents that can follow your sessions through MCP, and do more if you allow it. Each one signs in as you and can be revoked by itself. Matka knows the connection, not which conversation uses it."

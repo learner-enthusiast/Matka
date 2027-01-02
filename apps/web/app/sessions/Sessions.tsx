@@ -39,7 +39,7 @@ export function Sessions() {
 }
 export function SessionsView({ api }: { api: Api }) {
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <PageHead
         title="Sessions"
         lead="Your agents on all paired machines, and what they need from you."

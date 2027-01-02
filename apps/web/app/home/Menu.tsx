@@ -46,7 +46,7 @@ export function Menu({
             All parts of this site
           </SheetDescription>
         </SheetHeader>
-        <nav aria-label="Menu" className="flex flex-col px-5">
+        <nav aria-label="Menu" className="arrive flex flex-col px-5">
           {links.map(([href, name]) => (
             <Link
               key={href}

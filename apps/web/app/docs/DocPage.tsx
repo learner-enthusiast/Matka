@@ -9,7 +9,7 @@ import { OnThisPage } from "./OnThisPage";
 import { idOf, sectionsOf } from "./sections";
 
 const next =
-  "flex flex-1 flex-col gap-1 rounded-panel border border-border bg-card px-5 py-4 text-lg font-semibold transition-colors hover:border-strong hover:bg-hover";
+  "group flex flex-1 flex-col gap-1 rounded-panel border border-border bg-card px-5 py-4 text-lg font-semibold transition-colors hover:border-strong hover:bg-hover";
 
 export function DocPage({ doc }: { doc: Doc }) {
   const at = docs.indexOf(doc);
@@ -23,7 +23,8 @@ export function DocPage({ doc }: { doc: Doc }) {
   const question = `Read ${SITE}${source} and help me with it.`;
   return (
     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-12">
-      <article className="mx-auto w-full max-w-3xl min-w-0 py-10 lg:py-14">
+      <div aria-hidden className="read-so-far" />
+      <article className="arrive mx-auto w-full max-w-3xl min-w-0 py-10 lg:py-14">
         <h1 className="wide text-4xl sm:text-5xl">{doc.title}</h1>
         <p className="mt-4 text-lg leading-7 text-muted-foreground">
           <Inline text={doc.summary} />
@@ -63,7 +64,10 @@ export function DocPage({ doc }: { doc: Doc }) {
           {before && (
             <Link href={pathOf(before)} className={next}>
               <span className="flex items-center gap-1.5 text-body font-normal text-muted-foreground">
-                <ArrowLeftIcon aria-hidden="true" className="size-4" />
+                <ArrowLeftIcon
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-200 ease-settle group-hover:-translate-x-1.5"
+                />
                 Previous
               </span>
               {before.title}
@@ -73,7 +77,10 @@ export function DocPage({ doc }: { doc: Doc }) {
             <Link href={pathOf(after)} className={`${next} sm:items-end`}>
               <span className="flex items-center gap-1.5 text-body font-normal text-muted-foreground">
                 Next
-                <ArrowRightIcon aria-hidden="true" className="size-4" />
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-200 ease-settle group-hover:translate-x-1.5"
+                />
               </span>
               {after.title}
             </Link>

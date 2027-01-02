@@ -69,7 +69,7 @@ export function ActivityView({ api, start }: { api: Api; start: View }) {
     ({ type }) => type === "devices",
   );
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <PageHead
         title="Activity"
         lead={
