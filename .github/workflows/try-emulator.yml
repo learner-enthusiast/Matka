@@ -36,10 +36,9 @@ jobs:
         env:
           CI: "1"
           NODE_ENV: production
-          # Both are public: they end up readable inside the app.
-          EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-          EXPO_PUBLIC_MATKA_API_URL: ${{ vars.EXPO_PUBLIC_MATKA_API_URL }}
+          EXPO_PUBLIC_MATKA_API_URL: https://matka-api.arnabsamanta.in
         run: |
+          export EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=$(curl -s https://matka.arnabsamanta.in/sign-in | grep -oE 'pk_live_[A-Za-z0-9+/=$]+' | head -1)
           test -n "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY"
           test -n "$EXPO_PUBLIC_MATKA_API_URL"
           # The same app for the processor of GitHub's emulator, only to try it.
