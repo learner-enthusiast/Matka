@@ -13,6 +13,7 @@ import {
   exactly,
   moment,
   problem,
+  PROVIDER_MS,
   readPages,
   refusal,
   scopeWords,
@@ -218,7 +219,7 @@ function NewAgent({
             ...{ ...grant, name, clientKind: kind },
             expiresInDays: Number(expiry),
           },
-          deadline(),
+          deadline(PROVIDER_MS),
         ),
       );
     } catch (cause) {
@@ -442,7 +443,7 @@ function Agent({
             void run(async () => {
               await api.connections.update.mutate(
                 { connectionId: id, ...grant },
-                deadline(),
+                deadline(PROVIDER_MS),
               );
               return grant.scopes.every((scope) =>
                 connection.scopes.includes(scope),
@@ -486,7 +487,7 @@ function Agent({
                 void run(async () => {
                   await api.connections.revoke.mutate(
                     { connectionId: id },
-                    deadline(),
+                    deadline(PROVIDER_MS),
                   );
                   return "";
                 })
