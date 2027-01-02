@@ -26,7 +26,8 @@ const failing = new Map<object, () => Promise<void>>();
 export function lost(part: object, text: string, retry: () => Promise<void>) {
   failing.set(part, retry);
   toast.add({
-    ...{ id: "reading", type: "error", title: text, timeout: 0 },
+    ...{ id: "reading", type: "error", timeout: 0 },
+    ...{ title: "This page is not up to date", description: text },
     actionProps: {
       children: "Try again",
       onClick: () => {

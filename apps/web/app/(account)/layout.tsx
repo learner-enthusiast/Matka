@@ -35,6 +35,12 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="shell flex-1 pt-8 pb-20 outline-none sm:pt-12"
       >
+        <noscript>
+          <p className="mb-8 rounded-control border border-l-4 border-border border-l-fail bg-card px-4 py-3">
+            This page needs JavaScript to read your sessions. Turn it on, or
+            answer in the terminal.
+          </p>
+        </noscript>
         {children}
       </main>
       <footer className="border-t border-border bg-well max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">

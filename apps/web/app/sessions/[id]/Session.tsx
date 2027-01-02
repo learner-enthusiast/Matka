@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { cn } from "cn";
 import { errorCode } from "@matka/trpc/client";
 import {
+  answersWhenHosted,
   remoteSupport,
   SESSIONS_PATH,
   type InterventionView,
@@ -201,10 +202,8 @@ const runWords: Partial<Record<SessionAgent, string>> = {
 
 /** Says what cannot be done here, instead of hiding it. */
 function Support({ session: { agent } }: { session: SessionSummary }) {
-  const { permission, question, reply } = remoteSupport[agent];
-  const word = runWords[agent];
-  // These ask only the program that started them, so that has to be Matka.
-  const hosted = permission && word !== undefined;
+  const { question, reply } = remoteSupport[agent];
+  const hosted = answersWhenHosted(agent);
   return (
     <details className="more mt-6">
       <summary className="min-h-9 rounded-small text-body font-medium text-muted-foreground hover:text-foreground">
@@ -214,7 +213,10 @@ function Support({ session: { agent } }: { session: SessionSummary }) {
         {hosted && (
           <li>
             Only sessions that Matka starts can be answered. On the machine, run{" "}
-            <code translate="no">matka-cli run {word} --answers</code>.
+            <code translate="no">
+              matka-cli run {runWords[agent]} --answers
+            </code>
+            .
           </li>
         )}
         <li>

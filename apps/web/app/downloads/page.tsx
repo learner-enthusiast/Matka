@@ -194,7 +194,7 @@ export default async function Downloads() {
     <Frame current="/downloads">
       <div className="shell py-14 sm:py-20">
         <div className="text-center">
-          <h1 className="wide text-5xl sm:text-6xl">Downloads</h1>
+          <h1 className="wide text-[2.5rem] sm:text-6xl">Downloads</h1>
           <p className="mx-auto mt-5 max-w-[52ch] text-lg leading-7 text-balance text-muted-foreground">
             The command line goes where your agents run. The app goes on your
             phone.

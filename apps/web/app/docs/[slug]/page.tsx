@@ -11,7 +11,6 @@ const pageOf = async ({ params }: Props) => {
   return pages.find((doc) => doc.slug === slug);
 };
 
-export const dynamicParams = false;
 export const generateStaticParams = () => pages.map(({ slug }) => ({ slug }));
 export async function generateMetadata(props: Props) {
   const doc = await pageOf(props);

@@ -169,7 +169,11 @@ export function Activation({ api }: { api: Api }) {
     <Panel title="Pair a machine">
       <form onSubmit={lookup} noValidate>
         <label htmlFor={field} className={"mt-5 " + label}>
-          Enter the code shown by matka-cli login.
+          Enter the code shown by{" "}
+          <span translate="no" className="whitespace-nowrap">
+            matka-cli login
+          </span>
+          .
         </label>
         <Input
           id={field}
