@@ -41,6 +41,7 @@ import { z } from "zod";
 import type { ConnectionPrincipal, DevicePrincipal } from "./principal.ts";
 import { toMachine } from "./session.service.ts";
 import { decodePosition, encodePosition, paginate } from "./utils/cursor.ts";
+import { lockAccess } from "./utils/device-access.ts";
 import { publish, questionChange, type Signals } from "./utils/signals.ts";
 
 const metadataSchema = z.looseObject({
@@ -166,21 +167,13 @@ export class InterventionService {
     this.signals = signals;
   }
 
-  /** Locks the device and checks again that its credential still works. */
-  private async lockAccess(tx: DatabaseExecutor, principal: DevicePrincipal) {
-    await models.lockDeviceForIngestion(tx, principal);
-    if (!(await models.isCredentialActive(tx, principal)))
-      throw new AppError("UNAUTHENTICATED");
-    await models.markDeviceSeen(tx, principal);
-  }
-
   // For machines
 
   /** Turning it off also cancels every question that still waits. */
   async setRemote(principal: DevicePrincipal, enabled: boolean): Promise<void> {
     const { deviceId, userId } = principal;
     await publish(this.db, this.signals, async (tx, tell) => {
-      await this.lockAccess(tx, principal);
+      await lockAccess(tx, principal);
       await models.setRemoteAnswers(tx, deviceId, enabled);
       const cancelled = enabled
         ? []
@@ -200,7 +193,7 @@ export class InterventionService {
       reason: Extract<RegisterResponse, { status: "refused" }>["reason"],
     ) => ({ status: "refused", reason }) as const;
     return publish(this.db, this.signals, async (tx, tell) => {
-      await this.lockAccess(tx, principal);
+      await lockAccess(tx, principal);
       if (!(await models.acceptsRemoteAnswers(tx, deviceId)))
         return refuse("disabled");
       const run = await models.lockRun(tx, { deviceId, runId });
@@ -256,7 +249,7 @@ export class InterventionService {
     const { deviceId, userId } = principal;
     const { id, outcome } = report;
     const runId = await publish(this.db, this.signals, async (tx, tell) => {
-      await this.lockAccess(tx, principal);
+      await lockAccess(tx, principal);
       const found = await models.findOwnedIntervention(tx, { id, deviceId });
       if (!found) return undefined;
       // The machine itself needs no notice of what it reported.
@@ -315,7 +308,7 @@ export class InterventionService {
     return publish(
       ...([this.db, this.signals] as const),
       async (tx, tell): Promise<Delivery | undefined> => {
-        await this.lockAccess(tx, principal);
+        await lockAccess(tx, principal);
         const closed = (status: LinkClosed["status"]) =>
           ({ type: "closed", id, status }) as const;
         const row = await models.lockDelivery(tx, {

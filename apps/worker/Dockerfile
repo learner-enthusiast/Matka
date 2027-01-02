@@ -1,12 +1,19 @@
 # From the root of the repository: docker build -f apps/worker/Dockerfile -t matka-worker .
 FROM node:24-slim AS build
 WORKDIR /repo
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# Packages are kept between builds, outside of the image.
+ENV npm_config_store_dir=/pnpm-store COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@matka/worker..."
+RUN --mount=type=cache,id=matka-pnpm,target=/pnpm-store \
+  pnpm install --frozen-lockfile --ignore-scripts --filter "@matka/worker..."
 RUN pnpm --filter "@matka/worker..." build
-RUN pnpm --filter @matka/worker deploy --legacy --prod --ignore-scripts /out \
+# Copies exactly the versions of the lockfile. pnpm does that only if the
+# lockfile says that packages of this repository are copied too.
+RUN --mount=type=cache,id=matka-pnpm,target=/pnpm-store \
+  sed -i 's/^settings:$/&\n  injectWorkspacePackages: true/' pnpm-lock.yaml \
+  && pnpm --filter @matka/worker deploy --prod --ignore-scripts \
+    --config.inject-workspace-packages=true /out \
   && cp -r apps/worker/dist /out/
 
 FROM node:24-slim

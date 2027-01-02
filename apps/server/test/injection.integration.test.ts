@@ -98,6 +98,10 @@ describe.runIf(ready)("hostile text in every input", () => {
     const found = await harmless(() =>
       api.sessions.list.query({ search: attack }),
     );
+    // The machine may still be telling the server about the session.
+    await until(() =>
+      api.sessions.get.query({ sessionId }).catch(() => undefined),
+    );
     // A condition that is always true would find the session.
     expect(found).toMatchObject({ items: [] });
     const id = "00000000-0000-4000-8000-000000000000";

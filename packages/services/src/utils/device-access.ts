@@ -11,7 +11,7 @@ export async function lockAccess(
   principal: DevicePrincipal,
 ) {
   await models.lockDeviceForIngestion(tx, principal);
-  if (!(await models.isCredentialActive(tx, principal)))
+  // A statement of its own: it has to see what was committed during the wait.
+  if (!(await models.recordDeviceActivity(tx, principal)))
     throw new AppError("UNAUTHENTICATED");
-  await models.markDeviceSeen(tx, principal);
 }

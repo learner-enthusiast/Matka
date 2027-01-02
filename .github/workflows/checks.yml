@@ -13,9 +13,17 @@ env:
 
 jobs:
   workspace:
-    name: Workspace
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Code
+            run: pnpm check:code
+          - name: Tests
+            run: pnpm turbo run test --concurrency=4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,7 +35,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      # Turborepo repeats only what depends on a changed file.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ matrix.name }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.name }}-
+      - run: ${{ matrix.run }}
       - run: docker compose --env-file .env.example --profile local config -q
 
   desktop:

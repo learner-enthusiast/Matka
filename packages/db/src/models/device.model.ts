@@ -120,14 +120,6 @@ export async function upsertPairedDevice(
   return device;
 }
 
-/** For a transaction that already holds the lock on this device. */
-export async function markDeviceSeen(
-  tx: DatabaseExecutor,
-  device: OwnedDevice,
-): Promise<void> {
-  await tx.update(devices).set({ lastSeenAt: clock }).where(owned(device));
-}
-
 /** Undefined when the credential stopped being active in the meantime. */
 export async function recordDeviceActivity(
   db: DatabaseExecutor,

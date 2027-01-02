@@ -50,7 +50,10 @@ function poolOptions(connectionString: string, max = 10): pg.PoolConfig {
   return {
     connectionString,
     max,
-    idleTimeoutMillis: 30_000,
+    // A new connection to a database far away takes seconds. Hosted ones that
+    // sleep do so after five minutes, so ours ends before that.
+    idleTimeoutMillis: 240_000,
+    keepAlive: true,
     connectionTimeoutMillis: 5_000,
     query_timeout: 5_000,
   };
