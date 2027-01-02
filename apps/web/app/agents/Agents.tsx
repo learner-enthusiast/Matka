@@ -587,6 +587,9 @@ function Record({ api, version }: { api: Api; version: number }) {
         Changes and refused attempts, newest first. Reading is not listed.
       </p>
       <Problem text={error} retry={load} />
+      {data?.items.length === 0 && (
+        <p className="mt-3 text-body">They changed nothing so far.</p>
+      )}
       {data && data.items.length > 0 && (
         <ul className={`mt-3 divide-y divide-border ${panel}`}>
           {data.items.map((entry) => (
