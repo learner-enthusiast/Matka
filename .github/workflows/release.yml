@@ -174,6 +174,16 @@ jobs:
           test -n "$EXPO_PUBLIC_MATKA_API_URL"
           ./gradlew assembleRelease bundleRelease --no-daemon --max-workers=4 --console=plain \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/phones.apk"
+          # The same app for the processor of GitHub's emulator, only to try it.
+          ./gradlew assembleRelease --no-daemon --max-workers=4 --console=plain \
+            -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/emulator.apk"
+      - name: Open it on an emulator
+        if: steps.version.outputs.new
+        run: >-
+          scripts/android-opens.sh "$RUNNER_TEMP/emulator.apk"
+          "$(jq -r .expo.android.package apps/mobile/app.json)" "Use the same account"
       - name: Sign
         if: steps.version.outputs.new
         env:
@@ -186,7 +196,7 @@ jobs:
           # Replaces the signature with the public debug key that Expo's template uses.
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 \
             --ks-key-alias matka --ks-pass env:KS_PASS --out "$RUNNER_TEMP/matka.apk" \
-            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            "$RUNNER_TEMP/phones.apk"
           # Google Play takes a bundle. It may have one signature only.
           cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/matka.aab"
           zip -qd "$RUNNER_TEMP/matka.aab" 'META-INF/*' || true
@@ -196,11 +206,6 @@ jobs:
           jarsigner -verify "$RUNNER_TEMP/matka.aab" | grep -q "jar verified"
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/matka.apk" | tee "$RUNNER_TEMP/certs"
           ! grep -q "CN=Android Debug" "$RUNNER_TEMP/certs"
-      - name: Open it on an emulator
-        if: steps.version.outputs.new
-        run: >-
-          scripts/android-opens.sh "$RUNNER_TEMP/matka.apk"
-          "$(jq -r .expo.android.package apps/mobile/app.json)" "Use the same account"
       - name: Publish the GitHub release
         if: steps.version.outputs.new
         env:

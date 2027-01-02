@@ -4,19 +4,52 @@ on:
     branches: [deploy/rolling]
 permissions:
   contents: read
+env:
+  EXPO_NO_TELEMETRY: "1"
 jobs:
   open:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.10.0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@matka/mobile^...
+      - name: Create the Android project
+        working-directory: apps/mobile
+        # A phone installs an update only if its number is higher.
         run: |
-          gh release download v0.1.0 -p '*.apk' -O matka.apk
-          scripts/android-opens.sh matka.apk "$(jq -r .expo.android.package apps/mobile/app.json)" "Use the same account"
+          jq --argjson code "$GITHUB_RUN_NUMBER" '.expo.android.versionCode = $code' app.json > "$RUNNER_TEMP/app.json"
+          mv "$RUNNER_TEMP/app.json" app.json
+          pnpm exec expo prebuild -p android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        env:
+          CI: "1"
+          NODE_ENV: production
+          # Both are public: they end up readable inside the app.
+          EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_MATKA_API_URL: ${{ vars.EXPO_PUBLIC_MATKA_API_URL }}
+        run: |
+          test -n "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY"
+          test -n "$EXPO_PUBLIC_MATKA_API_URL"
+          # The same app for the processor of GitHub's emulator, only to try it.
+          ./gradlew assembleRelease --no-daemon --max-workers=4 --console=plain \
+            -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/emulator.apk"
+      - name: Open it on an emulator
+        run: >-
+          scripts/android-opens.sh "$RUNNER_TEMP/emulator.apk"
+          "$(jq -r .expo.android.package apps/mobile/app.json)" "Use the same account"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screen, path: screen.png }
