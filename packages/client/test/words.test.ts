@@ -1,6 +1,25 @@
 import { expect, test } from "vitest";
 import type { AgentQuestion } from "@matka/protocol";
-import { ago, choose, messageProblem, relative } from "../src/index.ts";
+import {
+  ago,
+  choose,
+  messageProblem,
+  promptHelp,
+  relative,
+} from "../src/index.ts";
+
+test("each agent is named when it gets a message", () => {
+  expect(promptHelp({ agent: "copilot", status: "working" })).toBe(
+    "Copilot CLI did not ask for this. It gets this once its turn is over. It approves nothing.",
+  );
+  expect(promptHelp({ agent: "cursor", status: "idle" })).toContain(
+    "It starts a new turn.",
+  );
+  expect(promptHelp({ agent: "codex", status: "working" })).toContain("joins");
+  expect(promptHelp({ agent: "claude_code", status: "working" })).toContain(
+    "Claude gets it after its next tool",
+  );
+});
 
 test("times read the same without RelativeTimeFormat", () => {
   // Null, because the default would replace undefined.

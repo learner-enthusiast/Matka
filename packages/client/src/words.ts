@@ -1,3 +1,4 @@
+import { answersWhenHosted } from "@matka/protocol";
 import type {
   AgentQuestion,
   AuditEntry,
@@ -262,10 +263,13 @@ export function promptHelp({
 }: Pick<SessionSummary, "agent" | "status">): string {
   const name = agentNames[agent];
   const working = status === "working" || status === "waiting_for_input";
+  const isHosted = answersWhenHosted(agent);
   const when =
-    agent === "codex"
+    agent === "codex" || isHosted
       ? working
-        ? "It joins the turn that is running."
+        ? isHosted
+          ? "It gets this once its turn is over."
+          : "It joins the turn that is running."
         : "It starts a new turn."
       : working
         ? "Claude gets it after its next tool or at the end of its turn."

@@ -1,4 +1,5 @@
 import { remoteSupport } from "@matka/protocol";
+import { z } from "zod";
 import {
   blockPrompt,
   createNormalizer,
@@ -14,7 +15,23 @@ import {
   type Meaning,
   type Payload,
 } from "./adapter.ts";
-import { linesLike } from "./models.ts";
+import { answerLike } from "./models.ts";
+
+const openedSchema = z
+  .looseObject({
+    result: z.looseObject({
+      models: z.looseObject({
+        availableModels: z.array(
+          z.looseObject({ modelId: z.string(), name: z.string() }),
+        ),
+      }),
+    }),
+  })
+  .transform(({ result }) =>
+    result.models.availableModels.map(({ modelId, name }) => ({
+      ...{ id: modelId, name },
+    })),
+  );
 
 /**
  * A subagent reports under a session ID of its own, which nobody opened. Its
@@ -60,13 +77,21 @@ export const copilot: Adapter = {
       args: (level) => ["--reasoning-effort", level],
       levels: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
     },
-    // It lists them only inside of a session, but its help has all it knows.
+    // Its help names all that exist, but refuses those outside of the plan. It
+    // keeps no session that got no message.
     models: {
-      ...{ source: "version", args: ["help", "config"] },
-      read: (output) =>
-        linesLike(/^\s+- "([^"]+)"$/u)(
-          /`model`:[^\n]*\n((?:\s+- "[^\n]*\n)+)/u.exec(output)?.[1] ?? "",
-        ),
+      ...{ source: "account", args: ["--acp"] },
+      input: (cwd) => [
+        {
+          ...{ jsonrpc: "2.0", id: 1, method: "initialize" },
+          params: { protocolVersion: 1, clientCapabilities: {} },
+        },
+        {
+          ...{ jsonrpc: "2.0", id: 2, method: "session/new" },
+          params: { cwd, mcpServers: [] },
+        },
+      ],
+      read: answerLike(openedSchema),
     },
     shellMark: "COPILOT_AGENT_SESSION_ID",
     ...{ hooksInherit: true, endsReplaced: true, named: "first_prompt" },
