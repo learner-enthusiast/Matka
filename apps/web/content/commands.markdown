@@ -57,3 +57,4 @@ Everything that `matka-cli` can do. Run `matka-cli help` to see the commands of 
 | `MATKA_HOME`        | Keeps Matka's files somewhere other than `~/.matka`  |
 | `MATKA_CLAUDE_PATH` | Names the Claude Code program to use                 |
 | `MATKA_CODEX_PATH`  | Names the Codex program to use                       |
+| `MATKA_CURSOR_PATH` | Names the Cursor program to use                      |

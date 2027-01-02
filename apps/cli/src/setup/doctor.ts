@@ -10,7 +10,7 @@ import { DaemonError, type DaemonClient } from "../local/client.ts";
 import { endpoint } from "../local/transport.ts";
 import { detect, type SetupEnvironment, type Support } from "./agents.ts";
 import { readCurrent } from "./changes.ts";
-import { chooseWords } from "./programs.ts";
+import { chooseWords, missingWords } from "./programs.ts";
 import { countInstalled, isPlaced, parseSettings } from "./settings.ts";
 import { readManifest } from "./setup.ts";
 
@@ -80,6 +80,9 @@ export async function diagnose(
     checks.push(
       good(`${adapter.name}: ${versionNote(support, adapter.verifiedVersion)}`),
     );
+    const why =
+      support.state === "missing" ? missingWords(adapter, support) : undefined;
+    if (why) checks.push(good(`  ${why}`));
     if (support.state === "ambiguous")
       checks.push(bad(`  ${chooseWords(adapter, support.candidates)}`));
     if ("others" in support)
