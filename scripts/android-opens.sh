@@ -15,10 +15,18 @@ sudo udevadm trigger --name-match=kvm
 echo no | "$tools/avdmanager" create avd -f -n matka -k "$image" -d pixel_6 >/dev/null
 "$ANDROID_HOME/emulator/emulator" -avd matka -no-window -no-audio -no-boot-anim \
   -no-snapshot -gpu swiftshader_indirect -memory 3072 >emulator.log 2>&1 &
-emulator=$!
+emulator=$! booted=
 trap 'kill "$emulator" 2>/dev/null || true' EXIT
-timeout 300 "$adb" wait-for-device shell \
-  'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+for _ in {1..150}; do
+  kill -0 "$emulator" 2>/dev/null || break
+  [[ $("$adb" -e shell getprop sys.boot_completed 2>/dev/null || true) == 1* ]] && booted=1 && break
+  sleep 2
+done
+if [[ ! $booted ]]; then
+  echo "The emulator did not start"
+  tail -40 emulator.log
+  exit 1
+fi
 "$adb" install -r "$apk"
 "$adb" logcat -c
 "$adb" shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
