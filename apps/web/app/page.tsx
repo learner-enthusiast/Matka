@@ -10,7 +10,10 @@ export const metadata = {
 };
 
 const steps = [
-  ["npm install -g matka", "Install it on the machine where your agents run."],
+  [
+    "npm install -g matka-cli",
+    "Install it on the machine where your agents run.",
+  ],
   ["matka login", "Open the link it prints and approve the machine."],
   ["matka setup", "Connect the agents that you already have."],
 ] as const;

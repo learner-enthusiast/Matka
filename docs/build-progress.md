@@ -311,6 +311,7 @@ Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 
 Asked for by the owner on 2027-01-02.
 
 - `deploy/` holds the images, the Compose project and `deploy.sh` for a server. `.github/workflows/deploy.yml` runs it over Tailscale after the checks of a push to `main`. Its SSH key may run only that script.
-- `.github/workflows/release.yml` publishes the CLI to npm and attaches a signed Android app to a GitHub release, for a tag such as `v0.1.1`. Neither has run yet.
+- `.github/workflows/release.yml` publishes the CLI to npm as `matka-cli` when a push to `main` raises its version, and attaches a signed Android app to a GitHub release for a tag such as `v0.1.1`.
+- `matka-cli` 0.1.0 was published by hand and does not start: packages inside it named `zod`, and npm then left an empty folder. `cli-package.mjs --online` shows this, and was not run before. 0.1.1 fixes it.
 - The published CLI pairs with the owner's server by default (`defaultServer` in `scripts/cli-package.mjs`). In the repository it is still this computer.
 - The web app opens with a public home page, animated with GSAP 3.15.1. Log in and Sign up open Clerk's dialog. Without motion, everything is shown at once.

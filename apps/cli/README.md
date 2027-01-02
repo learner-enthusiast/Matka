@@ -3,7 +3,7 @@
 Follow your coding agents from the terminal, and answer them from the browser or your phone.
 
 ```sh
-npm install -g matka
+npm install -g matka-cli
 matka login
 ```
 

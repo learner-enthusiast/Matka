@@ -26,7 +26,11 @@ const outAt = process.argv.indexOf("--out");
 const out = outAt < 0 ? undefined : process.argv[outAt + 1];
 if (outAt >= 0 && !out) throw new Error("Name a folder after --out");
 
-/** Only what runs. `workspace:` versions mean nothing outside this repository. */
+/**
+ * Only what runs. `workspace:` versions mean nothing outside this repository.
+ * Packages inside name no dependencies: npm would create an empty folder for
+ * each one. They find those of the CLI, which has to have them all.
+ */
 function stage(source, target, version, extra = {}) {
   const { name, type, bin, exports, dependencies } = read(
     join(source, "package.json"),
@@ -34,7 +38,7 @@ function stage(source, target, version, extra = {}) {
   mkdirSync(target, { recursive: true });
   cpSync(join(source, "dist"), join(target, "dist"), { recursive: true });
   const fixed = Object.fromEntries(
-    Object.entries(dependencies).map(([key, value]) => [
+    Object.entries(dependencies ?? {}).map(([key, value]) => [
       key,
       value.startsWith("workspace:") ? version : value,
     ]),
@@ -55,7 +59,7 @@ function pack() {
   stage(join(root, "apps/cli"), target, version, {
     engines: { node: read(join(root, "package.json")).engines?.node },
     // The name that people install.
-    name: "matka",
+    name: "matka-cli",
     description: "Follow your coding agents, and answer them from anywhere",
     repository: {
       type: "git",
@@ -67,12 +71,17 @@ function pack() {
     bundleDependencies: internal.map((name) => `@matka/${name}`),
   });
   copyFileSync(join(root, "apps/cli/README.md"), join(target, "README.md"));
-  for (const name of internal)
-    stage(
-      join(root, "packages", name),
-      join(target, "node_modules/@matka", name),
-      version,
-    );
+  const own = read(join(target, "package.json")).dependencies;
+  for (const name of internal) {
+    const source = join(root, "packages", name);
+    for (const needed of Object.keys(
+      read(join(source, "package.json")).dependencies ?? {},
+    ))
+      assert.ok(own[needed], `apps/cli needs ${needed}, as ${name} does`);
+    stage(source, join(target, "node_modules/@matka", name), version, {
+      dependencies: undefined,
+    });
+  }
   const [{ filename, size, files }] = JSON.parse(
     execFileSync("npm", ["pack", "--json", "--pack-destination", work], {
       cwd: target,
@@ -90,7 +99,7 @@ function pack() {
 function user(name, prefix, path) {
   const home = join(work, `${name}-home`);
   mkdirSync(home);
-  const entry = join(prefix, "node_modules/matka/dist/main.js");
+  const entry = join(prefix, "node_modules/matka-cli/dist/main.js");
   return (...args) => {
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
@@ -146,7 +155,7 @@ function offline({ version, file }) {
   return `background mode ${tmux ? "works with the installed tmux" : "NOT tested, since tmux was not found"}`;
 }
 
-/** What `npm install matka` will do, with npm itself and the network. */
+/** What `npm install matka-cli` will do, with npm itself and the network. */
 function online({ file }) {
   const system = `${dirname(process.execPath)}:/usr/bin:/bin`;
   const install = (name, path, ...options) => {
@@ -160,7 +169,7 @@ function online({ file }) {
         env: { PATH: path, HOME: join(work, "npm-home") },
       },
     );
-    const vendored = readable(join(prefix, "node_modules/matka/vendor"));
+    const vendored = readable(join(prefix, "node_modules/matka-cli/vendor"));
     return { prefix, output, vendored };
   };
   const present = join(work, "present");
