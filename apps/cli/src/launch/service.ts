@@ -106,6 +106,8 @@ export class Launches {
   /** Taken from the server, but not claimed there yet. */
   private readonly pending = new Map<string, Pending>();
   private readonly settling = new Set<string>();
+  /** Shared, but the server does not know yet that they can be answered. */
+  private readonly unanswerable = new Set<string>();
   private readonly unknown = new Map<string, number>();
   private work: Promise<void> = Promise.resolve();
   private reporting: Promise<void> | undefined;
@@ -624,7 +626,9 @@ export class Launches {
             ? undefined
             : { outcome: "failed", reason: "ended_early" },
         );
-      } else if (one.state === "started") {
+      } else if (one.state === "running") {
+        if (this.unanswerable.has(one.id)) void this.confirm(one, run);
+      } else {
         if (run.session && run.sessionOpen) void this.confirm(one, run);
         else if (
           Date.now() - run.startedAt >
@@ -651,7 +655,10 @@ export class Launches {
     try {
       const allowed = await this.allowed();
       // The agent goes on, but nothing more of it is sent.
-      if (!allowed) return;
+      if (!allowed) {
+        this.unanswerable.delete(id);
+        return;
+      }
       const account = await this.deps.credentials();
       if (!account) return;
       const { server, deviceId } = account;
@@ -676,13 +683,19 @@ export class Launches {
         );
       const shared = result.session.sharing;
       if (shared?.state !== "active") return;
-      this.journal?.running(id, shared.runId);
-      this.report();
+      if (!this.unanswerable.has(id)) {
+        this.journal?.running(id, shared.runId);
+        this.report();
+      }
       const { permission, question } = adapters[agent].capabilities.remote;
-      if (answers && (permission || question))
+      if (answers && (permission || question)) {
+        this.unanswerable.add(id);
         await remote.enable(registry, selector, destination, {
           prompts: true,
         });
+        // Once is enough. Its owner may turn it off again.
+        this.unanswerable.delete(id);
+      }
     } catch {
       // The server is away or the session is over. Looked at again soon.
     } finally {

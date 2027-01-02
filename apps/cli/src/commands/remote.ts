@@ -147,7 +147,7 @@ export const remote = (args: readonly string[], context: Context) =>
         ...(commands ? { commands: true } : {}),
       },
       // The daemon waits for the server.
-      { signal, timeoutMs: 8_000 },
+      { signal, timeoutMs: 30_000 },
     );
     if (commands && !session.commands)
       return {

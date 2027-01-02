@@ -17,7 +17,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { DatabaseHandle } from "@matka/db";
 import type { LaunchInput } from "@matka/protocol";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { until } from "./helpers/device.ts";
 import {
   buildHarness,
@@ -233,6 +241,40 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
     };
   }
 
+  it(
+    "can be answered although the server was busy or far away at first",
+    () =>
+      world(
+        async ({ allow, mine, reaches, request, sessions }) => {
+          const { interventions } = harness.auth;
+          const allowAnswers = interventions.setRemote.bind(interventions);
+          const spy = vi
+            .spyOn(interventions, "setRemote")
+            .mockRejectedValueOnce(new Error("busy"))
+            .mockImplementationOnce(async (...args) => {
+              await new Promise((resolve) => setTimeout(resolve, 6_000));
+              await allowAnswers(...args);
+            });
+          onTestFinished(() => {
+            spy.mockRestore();
+          });
+          await allow();
+          await reaches(await request(), "running");
+          const remote = async () => (await mine.status()).remote.sessions;
+          expect(await remote()).toBe(0);
+          await until(async () => (await remote()) === 1, "answers", 30_000);
+          // Its owner has the last word. Nothing turns it on again.
+          const [session] = await sessions();
+          await mine.client.request("unremote", {
+            selector: { agent: "claude_code", id: session?.sessionId ?? "" },
+          });
+          await new Promise((resolve) => setTimeout(resolve, 11_000));
+          expect(await remote()).toBe(0);
+        },
+        { answers: true },
+      ),
+    60_000,
+  );
   it(
     "start with a message, get tracked and are stopped",
     () =>
