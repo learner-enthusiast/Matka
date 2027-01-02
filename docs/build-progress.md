@@ -63,7 +63,7 @@
 
 - Added Clerk sign-in to the web app, verified tRPC procedures, `/v1` pairing and device endpoints, the approval and Devices pages, and CLI `login`, `status` and `logout` in the shared registry. New package @matka/protocol. Added @clerk/nextjs 7.15.3, @clerk/ui 1.48.0 and @clerk/backend 3.41.0. The existing tables were sufficient, so there is no migration. Details are in [device authentication](device-authentication.md).
 - **Automated, without Clerk's service.** Token verification runs Clerk's backend SDK against locally signed tokens. Pairing, races, ownership and the compiled CLI run against disposable PostgreSQL 17 databases with a fake identity verifier that only tests can inject. These suites are skipped when PostgreSQL is unreachable, as in the current CI workflow.
-- **Live, against a Clerk development instance on 2026-12-25.** Headless Chromium signed in with a password and Clerk's emailed-code step, using a `+clerk_test` address. It approved and denied pairings, listed and revoked a machine, signed out, and was sent to `/devices` when given hostile return URLs. Direct `matka login` and `/login` in a pseudo-terminal both paired and verified. Revoked access was rejected. Repeated against the production web build. The test user and database were deleted afterwards.
+- **Live, against a Clerk development instance on 2026-12-25.** Headless Chromium signed in with a password and Clerk's emailed-code step, using a `+clerk_test` address. It approved and denied pairings, listed and revoked a machine, signed out, and was sent to `/devices` when given hostile return URLs. Direct `matka-cli login` and `/login` in a pseudo-terminal both paired and verified. Revoked access was rejected. Repeated against the production web build. The test user and database were deleted afterwards.
 - The live run found two defects that the automated tests had missed. With Clerk's middleware, `next dev -H 127.0.0.1` proxied to itself and every page returned 500, so the dev server now uses `localhost`. The Devices page also requested data before Clerk had activated a new session, so it now waits, with a regression test.
 - Unverified: GitHub and Google sign-in, sign-up, production Clerk keys, HTTPS deployment, `--open`, and CLI storage on macOS and Windows.
 
@@ -91,7 +91,7 @@
 ## 10–16 · Local daemon and per-session tracking
 
 - 10–12: Local schemas in @matka/protocol, new package @matka/adapters, and pure tracking rules in `@matka/core/tracking`. The database, server and authentication are unchanged.
-- 13–14: `matka daemon`, `matka hook`, `sessions`, `track`, `untrack`, `events`, and the daemon in `status`. Interactive mode has a session picker in which nothing is preselected. `track --current` was left out: the only reliable source for the current session is the hook, and an ID in an agent's shell would let the model opt in.
+- 13–14: `matka-cli daemon`, `matka-cli hook`, `sessions`, `track`, `untrack`, `events`, and the daemon in `status`. Interactive mode has a session picker in which nothing is preselected. `track --current` was left out: the only reliable source for the current session is the hook, and an ID in an agent's shell would let the model opt in.
 - 15: `setup`, `uninstall` and `doctor`. **Not run against the real home directory**, only in disposable ones.
 - 16, **automated without agents:** CLI tests in temporary homes, including the compiled CLI with a separate daemon and captured payloads of both agents. Two sessions shared a directory, and only the activated one was tracked. The interactive picker was also driven once in a real pseudo-terminal.
 - 16, **live on Linux:** the same scenario with the real Claude Code 2.1.358 and codex-cli 0.180.0, headless, with a scripted model and no account. The default lab was repeated (33 experiments each, none failed), but not its slow and direct experiments. Codex skips the hooks that setup writes until a person reviews them, so its tracking scenario used the same commands as managed policy in the namespace.
@@ -135,7 +135,7 @@
 
 ## 44A–45D · Connected agents (MCP)
 
-- Built: `/mcp` with 17 tools in `packages/mcp`, a Clerk OAuth client for each connection, assignments, mailboxes, answers and escalation by agents, the page Connected agents, and `matka messages`. It is off until `MATKA_MCP_URL` is set. See [connected agents](mcp/README.md).
+- Built: `/mcp` with 17 tools in `packages/mcp`, a Clerk OAuth client for each connection, assignments, mailboxes, answers and escalation by agents, the page Connected agents, and `matka-cli messages`. It is off until `MATKA_MCP_URL` is set. See [connected agents](mcp/README.md).
 - Database: migration `0001` adds five tables and two enums, approved by the owner. Nothing that existed was changed. It ran only on disposable databases.
 - **Automated:** 12,070 distinct MCP scenarios and 12,064 of the core campaign, both without failure on the final source. `pnpm check` uncached (69/69 tasks, 633 tests), load, and 23 of 23 planted defects.
 - **Live agents:** 28 of 28 journeys with Claude Code 2.1.358 and codex-cli 0.180.0 as callers and as sessions. The model was a script, and in this run the lab handed out the tokens. 40 of 40 dashboard journeys with real Clerk accounts.
@@ -153,7 +153,7 @@
 
 ## E01–E04 · Managed runs
 
-- Built: `matka run`, `attach`, `stop`, `--detach`, `daemon status` and `daemon stop`, a private tmux for each run, and live activity in the interface, which now runs a daemon while it is open. See [managed runs](managed-runs.md). Agents started by hand work as before. No server, transport or PostgreSQL change. New on the machine: `~/.matka/runs.db`.
+- Built: `matka-cli run`, `attach`, `stop`, `--detach`, `daemon status` and `daemon stop`, a private tmux for each run, and live activity in the interface, which now runs a daemon while it is open. See [managed runs](managed-runs.md). Agents started by hand work as before. No server, transport or PostgreSQL change. New on the machine: `~/.matka/runs.db`.
 - **Automated, real tmux 3.4, a script as the agent:** 18 tests of runs, ownership and terminals, among them hostile arguments and folder names, starts at the same time, a lost terminal, and a foreign tmux server that must survive. They are skipped with a warning where tmux is missing, as in CI.
 - **Live agents, real tmux:** Claude Code 2.1.358 and codex-cli 0.180.0, headless with a scripted model. The session of the run was tracked. One started by hand in the same folder, and one started by the managed agent, were not. Codex's interface opened. Claude Code's exits in the lab, because its first start needs a network. Evidence: `evidence-managed.json` of each agent.
 - Repeated, since the hook and the opening of the outbox changed: `matkaTracksOnlyA` equals the recorded evidence for both agents, and the cloud lab stored 17 and 19 rows as before.
@@ -165,9 +165,9 @@
 
 ## E05–E08 · Terminal output
 
-- Built: `matka run --keep-output` and `matka logs` with a cleaned copy on the machine, durable batches with two confirmations, Redis in Compose, `packages/queue`, `apps/worker`, a gateway without a socket, and reading, settings, deletion and expiry through tRPC. See [terminal output](terminal-output.md). Hooks, the HTTP upload and approvals work as before.
+- Built: `matka-cli run --keep-output` and `matka-cli logs` with a cleaned copy on the machine, durable batches with two confirmations, Redis in Compose, `packages/queue`, `apps/worker`, a gateway without a socket, and reading, settings, deletion and expiry through tRPC. See [terminal output](terminal-output.md). Hooks, the HTTP upload and approvals work as before.
 - Database: no migration. A batch and its receipt are one row in `transcript_entries`.
-- **Not connected:** no machine can send output yet. `matka logs <run> upload` says so. The real connection is E11–E13. Web and phone have no screen for it.
+- **Not connected:** no machine can send output yet. `matka-cli logs <run> upload` says so. The real connection is E11–E13. Web and phone have no screen for it.
 - **Automated, real Redis 7.4 and PostgreSQL 17:** 16 tests of the whole path, 9 of the queue and 6 of the worker's configuration. They include both lost confirmations, a worker killed after the commit and as a process, outages of both services, a full queue, forged and foreign batches, consent withdrawn on the way, and a machine's store that delivers everything over a connection that loses, delays and repeats messages. That connection is simulated.
 - By hand on the disposable Redis: 20 of 20 waiting jobs survived `docker kill`, and a full Redis refused new batches and lost none.
 - Eight guards were broken on purpose. The tests noticed seven at once, and the eighth after one was added.
@@ -179,22 +179,22 @@
 
 ## E09–E13 · One connection for each machine
 
-- Built: one outgoing WebSocket for as long as a paired daemon runs, with or without sessions, for events, terminal output, questions, answers and confirmations. The credential is checked before 101. Queues for submitting and delivering commands, and a relay that repeats what a machine has not confirmed. `matka transport status`. See [the connection of a machine](device-connection.md).
+- Built: one outgoing WebSocket for as long as a paired daemon runs, with or without sessions, for events, terminal output, questions, answers and confirmations. The credential is checked before 101. Queues for submitting and delivering commands, and a relay that repeats what a machine has not confirmed. `matka-cli transport status`. See [the connection of a machine](device-connection.md).
 - Database: no migration. The answer in `pending_inputs` is the command and its outbox entry in one row.
-- The daemon makes no HTTP request any more. Pairing, `matka messages`, people and connected agents still use HTTP. The old routes and the old socket contract stay for older machines. **A new daemon needs a new server.**
+- The daemon makes no HTTP request any more. Pairing, `matka-cli messages`, people and connected agents still use HTTP. The old routes and the old socket contract stay for older machines. **A new daemon needs a new server.**
 - Production now requires `REDIS_URL` and a worker. A development server without it stores everything itself.
 - **Automated, real TLS with an own authority, PostgreSQL 17 and Redis 7.4:** 11 tests of the connection, 8 of commands and the whole path, 16 of the daemon's side against a scripted server. They cover fifteen kinds of refused requests, a wrong name and a foreign authority, 0 to several sessions on one connection, foreign machines, replaced connections, missing receipts, outages of Redis, a dead worker, a silent server and output that floods the connection.
 - The families state, storage, api and delivery of the core campaign: 1,087 distinct scenarios, no failure.
 - **Load, simulated machines, no TLS:** 1 to 1,000 at once on one computer. 1,000 connected in 1.4 s and all returned 1.6 s after a common break. Idle, they caused no database query. Numbers are in the document.
 - **Live agents:** Claude Code 2.1.358 and codex-cli 0.180.0 with a scripted model. The cloud lab stored 17 and 19 rows as before, now over two connections, one before and one after an outage, and HTTP saw nothing but the pairing.
-- Defects found and repaired, each with a test: the end of consent could overtake the reason why a question closed. After an outage, `matka remote` failed until the next attempt instead of trying at once. An empty `REDIS_URL` ended the server with an unclear error.
+- Defects found and repaired, each with a test: the end of consent could overtake the reason why a question closed. After an outage, `matka-cli remote` failed until the next attempt instead of trying at once. An empty `REDIS_URL` ended the server with an unclear error.
 - Behavior that changed: after an outage a question is offered on the dashboard only once the daemon has reconnected, up to 60 seconds later. The agent asks by itself meanwhile.
 
 ## Workers and machines at scale, and messages at any time (part of E15)
 
 Asked for by the owner between E13 and E14.
 
-- Built: `matka remote <session> --prompts`, a message box on the page and in the phone app, and `send_prompt` for connected agents with its own scope `matka:prompts:send`. See [remote answers](remote-answers.md#messages-at-any-time). No migration: the place for a message is a row of `pending_inputs`.
+- Built: `matka-cli remote <session> --prompts`, a message box on the page and in the phone app, and `send_prompt` for connected agents with its own scope `matka:prompts:send`. See [remote answers](remote-answers.md#messages-at-any-time). No migration: the place for a message is a row of `pending_inputs`.
 - Nothing is typed into a terminal. Claude Code gets a message through its hook, and Codex through its shared local server.
 - **Workers in containers:** 13 of 13 checks with `apps/worker/Dockerfile`, real Redis and PostgreSQL, among them killed workers, a killed Redis and a killed PostgreSQL.
 - **Live agents:** new experiments of the agent lab, listed in [agent capabilities](agent-capabilities.md#messages-to-a-working-session).
@@ -245,7 +245,7 @@ Finished on 2026-12-28. The full report is in [managed sessions](verification/ma
 
 Asked for in `plan/Matka-Session-Resume-Extension.md`, built on 2026-12-28 on top of E01–E23.
 
-- **Built:** `matka resume claude|codex <session ID>`, in a managed run, in the background (`--detach`) or in the terminal itself (`--manual`). It uses the agents' own resume and nothing else. Resuming in the agent and then typing `/matka start` or `$matka start` leads to the same result. See [resume](managed-runs.md#resume).
+- **Built:** `matka-cli resume claude|codex <session ID>`, in a managed run, in the background (`--detach`) or in the terminal itself (`--manual`). It uses the agents' own resume and nothing else. Resuming in the agent and then typing `/matka start` or `$matka start` leads to the same result. See [resume](managed-runs.md#resume).
 - **A conversation keeps one run.** Before, each resumption made a new entry in the dashboard. Now its ID, start and numbering stay, and `tracking.resumed` marks the gap. This also holds after a restart of the daemon and without a connection. See [when it goes on](event-ingestion.md#when-it-goes-on).
 - Entries of older versions are never merged or guessed. If there are several, a person chooses.
 - What was asked, answered or sent before the end cannot reach what came after it. Remote answers, messages of other agents and terminal upload each need a new choice. The permission for messages is kept on the server and would have come back by itself. That was found while reviewing the change, and the marker now switches it off.
@@ -257,7 +257,7 @@ Asked for in `plan/Matka-Session-Resume-Extension.md`, built on 2026-12-28 on to
 - **MCP lab with a test identity instead of Clerk:** 30 of 30, one journey new: no message and no permission outlives a restart of the daemon. Two runs before failed after the restart of the server. The lab restarts it in the same process, which still counted the agent's 30 changes per minute. The lab now waits for that minute.
 - **Tests:** 241 of the command line, 0 skipped with tmux, and 358 of the server with PostgreSQL and Redis. The agents in these are scripts. One older test of the server expected a receipt within 60 ms and failed once on a busy computer. It now checks only that nothing is sent after the report.
 - No paid model was called. The large campaigns of E19 were not repeated. Only the families that this touches were run again: state and storage, runs, messages and delivery over MCP, with about 1,500 scenarios and 0 failures.
-- Unverified: `matka resume` on macOS.
+- Unverified: `matka-cli resume` on macOS.
 
 ## MA01–MA03 · Common contract for more agents
 
@@ -304,14 +304,15 @@ Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 
 - **Migration `0003_device_commands.sql`:** approved by the owner before it was written. One new table, nothing to fill in, nothing that can collide. **It ran only on disposable databases, not on the owner's.**
 - tmux 3.8a was installed for the owner's user at their request. No dependency was added.
 - **Models:** Grok Build, Cursor CLI and Antigravity CLI used the owner's sign-in with a few one-line prompts. The other four used a scripted model.
-- **Open:** `matka run codex` beside another Codex can still stay unidentified. Nothing was published or deployed.
+- **Open:** `matka-cli run codex` beside another Codex can still stay unidentified. Nothing was published or deployed.
 
 ## Deployment, releases and the home page
 
 Asked for by the owner on 2027-01-02.
 
 - `deploy/` holds the images, the Compose project and `deploy.sh` for a server. `.github/workflows/deploy.yml` runs it over Tailscale after the checks of a push to `main`. Its SSH key may run only that script.
-- `.github/workflows/release.yml` publishes the CLI to npm as `matka-cli` when a push to `main` raises its version, and attaches a signed Android app to a GitHub release for a tag such as `v0.1.1`.
+- `.github/workflows/release.yml` runs after the checks of a push to `main`. A new version in `apps/cli/package.json` goes to npm as `matka-cli`, and a new one in `apps/mobile/app.json` becomes a GitHub release with a signed APK and a bundle for Google Play. https://matka.arnabsamanta.in/downloads lists both.
+- The guides of the website are in `apps/web/content`. They end in `.markdown`, because `deploy.sh` skips commits that change only `.md` files.
 - `matka-cli` 0.1.0 was published by hand and does not start: packages inside it named `zod`, and npm then left an empty folder. `cli-package.mjs --online` shows this, and was not run before. 0.1.1 fixes it.
 - The published CLI pairs with the owner's server by default (`defaultServer` in `scripts/cli-package.mjs`). In the repository it is still this computer.
 - The web app opens with a public home page, animated with GSAP 3.15.1. Log in and Sign up open Clerk's dialog. Without motion, everything is shown at once.

@@ -18,9 +18,9 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Local monitoring
 
 - Read [local monitoring](docs/local-monitoring.md) and [agent capabilities](docs/agent-capabilities.md) before you change hooks, the daemon or setup. Rely only on agent behavior marked Live there. When you need more, extend the lab in scripts/agent-probe first.
-- `matka hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer or a message that was given under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
+- `matka-cli hook` must exit 0 and print nothing, except in reply to an exact Matka command or to pass on an answer or a message that was given under [remote answers](docs/remote-answers.md). Never let it decide anything itself, use the network, or wait for a session without that consent. It is dispatched in main.ts and is not in the command registry.
 - Reduce payloads to metadata in packages/adapters, before they reach the socket. Never add a field for prompts, commands, output, paths or transcripts to events. Only a question of a session with remote answers may carry what it asks about.
-- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked. `matka run` and `matka resume` are such a choice, and so is `matka launch allow` for what is started under it, once the agent's own hook has confirmed the session. A conversation keeps one run: after a resumption it goes on there, with `tracking.resumed` first. That never brings back remote answers, messages or terminal upload.
+- Tracking needs an explicit choice of one session. Never infer it from a directory, recent activity or text around a command. New, resumed and ambiguous sessions start untracked. `matka-cli run` and `matka-cli resume` are such a choice, and so is `matka-cli launch allow` for what is started under it, once the agent's own hook has confirmed the session. A conversation keeps one run: after a resumption it goes on there, with `tracking.resumed` first. That never brings back remote answers, messages or terminal upload.
 - Keep packages/core/src/tracking free of I/O, and platform differences in apps/cli/src/local/transport.ts.
 - Test setup only in disposable homes. Never edit Codex trust records or real agent settings.
 
@@ -60,10 +60,10 @@ Use Node 24 and the pinned pnpm. Install from the root with `pnpm install --froz
 ## Sharing with the server
 
 - Read [sharing sessions](docs/event-ingestion.md) before you change `apps/cli/src/sync`, the ingestion contract or its service.
-- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. For sessions that are started from elsewhere, `matka launch allow` is that choice. It does not turn on remote answers.
-- Change what is sent only in packages/protocol/src/v1/ingestion.ts. When you do, also change what `matka share` shows, and the table in the document. Never add free text, tool names or paths.
+- Sharing needs its own explicit choice, for one tracked session. Never start it from login, setup, tracking, a prompt or an agent's shell. For sessions that are started from elsewhere, `matka-cli launch allow` is that choice. It does not turn on remote answers.
+- Change what is sent only in packages/protocol/src/v1/ingestion.ts. When you do, also change what `matka-cli share` shows, and the table in the document. Never add free text, tool names or paths.
 - Give an event its sequence only in the transaction that stores it. Delete it only after the server confirmed it, or when consent ends. If one is lost, end the run.
-- Never put a token in the outbox, a log or an error. Never upload from `matka hook`.
+- Never put a token in the outbox, a log or an error. Never upload from `matka-cli hook`.
 - After changes to hooks, the outbox or ingestion, run the live lab for both agents.
 
 ## Starting agents from elsewhere

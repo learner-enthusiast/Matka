@@ -1,5 +1,59 @@
 /* Clerk's styles sit below utilities so ours can override them. */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
 @import "@matka/design-tokens/theme.css";
 @source "../../../packages/welcome/src";
+
+/* Matka has one look, which is dark. */
+@custom-variant dark (&:where(html, html *));
+/* What the components in components/ui expect. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+@custom-variant data-selected (&[data-selected="true"]);
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+@theme static {
+  --font-display:
+    "Bricolage Grotesque Variable", system-ui, -apple-system, sans-serif;
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+  --color-card-foreground: var(--color-foreground);
+  --color-muted: var(--color-input);
+  --color-secondary: var(--color-input);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-destructive: #ff8f80;
+  /* An agent that waits for you, and what you answer. */
+  --color-ask: #ffb637;
+  --color-reply: #55dde0;
+  --animate-spotlight: spotlight 1.6s ease-out 0.2s 1 forwards;
+  @keyframes spotlight {
+    from {
+      opacity: 0;
+      transform: translate(-72%, -62%) scale(0.5);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -40%) scale(1);
+    }
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+}
+
+/* The public pages lead with the color of a question. */
+.public {
+  --color-primary: var(--color-ask);
+  --color-primary-hover: #ffc868;
+  --color-primary-pressed: #f0a31c;
+  --color-ring: var(--color-reply);
+}

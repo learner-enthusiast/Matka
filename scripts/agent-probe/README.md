@@ -57,7 +57,7 @@ Three experiments belong to [remote agents](../../docs/remote-launch.md):
 - `slowNativeCommands` runs `/compact` and `/review` in an open Codex session, through Matka's own client.
 - `childLineage` (Claude Code, Codex, Copilot CLI) starts subagents, also below each other, and passes what the hooks say through the shipped adapter. `slowSideQuestion` types `/btw` into Claude Code.
 
-`slowMany` starts as many real processes as fit, each with one prompt, some of them with `matka run` and some by hand or resumed. It compares what the lab's own hooks heard with what Matka kept.
+`slowMany` starts as many real processes as fit, each with one prompt, some of them with `matka-cli run` and some by hand or resumed. It compares what the lab's own hooks heard with what Matka kept.
 
 What installed agents say and send without a sign-in or a model:
 

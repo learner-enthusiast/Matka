@@ -5,6 +5,7 @@
     "platforms": ["android", "ios"],
     "userInterfaceStyle": "dark",
     "backgroundColor": "#17171B",
+    "icon": "./assets/icon.png",
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -19,7 +20,11 @@
     "scheme": "matka",
     "orientation": "default",
     "android": {
-      "package": "dev.matka.app",
+      "package": "in.arnabsamanta.matka",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#17171B"
+      },
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -29,7 +34,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "dev.matka.app",
+      "bundleIdentifier": "in.arnabsamanta.matka",
       "supportsTablet": true
     }
   }

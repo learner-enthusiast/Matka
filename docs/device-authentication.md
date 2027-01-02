@@ -83,7 +83,7 @@ stateDiagram-v2
 
 ### If the token never arrives
 
-The server cannot show a token twice. If the connection drops after redemption, the CLI reports that the credential never arrived. Run `matka login` again. The new approval revokes the lost credential. You can also revoke the machine on the Devices page.
+The server cannot show a token twice. If the connection drops after redemption, the CLI reports that the credential never arrived. Run `matka-cli login` again. The new approval revokes the lost credential. You can also revoke the machine on the Devices page.
 
 ## When access runs out
 
@@ -150,15 +150,15 @@ The app keeps Clerk's tokens in the phone's encrypted store and follows no redir
 
 ## CLI
 
-| Command                               | Effect                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `matka login [--server URL] [--open]` | Pair this machine. `--open` also tries to open a browser. The printed link works over SSH. |
-| `matka status`                        | Check the credential with the server                                                       |
-| `matka logout`                        | Delete unsent events, revoke on the server, then delete the local credential               |
+| Command                                   | Effect                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `matka-cli login [--server URL] [--open]` | Pair this machine. `--open` also tries to open a browser. The printed link works over SSH. |
+| `matka-cli status`                        | Check the credential with the server                                                       |
+| `matka-cli logout`                        | Delete unsent events, revoke on the server, then delete the local credential               |
 
 `/login`, `/status` and `/logout` run the same handlers. The server is taken from `--server`, then `MATKA_SERVER_URL`, then the last paired server, then `http://127.0.0.1:4000`. HTTPS is required except on loopback, and redirects are refused.
 
-Direct login prints the code on stderr and the result on stdout. Unverified results, failures and offline logouts exit with 1. Cancelling with Ctrl+C exits with 130. An existing credential is never replaced. Run `matka logout` first.
+Direct login prints the code on stderr and the result on stdout. Unverified results, failures and offline logouts exit with 1. Cancelling with Ctrl+C exits with 130. An existing credential is never replaced. Run `matka-cli logout` first.
 
 An offline logout still deletes the local credential. It warns that revocation is unconfirmed and links to the Devices page.
 

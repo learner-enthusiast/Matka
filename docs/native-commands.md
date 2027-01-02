@@ -23,11 +23,11 @@ Tested with Codex 0.180.0 on Linux x64, with a scripted model: [the record](../s
 ## Allow it
 
 ```sh
-matka remote 4e5c0da3 --prompts --commands         # shows what it means
-matka remote 4e5c0da3 --prompts --commands --yes
+matka-cli remote 4e5c0da3 --prompts --commands         # shows what it means
+matka-cli remote 4e5c0da3 --prompts --commands --yes
 ```
 
-This is a choice of its own for one shared session, in addition to [messages](remote-answers.md#messages-at-any-time). The policy for starting agents, `matka launch allow --answers`, includes messages but not commands.
+This is a choice of its own for one shared session, in addition to [messages](remote-answers.md#messages-at-any-time). The policy for starting agents, `matka-cli launch allow --answers`, includes messages but not commands.
 
 ## Use it
 

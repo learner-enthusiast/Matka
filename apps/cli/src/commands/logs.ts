@@ -97,7 +97,7 @@ const environmentOf = (context: Context) =>
 const none: Result = {
   code: 1,
   message:
-    "No output of such a run is kept. Start an agent with matka run claude --keep-output, or turn it on with matka logs <run> keep.",
+    "No output of such a run is kept. Start an agent with matka-cli run claude --keep-output, or turn it on with matka-cli logs <run> keep.",
 };
 
 export function logs(args: readonly string[], context: Context) {
@@ -151,7 +151,7 @@ function overview(context: Context): Result {
     return {
       code: 0,
       message:
-        "No terminal output is kept. Start an agent with matka run claude --keep-output to keep it.",
+        "No terminal output is kept. Start an agent with matka-cli run claude --keep-output to keep it.",
     };
   if (context.mode !== "interactive")
     return { code: 0, message: rows.map(({ label }) => label).join("\n") };
@@ -216,7 +216,7 @@ async function keep(
   return {
     code: 0,
     message: changed
-      ? `Paused. The output of ${name} is not kept until you run matka logs ${run.short} keep. The gap will be marked.`
+      ? `Paused. The output of ${name} is not kept until you run matka-cli logs ${run.short} keep. The gap will be marked.`
       : `The output of ${name} is not kept.`,
   };
 }
@@ -234,7 +234,7 @@ async function remove(
       ? confirm("Delete this output?", warning, "Delete it", id, "delete")
       : {
           code: 1,
-          message: `${warning} To go ahead, run matka logs ${shortId(id)} delete --yes`,
+          message: `${warning} To go ahead, run matka-cli logs ${shortId(id)} delete --yes`,
         };
   await forgetOutput(id, environmentOf(context));
   return { code: 0, kind: "success", message: "Deleted." };
@@ -294,7 +294,7 @@ async function upload(
       ...(context.mode === "interactive"
         ? {}
         : {
-            message: `${detail}\nNothing is sent yet. To start: matka logs ${shortId(id)} upload --yes`,
+            message: `${detail}\nNothing is sent yet. To start: matka-cli logs ${shortId(id)} upload --yes`,
           }),
     };
   await client.request("upload", {
@@ -303,6 +303,6 @@ async function upload(
   });
   return {
     ...{ code: 0, kind: "success" },
-    message: `Sending new output to ${server}. Stop with matka logs ${shortId(id)} unupload.`,
+    message: `Sending new output to ${server}. Stop with matka-cli logs ${shortId(id)} unupload.`,
   };
 }

@@ -72,7 +72,7 @@ Matka finds, starts, resumes and tracks these five, and shares them with your ac
 
 - **Why no answers.** No hook was found that waits for exactly the question on the screen. Copilot's `permissionRequest` also runs for what Copilot allows by itself, and an answer would come before its own rules. Cursor's `beforeShellExecution` runs before every command.
 - **Why output stays here.** One terminal of these agents can show several sessions, also some that you never shared.
-- **What each one does not say** is printed by `matka doctor`, from the `limitations` of its adapter.
+- **What each one does not say** is printed by `matka-cli doctor`, from the `limitations` of its adapter.
 - **Grok Build and Cursor CLI are separate programs here**, with separate histories, although their makers present them as one product family. A session of one is unknown to the other.
 - **Gemini CLI is an older program.** Google's newer one is Antigravity CLI. Whether your Google account may still use Gemini CLI was not tested. Matka never mixes their sessions.
 - **Antigravity CLI says little.** It has no hook for the end of a session, for a question, a refusal or an interruption. The last three come from [what it shows](#agents-that-do-not-say-that-they-ask). For the first, the hook tells Matka which program runs it, and Matka closes the session a few seconds after that program is gone. A subagent that reports back looks like another prompt.
@@ -87,7 +87,7 @@ Neither Cursor CLI nor Antigravity CLI runs a hook when it asks whether a comman
 
 | Agent           | How Matka knows                                                                                                                                                                                    | Shown after   |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Antigravity CLI | It tells the command for the title of the window what it shows, also that a question is open. `matka setup` puts a command there that writes nothing, so the title stays as it is                  | Less than 1 s |
+| Antigravity CLI | It tells the command for the title of the window what it shows, also that a question is open. `matka-cli setup` puts a command there that writes nothing, so the title stays as it is              | Less than 1 s |
 | Cursor CLI      | Its `preToolUse` hook comes before the question, and the command starts as a shell under its program after the answer. If no shell starts, Cursor asks. When one starts, the question was answered | About 3 s     |
 
 - **Your own title or status line stays.** If you have a title command, Matka takes the status line. If you use both, it takes neither and says so. Then Antigravity looks as if it was working while it asks.
@@ -208,7 +208,7 @@ What follows for Matka:
 
 The hook should therefore do the work, using the session ID in its own payload. The skill makes the command discoverable. Selecting it through Codex's `/skills`, and how either terminal shows the feedback, are Unverified.
 
-With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID and a fork gets a new one. Matka starts both untracked, unless `matka resume` chose the conversation. This experiment used the probe's parser on recorded payloads. [Matka itself](#matka-on-real-agents) was tested later.
+With two sessions in one directory, only the one that sent the exact command was activated (`activateOneOfTwo`). A resumed conversation keeps its ID and a fork gets a new one. Matka starts both untracked, unless `matka-cli resume` chose the conversation. This experiment used the probe's parser on recorded payloads. [Matka itself](#matka-on-real-agents) was tested later.
 
 ### What must not activate
 
@@ -308,7 +308,7 @@ Claude Code's [channels](https://code.claude.com/docs/en/channels) could reach a
 
 ## Matka on real agents
 
-Tasks 10–16 built the product on these findings. The lab then ran `matka setup`, a daemon and two sessions of each real agent in one directory (`matkaTracksOnlyA`).
+Tasks 10–16 built the product on these findings. The lab then ran `matka-cli setup`, a daemon and two sessions of each real agent in one directory (`matkaTracksOnlyA`).
 
 |                                                           | Claude Code 2.1.358                   | Codex 0.180.0                                                               |
 | --------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
@@ -325,7 +325,7 @@ The review in Codex's `/hooks`, and tracking after it, are Unverified, because o
 
 ### Started by Matka
 
-The lab started each agent with `matka run --detach` in Matka's private tmux 3.4, in headless mode (`slowManagedRun`), and typed into their interfaces (`slowInterface`). `slowKeptOutput` kept the [output](terminal-output.md) of one of two runs. See [managed runs](managed-runs.md).
+The lab started each agent with `matka-cli run --detach` in Matka's private tmux 3.4, in headless mode (`slowManagedRun`), and typed into their interfaces (`slowInterface`). `slowKeptOutput` kept the [output](terminal-output.md) of one of two runs. See [managed runs](managed-runs.md).
 
 |                                                                 | Claude Code 2.1.358 | Codex 0.180.0                  |
 | --------------------------------------------------------------- | ------------------- | ------------------------------ |
@@ -341,7 +341,7 @@ The lab started each agent with `matka run --detach` in Matka's private tmux 3.4
 
 ### Resumed
 
-`slowResume` resumes one conversation in the agents' own interfaces: with the agent's command, and with [`matka resume`](managed-runs.md#resume) by hand, in the background and in a terminal. The model is a script.
+`slowResume` resumes one conversation in the agents' own interfaces: with the agent's command, and with [`matka-cli resume`](managed-runs.md#resume) by hand, in the background and in a terminal. The model is a script.
 
 |                                                    | Claude Code 2.1.358                                | Codex 0.180.0                                                       |
 | -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
@@ -362,7 +362,7 @@ In the [cloud lab](event-ingestion.md#tests), two real sessions of each agent wo
 
 ## Installation
 
-What `matka setup` writes. [Local monitoring](local-monitoring.md) describes its use.
+What `matka-cli setup` writes. [Local monitoring](local-monitoring.md) describes its use.
 
 |          | Claude Code                                                                                           | Codex                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

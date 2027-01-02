@@ -63,9 +63,9 @@ export const detach = (context: Context) =>
       kind: outcome === "running" ? "info" : "success",
       message: {
         started:
-          "The daemon runs in the background. It goes on when you close this terminal, but not after a restart of the computer. Stop it with matka daemon stop.",
+          "The daemon runs in the background. It goes on when you close this terminal, but not after a restart of the computer. Stop it with matka-cli daemon stop.",
         moved:
-          "The daemon moved to the background. It goes on when you close its terminal. Stop it with matka daemon stop.",
+          "The daemon moved to the background. It goes on when you close its terminal. Stop it with matka-cli daemon stop.",
         running: "The daemon already runs in the background.",
       }[outcome],
     };
@@ -126,7 +126,7 @@ export function run(args: readonly string[], context: Context) {
     return detached
       ? {
           ...{ code: 0, kind: "success" as const },
-          message: `${said} Open it with matka attach ${started.short}.`,
+          message: `${said} Open it with matka-cli attach ${started.short}.`,
         }
       : {
           ...{ code: 0, attach: started.id },
@@ -203,7 +203,7 @@ export const stop = (args: readonly string[], context: Context) =>
           }
         : {
             code: 1,
-            message: `${warning} To go ahead, run matka stop ${found.short} --yes`,
+            message: `${warning} To go ahead, run matka-cli stop ${found.short} --yes`,
           };
     }
     return (await stopRun(found, environment))
@@ -236,7 +236,7 @@ export const daemonStop = (args: readonly string[], context: Context) =>
       return {
         code: 1,
         message:
-          "Sessions are tracked. Stopping ends their tracking, sharing and remote answers, but not the agents. To go ahead, run matka daemon stop --yes",
+          "Sessions are tracked. Stopping ends their tracking, sharing and remote answers, but not the agents. To go ahead, run matka-cli daemon stop --yes",
       };
     }
     const running = (await liveRuns(environmentOf(context))).length;
@@ -246,7 +246,7 @@ export const daemonStop = (args: readonly string[], context: Context) =>
         "The daemon stopped. Nothing is monitored or sent until it runs again.",
         ...(running
           ? [
-              `${String(running)} ${running === 1 ? "agent goes" : "agents go"} on. Open one with matka attach.`,
+              `${String(running)} ${running === 1 ? "agent goes" : "agents go"} on. Open one with matka-cli attach.`,
             ]
           : []),
       ].join(" "),

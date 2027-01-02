@@ -8,17 +8,20 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const levels = [
   {
-    command: "matka track",
+    command: "matka-cli track",
+    color: "bg-foreground",
     reach: "w-[38%]",
     what: "Follows one session. Everything stays on your machine.",
   },
   {
-    command: "matka share",
+    command: "matka-cli share",
+    color: "bg-reply",
     reach: "w-[70%]",
     what: "Your account sees that session's state and events. Prompts, commands, file names and output are not sent.",
   },
   {
-    command: "matka remote",
+    command: "matka-cli remote",
+    color: "bg-ask",
     reach: "w-full",
     what: "Your account also gets the agent's questions, so you can answer them.",
   },
@@ -53,12 +56,10 @@ export function Reach() {
         <span>Your account</span>
       </div>
       <ul>
-        {levels.map(({ command, reach, what }) => (
+        {levels.map(({ command, color, reach, what }) => (
           <li key={command} className="border-b border-border py-6">
             <div aria-hidden="true" className="h-2 rounded-full bg-input">
-              <div
-                className={`reach h-full rounded-full bg-foreground ${reach}`}
-              />
+              <div className={`reach h-full rounded-full ${color} ${reach}`} />
             </div>
             <div className="mt-4 grid gap-1 sm:grid-cols-[14rem_1fr]">
               <h3 className="font-mono text-heading">{command}</h3>

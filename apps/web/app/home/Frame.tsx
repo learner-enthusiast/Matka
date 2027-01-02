@@ -9,18 +9,31 @@ import {
 } from "@matka/protocol";
 import { Mark } from "@matka/welcome";
 import Health from "../Health";
+import { REPOSITORY } from "../../lib/site";
+import { Search } from "../docs/Search";
 import { AccountActions } from "./Login";
+import { Menu } from "./Menu";
 
-const REPOSITORY = "https://github.com/learner-enthusiast/Matka";
 const link =
   "inline-flex min-h-8 items-center rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 const sections = [
-  ["#setup", "Set up"],
-  ["#privacy", "What is sent"],
-  ["#agents", "Agents"],
+  ["/#features", "What it does"],
+  ["/docs", "Docs"],
+  ["/downloads", "Downloads"],
+  ["/#agents", "Agents"],
 ] as const;
 const columns = [
+  {
+    title: "Learn",
+    links: [
+      ["/docs", "Introduction"],
+      ["/docs/install", "Install"],
+      ["/docs/setup", "Set up"],
+      ["/docs/commands", "Commands"],
+      ["/docs/troubleshooting", "Troubleshooting"],
+    ],
+  },
   {
     title: "Your account",
     links: [
@@ -32,12 +45,13 @@ const columns = [
     ],
   },
   {
-    title: "Learn more",
+    title: "Project",
     links: [
+      ["/downloads", "Downloads"],
+      ["/docs/privacy", "Privacy"],
+      ["/llms.txt", "For AI agents"],
       [REPOSITORY, "Source code"],
-      [`${REPOSITORY}/blob/main/docs/event-ingestion.md`, "Sharing sessions"],
-      [`${REPOSITORY}/blob/main/docs/remote-answers.md`, "Remote answers"],
-      [`${REPOSITORY}/releases`, "Android app"],
+      [`${REPOSITORY}/issues`, "Report a problem"],
     ],
   },
 ] as const;
@@ -55,28 +69,30 @@ function Brand() {
   );
 }
 
-/** Header and footer of the public page. */
+/** Header and footer of the public pages. */
 export function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="public min-h-dvh bg-background text-foreground">
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:p-4 focus:text-body"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-10 border-b border-border bg-background">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-x-8 px-4 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-border bg-background">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-x-8 px-4 sm:px-6">
           <Brand />
           <nav aria-label="Main" className="hidden flex-1 gap-x-6 md:flex">
             {sections.map(([href, name]) => (
-              <a key={href} href={href} className={link}>
+              <Link key={href} href={href} className={link}>
                 {name}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <Search />
             <AccountActions />
+            <Menu links={sections} />
           </div>
         </div>
       </header>
@@ -84,7 +100,7 @@ export function Frame({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="border-t border-border">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
             <Brand />
             <p className="mt-2 mb-6 max-w-[36ch] text-body leading-5 text-muted-foreground">

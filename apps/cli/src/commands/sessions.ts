@@ -23,10 +23,10 @@ export const daemonClient = (context: Context): DaemonClient =>
 
 const failures: Record<ClientFailure, string> = {
   not_running:
-    "The daemon is not running. Run matka daemon in another terminal, or matka --detach.",
-  no_answer: "The daemon did not answer. Restart matka daemon.",
+    "The daemon is not running. Run matka-cli daemon in another terminal, or matka-cli --detach.",
+  no_answer: "The daemon did not answer. Restart matka-cli daemon.",
   unsupported_version:
-    "The daemon runs a different version of Matka. Restart matka daemon.",
+    "The daemon runs a different version of Matka. Restart matka-cli daemon.",
   invalid_request: "The daemon did not accept the request.",
   too_large: "The daemon did not accept the request.",
   internal: "The daemon failed to handle the request.",
@@ -230,7 +230,7 @@ export const refuseInsideAgent = (context: Context): Result | undefined =>
   insideAgent(context.env ?? process.env)
     ? {
         code: 1,
-        message: `Run this in your own terminal. To track a session locally, you can also type ${all.map(({ command }) => `${command} start`).join(" or ")} in it.`,
+        message: `Run this in your own terminal. To track a session locally, you can also type ${[...new Set(all.map(({ command }) => `${command} start`))].join(" or ")} in it.`,
       }
     : undefined;
 

@@ -4,14 +4,14 @@ Matka can keep what a [managed run](managed-runs.md) prints, on your computer. I
 
 ## Use it
 
-| Command                               | Effect                                                            |
-| ------------------------------------- | ----------------------------------------------------------------- |
-| `matka run claude --keep-output`      | Starts an agent and keeps its output from the start               |
-| `matka logs`                          | Lists runs whose output is kept                                   |
-| `matka logs <run>`                    | Prints the last 200 lines. In the interface, `/logs` follows them |
-| `matka logs <run> keep`, `pause`      | Starts keeping it now, or stops for a while                       |
-| `matka logs <run> delete --yes`       | Deletes what was kept, and stops                                  |
-| `matka logs <run> upload`, `unupload` | Sends new output to your account, or stops                        |
+| Command                                   | Effect                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| `matka-cli run claude --keep-output`      | Starts an agent and keeps its output from the start               |
+| `matka-cli logs`                          | Lists runs whose output is kept                                   |
+| `matka-cli logs <run>`                    | Prints the last 200 lines. In the interface, `/logs` follows them |
+| `matka-cli logs <run> keep`, `pause`      | Starts keeping it now, or stops for a while                       |
+| `matka-cli logs <run> delete --yes`       | Deletes what was kept, and stops                                  |
+| `matka-cli logs <run> upload`, `unupload` | Sends new output to your account, or stops                        |
 
 Matka refuses these commands in a shell that belongs to an agent.
 
@@ -60,7 +60,7 @@ One receiver for each run reads the output from tmux, cleans it and writes it to
 | `batch_unknown`   | The server never had it, or Redis lost it | Sends the same batch again                       |
 | `batch_rejected`  | Never, and why                            | Stops that stream, keeps the batch, and says so  |
 
-- Without `batch_accepted` within 5 seconds, or `batch_persisted` within 30, the machine first asks for the state. It then repeats after 1 second or more, at most 60, with random variation. After 5 failures, `matka status` and `matka doctor` say so. It never gives up.
+- Without `batch_accepted` within 5 seconds, or `batch_persisted` within 30, the machine first asks for the state. It then repeats after 1 second or more, at most 60, with random variation. After 5 failures, `matka-cli status` and `matka-cli doctor` say so. It never gives up.
 - A batch never changes after its first sending. It has an ID and a SHA-256 of its content, holds at most 256 KiB, and belongs to one stream. Each stream has one batch under way, and a machine at most four.
 
 ### On the server

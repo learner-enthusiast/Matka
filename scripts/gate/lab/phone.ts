@@ -36,7 +36,7 @@ const fits = (text: string, match: Match) =>
  * Maestro reads the screen and types, and touches go through adb.
  */
 export class Phone {
-  readonly app = "dev.matka.app";
+  readonly app = "in.arnabsamanta.matka";
   private readonly serial: string;
   private readonly maestro: ChildProcess;
   private next = 0;

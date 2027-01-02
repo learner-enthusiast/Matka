@@ -75,7 +75,7 @@ const NoMachine = () => (
   <View className="gap-2">
     <Heading>No connected machine allows starting agents</Heading>
     <Muted>
-      On the machine, run “matka launch allow --folder ~/your-project”. It
+      On the machine, run “matka-cli launch allow --folder ~/your-project”. It
       explains what that means and asks first. A machine that sleeps or is
       offline is not listed.
     </Muted>

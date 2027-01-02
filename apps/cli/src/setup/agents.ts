@@ -143,7 +143,7 @@ export function skillFor(agent: AgentKind): Record<string, string> {
   const body = `
 Matka handles \`${command} start\`, \`${command} stop\` and \`${command} status\` in a hook, before they reach you. If you can read this, the hook did not run.
 
-Tell the user that Matka did not handle the command, and that they can run \`matka doctor\` in their own terminal. Do not run any command, and do not claim that tracking was started or stopped.
+Tell the user that Matka did not handle the command, and that they can run \`matka-cli doctor\` in their own terminal. Do not run any command, and do not claim that tracking was started or stopped.
 `;
   const front = [
     "name: matka",

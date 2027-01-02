@@ -105,7 +105,7 @@ export function OutputScreen({ id }: { id: string }) {
       ? "Loading output…"
       : !stream
         ? output.collecting
-          ? "Nothing was sent yet. Only runs started with “matka run --keep-output” can send their output, after “matka logs <run> upload”."
+          ? "Nothing was sent yet. Only runs started with “matka-cli run --keep-output” can send their output, after “matka-cli logs <run> upload”."
           : "Your account does not accept terminal output. You can allow it on the session's page in the web dashboard."
         : paused
           ? "Paused. New output is not shown."

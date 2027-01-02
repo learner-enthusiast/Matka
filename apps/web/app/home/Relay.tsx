@@ -94,13 +94,13 @@ export function Relay() {
         ref={terminal}
         className="min-h-64 rounded-field border border-border bg-black p-5 font-mono text-body leading-6"
       >
-        <p>$ matka run claude</p>
+        <p>$ matka-cli run claude</p>
         <p className="mt-3">I need to apply the new migration.</p>
         <p className="mt-3 text-muted-foreground">Run this command?</p>
         <p>pnpm db:migrate</p>
         {answer ? (
           <>
-            <p className="reply mt-3">
+            <p className="reply mt-3 text-reply">
               {answer === "approved"
                 ? "Approved from the browser"
                 : "Declined from the browser"}
@@ -112,7 +112,7 @@ export function Relay() {
             </p>
           </>
         ) : (
-          <p className="mt-3 text-muted-foreground">Waiting for an answer</p>
+          <p className="mt-3 text-ask">Waiting for an answer</p>
         )}
       </div>
 
@@ -120,7 +120,7 @@ export function Relay() {
         <span
           ref={drop}
           aria-hidden="true"
-          className="invisible absolute top-1/2 left-1/2 -mt-2 -ml-2 h-4 w-4 rounded-full bg-foreground"
+          className={`invisible absolute top-1/2 left-1/2 -mt-2 -ml-2 size-4 rounded-full ${answer ? "bg-reply" : "bg-ask"}`}
         />
         <div ref={pot} className="h-full w-full">
           <Mark className="h-full w-full" cutout="stroke-background" />
@@ -129,7 +129,7 @@ export function Relay() {
 
       <div
         ref={card}
-        className="rounded-panel border border-border bg-card p-6 shadow-panel motion-safe:invisible"
+        className={`rounded-panel border bg-card p-6 shadow-panel transition-colors motion-safe:invisible ${answer ? "border-reply" : "border-ask"}`}
       >
         <p className="text-body text-muted-foreground">
           Claude Code on your laptop
@@ -143,7 +143,7 @@ export function Relay() {
         <div className="mt-5 flex min-h-10 flex-wrap items-center gap-2">
           {answer ? (
             <>
-              <p className="mr-auto text-body">
+              <p className="mr-auto text-body text-reply">
                 {answer === "approved" ? "You approved it" : "You declined it"}
               </p>
               <Button

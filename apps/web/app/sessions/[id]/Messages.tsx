@@ -81,8 +81,8 @@ export function Messages({
       )}
       {open && enabled && (
         <p className={"mt-1 " + muted}>
-          To read them, run <code translate="no">matka messages</code> with this
-          session’s ID on its machine.
+          To read them, run <code translate="no">matka-cli messages</code> with
+          this session’s ID on its machine.
         </p>
       )}
       <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">

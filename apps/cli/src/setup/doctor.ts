@@ -55,9 +55,9 @@ export async function daemonLine(client: DaemonClient, signal?: AbortSignal) {
   } catch (error) {
     if (!(error instanceof DaemonError)) throw error;
     return error.code === "not_running"
-      ? good("Daemon: not running. Run matka daemon in another terminal.")
+      ? good("Daemon: not running. Run matka-cli daemon in another terminal.")
       : bad(
-          "Daemon: something holds its socket but does not answer. Restart matka daemon.",
+          "Daemon: something holds its socket but does not answer. Restart matka-cli daemon.",
         );
   }
 }
@@ -90,7 +90,9 @@ export async function diagnose(
     const record = manifest.agents[agent];
     if (!record) {
       if (support.state !== "missing")
-        checks.push(good("  Not set up. Preview with matka setup --dry-run."));
+        checks.push(
+          good("  Not set up. Preview with matka-cli setup --dry-run."),
+        );
       continue;
     }
     const { text } = await readCurrent(record.settings);
@@ -138,7 +140,9 @@ export async function diagnose(
             ? bad(
                 `  ${state.key} in ${state.settings} is not Matka's any more, so nothing shows when it waits for you. Run setup to repair.`,
               )
-            : good("  Does not see when it waits for you. See matka setup."),
+            : good(
+                "  Does not see when it waits for you. See matka-cli setup.",
+              ),
       );
     }
     if (record.skill) {

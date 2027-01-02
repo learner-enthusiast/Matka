@@ -342,7 +342,7 @@ test("a daemon that tracks a session is not stopped by accident", async () => {
   await matka(home, ["track", A]).done;
   const refused = await matka(home, ["daemon", "stop"]).done;
   expect(refused.code).toBe(1);
-  expect(refused.stderr).toContain("matka daemon stop --yes");
+  expect(refused.stderr).toContain("matka-cli daemon stop --yes");
   expect((await matka(home, ["daemon", "status"]).done).stdout).toMatch(
     /running, 1 open session seen, 1 tracked[\s\S]*Agents started by Matka: 0/u,
   );
@@ -531,7 +531,7 @@ describe.skipIf(!tmux)("managed runs in tmux", () => {
     ];
     const ask = await cli(["stop", one.short]);
     expect(ask).toMatchObject({ code: 1, stdout: "" });
-    expect(ask.stderr).toContain(`matka stop ${one.short} --yes`);
+    expect(ask.stderr).toContain(`matka-cli stop ${one.short} --yes`);
     expect(inside(one.short, "has-session").status).toBe(0);
     expect((await cli(["stop", one.short, "--yes"])).stdout).toContain(
       "Stopped",
@@ -595,7 +595,7 @@ describe.skipIf(!tmux)("managed runs in tmux", () => {
     outer("send-keys", "C-b");
     outer("send-keys", "d");
     await vi.waitFor(
-      () => expect(screen()).toContain(`matka attach ${short}`),
+      () => expect(screen()).toContain(`matka-cli attach ${short}`),
       10_000,
     );
     type(`"$NODE" "$MAIN" attach ${short}`);
@@ -731,7 +731,7 @@ describe.skipIf(!tmux)("keeping the output of a real run", () => {
       ["run", "claude", "--detach", ...marks],
       ...([undefined, { PATH }] as const),
     ).done;
-    const run = /matka attach (\w{8})/u.exec(started.stdout)?.[1] ?? "";
+    const run = /matka-cli attach (\w{8})/u.exec(started.stdout)?.[1] ?? "";
     expect([started.stderr, run]).toEqual([
       "",
       expect.stringMatching(/^\w{8}$/u),

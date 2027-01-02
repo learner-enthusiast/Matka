@@ -60,7 +60,7 @@ export const grok: Adapter = {
     }),
   },
   nextStep:
-    "Grok Build: restart it, then type $matka start in a session, or run matka track.",
+    "Grok Build: restart it, then type $matka start in a session, or run matka-cli track.",
   command: "$matka",
   verifiedVersion: "2.0.25",
   capabilities: {
@@ -75,7 +75,7 @@ export const grok: Adapter = {
     .concat({ event: "SessionEnd", timeoutSeconds: 3 }),
   limitations: [
     "Hooks run only after you trust the folder.",
-    "After $matka start, Grok asks what to do with the stopped prompt. Choose Discard. The command matka track does the same without that question.",
+    "After $matka start, Grok asks what to do with the stopped prompt. Choose Discard. The command matka-cli track does the same without that question.",
     "What subagents do is not reported, nor that a command failed.",
     "Nothing can be answered or sent from the dashboard.",
   ],

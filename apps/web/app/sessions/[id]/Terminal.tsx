@@ -267,8 +267,9 @@ function NoOutput({
   return (
     <p className={"mt-1 " + muted}>
       Nothing was sent yet. Only runs started with{" "}
-      <code translate="no">matka run --keep-output</code> can send their output,
-      after <code translate="no">matka logs &lt;run&gt; upload</code>.
+      <code translate="no">matka-cli run --keep-output</code> can send their
+      output, after{" "}
+      <code translate="no">matka-cli logs &lt;run&gt; upload</code>.
     </p>
   );
 }

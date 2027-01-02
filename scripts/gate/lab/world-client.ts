@@ -89,7 +89,7 @@ export class World {
       "matka",
       { args },
     );
-    if (code !== 0) throw new Error(`matka ${args.join(" ")}: ${text}`);
+    if (code !== 0) throw new Error(`matka-cli ${args.join(" ")}: ${text}`);
     return text;
   }
   /** Opens a session, and gives consent only as far as asked. */

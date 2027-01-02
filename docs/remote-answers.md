@@ -5,16 +5,16 @@ You can answer what an agent asks from the Matka dashboard. It is off until you 
 ## Use it
 
 ```
-matka track 4e5c0da3
-matka share 4e5c0da3
-matka remote 4e5c0da3        # shows what you agree to
-matka remote 4e5c0da3 --yes
-matka remote 4e5c0da3 --prompts --yes   # also messages at any time
-matka remote 4e5c0da3 --prompts --commands --yes   # Codex: also /compact and /review
-matka unremote 4e5c0da3
+matka-cli track 4e5c0da3
+matka-cli share 4e5c0da3
+matka-cli remote 4e5c0da3        # shows what you agree to
+matka-cli remote 4e5c0da3 --yes
+matka-cli remote 4e5c0da3 --prompts --yes   # also messages at any time
+matka-cli remote 4e5c0da3 --prompts --commands --yes   # Codex: also /compact and /review
+matka-cli unremote 4e5c0da3
 ```
 
-After you upgrade Matka, run `matka setup` again. In Codex, review the hooks again with `/hooks`, because the PermissionRequest hook now has a longer time limit.
+After you upgrade Matka, run `matka-cli setup` again. In Codex, review the hooks again with `/hooks`, because the PermissionRequest hook now has a longer time limit.
 
 | Request                           | Claude Code                             | Codex                                          |
 | --------------------------------- | --------------------------------------- | ---------------------------------------------- |
@@ -29,7 +29,7 @@ What an agent does not support stays off. Matka does not type into terminals, st
 
 ### What you agree to
 
-`matka remote` shows these terms. Keep them equal to `apps/cli/src/commands/remote.ts`.
+`matka-cli remote` shows these terms. Keep them equal to `apps/cli/src/commands/remote.ts`.
 
 - Anyone signed in to your Matka account can answer this session's permission requests, and its questions (Claude Code) or send it messages while it is idle (Codex).
 - The command, file names or address that needs permission, the agent's questions and your answers are sent to the server and kept there. Text that looks like a password or key is hidden, but **not every secret can be recognized**.
@@ -58,7 +58,7 @@ Approval is offered only when the page shows everything that would run or change
 ## How it works
 
 ```
-agent → matka hook → daemon ══ register ═════→ server → PostgreSQL
+agent → matka-cli hook → daemon ══ register ═════→ server → PostgreSQL
                             ║                    │  └─ /v1/live ═══════→ page
 agent ← hook output ← daemon ══ command ═══════←─┘←── interventions.decide ── page
                             ══ report ═══════→ server
@@ -86,7 +86,7 @@ A page reads again at most once a second for questions and every 3 seconds for t
 
 ### Messages at any time
 
-With `matka remote <session> --prompts`, you can steer an agent that asked nothing. The session's page then has a field **Send a message**. A [connected agent](mcp/README.md) uses `send_prompt`, for which it needs the scope `matka:prompts:send`.
+With `matka-cli remote <session> --prompts`, you can steer an agent that asked nothing. The session's page then has a field **Send a message**. A [connected agent](mcp/README.md) uses `send_prompt`, for which it needs the scope `matka:prompts:send`.
 
 |                        | Claude Code                                                                                               | Codex, in its shared local server |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------- |

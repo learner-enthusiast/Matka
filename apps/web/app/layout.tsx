@@ -1,6 +1,8 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/ui/themes";
 import { colors } from "@matka/design-tokens";
+import type { Metadata } from "next";
+import { SITE } from "../lib/site";
 import { clerkEnabled } from "../lib/config";
 import "./style.css";
 
@@ -9,7 +11,10 @@ import "./style.css";
 const theme = { ...dark, cssLayerName: "clerk" };
 
 export const viewport = { colorScheme: "dark", themeColor: colors.background };
-export const metadata = { title: "Matka" };
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  title: "Matka",
+};
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="bg-background text-foreground scheme-dark">

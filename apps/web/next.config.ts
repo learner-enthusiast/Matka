@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Lets the docs import their Markdown as text, as Vitest does by itself.
+  webpack: (config: { module: { rules: unknown[] } }) => {
+    config.module.rules.push({
+      resourceQuery: /^\?raw$/,
+      type: "asset/source",
+    });
+    return config;
+  },
+  rewrites: () =>
+    Promise.resolve([
+      { source: "/docs.md", destination: "/docs/raw/introduction" },
+      { source: "/docs/:slug([a-z-]+).md", destination: "/docs/raw/:slug" },
+    ]),
   headers: () =>
     Promise.resolve([
       {

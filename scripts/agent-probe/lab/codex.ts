@@ -290,7 +290,7 @@ await runLab(
         turn: status,
       };
     },
-    /** Hooks written by `matka setup` wait for the person's review. */
+    /** Hooks written by `matka-cli setup` wait for the person's review. */
     async matkaSetupNeedsReview() {
       const bench = new Bench();
       const matka = new Matka(bench, "codex");

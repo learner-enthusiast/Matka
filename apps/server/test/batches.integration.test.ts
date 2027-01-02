@@ -775,7 +775,7 @@ describe.runIf(ready)("batches with Redis and PostgreSQL", () => {
       ...{ terminalOutput: true, retentionDays: 30 },
     });
 
-    // Two agents run at once, as `matka run --keep-output` starts them.
+    // Two agents run at once, as `matka-cli run --keep-output` starts them.
     const [runs, kept] = [new Runs(mine.home), new LogStore(mine.home)];
     open.push(runs, kept);
     const begin = async () => {

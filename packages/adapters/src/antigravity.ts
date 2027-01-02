@@ -107,7 +107,7 @@ export const antigravity: Adapter = {
     ],
   },
   nextStep:
-    "Antigravity CLI: restart it, then type $matka start in a session, or run matka track.",
+    "Antigravity CLI: restart it, then type $matka start in a session, or run matka-cli track.",
   command: "$matka",
   verifiedVersion: "1.6.4",
   capabilities: {

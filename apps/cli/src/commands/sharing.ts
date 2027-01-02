@@ -65,7 +65,7 @@ export const share = (args: readonly string[], context: Context) =>
         message: [
           "Your dashboard already has this session, but it is not clear which history goes on. Nothing is shared yet. Choose one:",
           ...options.map(
-            ({ label, args }) => `${label}: matka ${args.join(" ")}`,
+            ({ label, args }) => `${label}: matka-cli ${args.join(" ")}`,
           ),
         ].join("\n"),
         choose: { title: "Which history goes on?", options },
@@ -113,7 +113,7 @@ async function ask(
     kind: "info",
     message: [
       ...detail,
-      `Nothing is shared yet. To start: matka share ${target} --yes`,
+      `Nothing is shared yet. To start: matka-cli share ${target} --yes`,
     ].join("\n"),
     choose: {
       title: "Share this session?",

@@ -18,34 +18,34 @@ Run each independently. Stop with Ctrl+C and rerun to restart. Close the native 
 
 ## Terminal CLI
 
-Run `pnpm dev:cli` from the root. With the built `matka` executable on your path, run `matka` to open the same interface. The header shows the package version, local hostname and operating system.
+Run `pnpm dev:cli` from the root. With the built `matka-cli` executable on your path, run `matka-cli` to open the same interface. The header shows the package version, local hostname and operating system.
 
-| Interactive  | Direct                        | Output or action                            |
-| ------------ | ----------------------------- | ------------------------------------------- |
-| `/help`      | `matka --help`                | Available commands                          |
-| `/version`   | `matka --version`             | Package version                             |
-| `/login`     | `matka login`                 | Pair this machine                           |
-| `/status`    | `matka status`                | Machine, pairing and daemon                 |
-| `/logout`    | `matka logout`                | Revoke this machine                         |
-| `/sessions`  | `matka sessions`              | Agent sessions on this machine              |
-| `/track`     | `matka track <session>`       | Follow one session                          |
-| `/untrack`   | `matka untrack <session>`     | Stop and delete its events                  |
-| `/events`    | `matka events <session>`      | Events of a tracked session                 |
-| `/share`     | `matka share <session>`       | Send one session's metadata to your account |
-| `/unshare`   | `matka unshare <session>`     | Stop, and delete what was not sent          |
-| `/remote`    | `matka remote <session>`      | Let your account answer this session        |
-| `/unremote`  | `matka unremote <session>`    | Stop that                                   |
-| `/setup`     | `matka setup [--dry-run]`     | Install hooks and skills                    |
-| `/uninstall` | `matka uninstall`             | Remove them                                 |
-| `/doctor`    | `matka doctor`                | Check agents, hooks and daemon              |
-| `/daemon`    | `matka daemon [status\|stop]` | Receive agent events, check or stop that    |
-| `/detach`    | `matka --detach`              | Keep the daemon in the background           |
-| `/run`       | `matka run claude`            | Start an agent that needs no terminal       |
-| `/resume`    | `matka resume claude <ID>`    | Go on with an earlier session               |
-| `/attach`    | `matka attach <run>`          | Open it again                               |
-| `/stop`      | `matka stop <run>`            | End it                                      |
-| `/logs`      | `matka logs [run]`            | Output that is kept of a run                |
-| `/exit`      |                               | Close the interface                         |
+| Interactive  | Direct                            | Output or action                            |
+| ------------ | --------------------------------- | ------------------------------------------- |
+| `/help`      | `matka-cli --help`                | Available commands                          |
+| `/version`   | `matka-cli --version`             | Package version                             |
+| `/login`     | `matka-cli login`                 | Pair this machine                           |
+| `/status`    | `matka-cli status`                | Machine, pairing and daemon                 |
+| `/logout`    | `matka-cli logout`                | Revoke this machine                         |
+| `/sessions`  | `matka-cli sessions`              | Agent sessions on this machine              |
+| `/track`     | `matka-cli track <session>`       | Follow one session                          |
+| `/untrack`   | `matka-cli untrack <session>`     | Stop and delete its events                  |
+| `/events`    | `matka-cli events <session>`      | Events of a tracked session                 |
+| `/share`     | `matka-cli share <session>`       | Send one session's metadata to your account |
+| `/unshare`   | `matka-cli unshare <session>`     | Stop, and delete what was not sent          |
+| `/remote`    | `matka-cli remote <session>`      | Let your account answer this session        |
+| `/unremote`  | `matka-cli unremote <session>`    | Stop that                                   |
+| `/setup`     | `matka-cli setup [--dry-run]`     | Install hooks and skills                    |
+| `/uninstall` | `matka-cli uninstall`             | Remove them                                 |
+| `/doctor`    | `matka-cli doctor`                | Check agents, hooks and daemon              |
+| `/daemon`    | `matka-cli daemon [status\|stop]` | Receive agent events, check or stop that    |
+| `/detach`    | `matka-cli --detach`              | Keep the daemon in the background           |
+| `/run`       | `matka-cli run claude`            | Start an agent that needs no terminal       |
+| `/resume`    | `matka-cli resume claude <ID>`    | Go on with an earlier session               |
+| `/attach`    | `matka-cli attach <run>`          | Open it again                               |
+| `/stop`      | `matka-cli stop <run>`            | End it                                      |
+| `/logs`      | `matka-cli logs [run]`            | Output that is kept of a run                |
+| `/exit`      |                                   | Close the interface                         |
 
 Type `/` to discover commands. Use ↑/↓ to select, Tab to complete, Enter to run and Esc to dismiss. With the menu closed, ↑/↓ recall command history. Edit with ←/→, Home, End, Backspace and Delete. Ctrl+C cancels the current operation or input, and exits at an empty prompt. Ctrl+L clears visible activity.
 
@@ -53,19 +53,19 @@ For development, `pnpm dev:cli --help` and `pnpm dev:cli --version` forward argu
 
 ## Follow agent sessions locally
 
-Tracking is off until you start it for one session. `matka setup` changes your agents' user settings, so preview it with `matka setup --dry-run`. [Local monitoring](docs/local-monitoring.md) covers setup, use, what is kept and troubleshooting. [Managed runs](docs/managed-runs.md) covers agents that go on without a terminal, and [terminal output](docs/terminal-output.md) how to keep what they print. Installing the CLI from npm also installs tmux for this, if it is missing.
+Tracking is off until you start it for one session. `matka-cli setup` changes your agents' user settings, so preview it with `matka-cli setup --dry-run`. [Local monitoring](docs/local-monitoring.md) covers setup, use, what is kept and troubleshooting. [Managed runs](docs/managed-runs.md) covers agents that go on without a terminal, and [terminal output](docs/terminal-output.md) how to keep what they print. Installing the CLI from npm also installs tmux for this, if it is missing.
 
 ## Share a session
 
-On a paired machine, `matka share <session>` shows what would be sent, and `--yes` starts it. Only metadata is sent, never prompts, commands, file names or output. [Sharing sessions](docs/event-ingestion.md) covers consent, delivery, the API and the tests.
+On a paired machine, `matka-cli share <session>` shows what would be sent, and `--yes` starts it. Only metadata is sent, never prompts, commands, file names or output. [Sharing sessions](docs/event-ingestion.md) covers consent, delivery, the API and the tests.
 
 ## Answer an agent from the browser
 
-`matka remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. With `--prompts` you can also send the session messages that it did not ask for. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
+`matka-cli remote <session>` shows what you agree to, and `--yes` turns it on for one shared session. With `--prompts` you can also send the session messages that it did not ask for. Its permission requests and questions then appear at http://localhost:3000. [Remote answers](docs/remote-answers.md) covers what each agent supports, delivery and limits. The [test plan](docs/testing/test-plan.md) covers `pnpm test:matka:gate`.
 
 ## Connect another agent
 
-`matka launch allow --folder <path>` shows what it means to start agents on this machine from the dashboard, and `--yes` allows it. `/model` and `/effort` choose the agent's model and how hard it thinks, on the dashboard and the phone alike, also while it runs. With `--sessions` you can pick up earlier conversations from a list. [Remote launch](docs/remote-launch.md) covers consent, each agent and limits, [native commands](docs/native-commands.md) what `/compact`, `/review` and `/btw` can do from elsewhere, and [subagents](docs/subagents.md) what you see of them.
+`matka-cli launch allow --folder <path>` shows what it means to start agents on this machine from the dashboard, and `--yes` allows it. `/model` and `/effort` choose the agent's model and how hard it thinks, on the dashboard and the phone alike, also while it runs. With `--sessions` you can pick up earlier conversations from a list. [Remote launch](docs/remote-launch.md) covers consent, each agent and limits, [native commands](docs/native-commands.md) what `/compact`, `/review` and `/btw` can do from elsewhere, and [subagents](docs/subagents.md) what you see of them.
 
 An agent such as Claude Code or Codex can follow your sessions through MCP, and answer or leave messages if you allow it. [Connected agents](docs/mcp/README.md) covers the Clerk settings, setup, permissions and limits. It is off until `MATKA_MCP_URL` is set.
 

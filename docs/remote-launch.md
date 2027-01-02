@@ -9,12 +9,12 @@ The plan is in `plan/Matka-Remote-Agent-00` to `06`. What was tested with the re
 It is off until the owner turns it on, on the machine itself:
 
 ```sh
-matka launch allow --folder ~/code/app          # shows what it means, changes nothing
-matka launch allow --folder ~/code/app --yes
-matka launch allow --folder ~/code/app --answers --yes    # also remote answers and messages
-matka launch allow --folder ~/code/app --sessions --yes   # also a list of earlier sessions
-matka launch status
-matka launch forbid
+matka-cli launch allow --folder ~/code/app          # shows what it means, changes nothing
+matka-cli launch allow --folder ~/code/app --yes
+matka-cli launch allow --folder ~/code/app --answers --yes    # also remote answers and messages
+matka-cli launch allow --folder ~/code/app --sessions --yes   # also a list of earlier sessions
+matka-cli launch status
+matka-cli launch forbid
 ```
 
 - Only these folders can be named, by an opaque ID. The path stays on the machine. `/`, the home directory and Matka's own directory are refused. A folder is resolved with its links when it is allowed and again right before the start. If it leads elsewhere by then, nothing starts.
@@ -116,7 +116,7 @@ All seven were started, resumed and stopped by the real server, daemon and progr
 | Antigravity CLI | 1.6.4              | Real, with the owner's sign-in | Needed for a start           | Yes         | Not tested, to spare the account |
 
 - **Codex** is started with `--no-daemon`. In its shared server the hooks have the environment of the terminal that came first, so they could not name the new run. The price is that such a session takes no messages or [commands](native-commands.md) until it is resumed in the shared server.
-- **An agent that asks first**, for example whether it may trust a folder, waits for a person at the machine. The state stays `unconfirmed`, and `matka attach` opens it. Matka never answers that question.
+- **An agent that asks first**, for example whether it may trust a folder, waits for a person at the machine. The state stays `unconfirmed`, and `matka-cli attach` opens it. Matka never answers that question.
 - **Antigravity CLI** notes the folder of a conversation only for prompts that were typed into it. For one that was started from elsewhere, Matka remembers the allowed folder. Without either, it is not resumed.
 
 `evidence-models.json` beside it is the record of a start with one model and effort and a change to others in the same conversation, for all seven. With a scripted model it also holds what reached it.
@@ -149,14 +149,14 @@ Not tested: macOS. Windows is not supported, because there is no tmux.
 
 ## If something does not work
 
-| What you see                                | What to do                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| No connected machine allows starting agents | `matka launch status` on the machine says what is missing                                                  |
-| An agent is "not ready"                     | `matka setup`, then `matka doctor`                                                                         |
-| It runs but has not named its session       | `matka sessions`, then `matka attach <run>`. It probably asks something                                    |
-| The model cannot be chosen from a list      | The agent did not answer. Write its name as in `/model`. Asked again after 6 hours or `matka launch allow` |
-| It is already open                          | Leave it on the machine first. Two terminals must not write to one conversation                            |
-| It may have happened (`uncertain`)          | Look at `matka sessions` before you ask again                                                              |
+| What you see                                | What to do                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| No connected machine allows starting agents | `matka-cli launch status` on the machine says what is missing                                                  |
+| An agent is "not ready"                     | `matka-cli setup`, then `matka-cli doctor`                                                                     |
+| It runs but has not named its session       | `matka-cli sessions`, then `matka-cli attach <run>`. It probably asks something                                |
+| The model cannot be chosen from a list      | The agent did not answer. Write its name as in `/model`. Asked again after 6 hours or `matka-cli launch allow` |
+| It is already open                          | Leave it on the machine first. Two terminals must not write to one conversation                                |
+| It may have happened (`uncertain`)          | Look at `matka-cli sessions` before you ask again                                                              |
 
 ## Migration
 

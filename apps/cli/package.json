@@ -5,7 +5,7 @@
   "defaultServer": "http://127.0.0.1:4000",
   "type": "module",
   "bin": {
-    "matka": "dist/main.js"
+    "matka-cli": "dist/main.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/main.js',0o755)\"",

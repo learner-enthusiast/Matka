@@ -58,7 +58,7 @@ export function DeviceList({ api }: { api: Api }) {
         <div className="mt-6 rounded-panel border border-border bg-card p-6">
           <p className="text-body">No machines are paired yet.</p>
           <p className={"mt-1 " + muted}>
-            Run matka login in a terminal, then{" "}
+            Run matka-cli login in a terminal, then{" "}
             <Link
               className="text-foreground underline underline-offset-2"
               href={DEVICE_ACTIVATE_PATH}

@@ -103,7 +103,7 @@ function NoMachine() {
       <p className={"mt-1 " + muted}>
         On the machine, run{" "}
         <code translate="no" className="text-foreground">
-          matka launch allow --folder ~/your-project
+          matka-cli launch allow --folder ~/your-project
         </code>
         . It explains what that means and asks first. A machine that sleeps or
         is offline is not listed.

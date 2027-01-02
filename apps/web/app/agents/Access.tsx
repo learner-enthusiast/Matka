@@ -115,7 +115,7 @@ export function AccessFields({
         )}
         {chosen.includes("matka:agents:start") && (
           <p className="mt-1 text-body leading-5">
-            It can then start agents without asking you, where matka launch
+            It can then start agents without asking you, where matka-cli launch
             allows that on the machine and you also give it the sessions that
             you share there later.
           </p>

@@ -84,7 +84,7 @@ export const copilot: Adapter = {
     }),
   },
   nextStep:
-    "Copilot CLI: restart it, then type $matka start in a session, or run matka track.",
+    "Copilot CLI: restart it, then type $matka start in a session, or run matka-cli track.",
   command: "$matka",
   verifiedVersion: "1.0.112",
   capabilities: {

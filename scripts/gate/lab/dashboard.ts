@@ -1090,7 +1090,7 @@ try {
   await journey(
     "what a run prints is followed live, as text, by its owner only",
     async () => {
-      // Its daemon runs in the background, as `matka run --detach` needs.
+      // Its daemon runs in the background, as `matka-cli run --detach` needs.
       const four = new World("lab-four", root);
       worlds.push(four);
       bridges.push(await stack.bridge(four.bridge));

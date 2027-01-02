@@ -291,7 +291,7 @@ function NoSessions({ paired }: { paired: boolean | undefined }) {
       <p className="text-body font-medium">No sessions are shared yet</p>
       {paired === false ? (
         <p className="mt-1 text-body leading-5 text-muted-foreground">
-          Run <Code>matka login</Code> in a terminal first, then{" "}
+          Run <Code>matka-cli login</Code> in a terminal first, then{" "}
           <Link
             className="rounded-small text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
             href={DEVICE_ACTIVATE_PATH}
@@ -303,15 +303,16 @@ function NoSessions({ paired }: { paired: boolean | undefined }) {
       ) : (
         <ol className="mt-2 list-decimal pl-5 text-body leading-6 text-muted-foreground">
           <li>
-            Run <Code>matka setup</Code> once, and keep{" "}
-            <Code>matka daemon</Code> open.
+            Run <Code>matka-cli setup</Code> once, and keep{" "}
+            <Code>matka-cli daemon</Code> open.
           </li>
           <li>
-            Start Claude Code or Codex, then run <Code>matka track</Code> and{" "}
-            <Code>matka share</Code> for its session.
+            Start Claude Code or Codex, then run <Code>matka-cli track</Code>{" "}
+            and <Code>matka-cli share</Code> for its session.
           </li>
           <li>
-            Run <Code>matka remote</Code> as well to answer its questions here.
+            Run <Code>matka-cli remote</Code> as well to answer its questions
+            here.
           </li>
         </ol>
       )}

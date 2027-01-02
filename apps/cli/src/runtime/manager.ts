@@ -148,7 +148,7 @@ export async function ensureDetached(
     await delay(50);
   }
   throw new StorageError(
-    "The daemon did not start in the background. Run matka daemon to see why.",
+    "The daemon did not start in the background. Run matka-cli daemon to see why.",
   );
 }
 
@@ -332,7 +332,7 @@ export async function attachTo(
       if (await isAlive(tmux, socket))
         return {
           code: 0,
-          message: `${name} goes on in the background. Return with matka attach ${run.short}.`,
+          message: `${name} goes on in the background. Return with matka-cli attach ${run.short}.`,
         };
       // The launcher writes this just after the terminal is gone.
       const deadline = Date.now() + 1_000;

@@ -148,7 +148,7 @@ function Support({ session: { agent } }: { session: SessionSummary }) {
       <ul className={"mt-1 list-disc pl-5 " + muted}>
         <li>
           Only sessions with remote answers turned on ask here. On the machine,
-          run <code translate="no">matka remote</code>.
+          run <code translate="no">matka-cli remote</code>.
         </li>
         <li>Permission requests can be approved or denied.</li>
         <li>
@@ -163,7 +163,7 @@ function Support({ session: { agent } }: { session: SessionSummary }) {
         </li>
         <li>
           To send it messages at any time, run{" "}
-          <code translate="no">matka remote</code> with{" "}
+          <code translate="no">matka-cli remote</code> with{" "}
           <code translate="no">--prompts</code>.
         </li>
       </ul>

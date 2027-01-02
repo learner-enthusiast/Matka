@@ -40,7 +40,7 @@ type Options = {
 
 /**
  * Real processes of the agent, one after the other and side by side, each with
- * one prompt. About half are started with `matka run`, which tracks them. The
+ * one prompt. About half are started with `matka-cli run`, which tracks them. The
  * others are started by hand or resumed, and nobody chose to track those.
  *
  * What the lab's own hooks heard is compared with what Matka kept.

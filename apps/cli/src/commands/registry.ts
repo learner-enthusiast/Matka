@@ -141,7 +141,7 @@ const commands: readonly Command[] = [
     execute: noArgs("help", (context) => ({
       code: 0,
       message: [
-        "Usage: matka [command | --help | --version]",
+        "Usage: matka-cli [command | --help | --version]",
         ...availableCommands(context).map(
           (command) =>
             "  " +
@@ -411,7 +411,10 @@ export async function execute(
   const [name = "help", ...rest] = args;
   const command = findCommand(name, context);
   if (!command)
-    return { code: 1, message: "Unknown command. Run matka --help for usage." };
+    return {
+      code: 1,
+      message: "Unknown command. Run matka-cli --help for usage.",
+    };
   try {
     return await command.execute(rest, context);
   } catch {

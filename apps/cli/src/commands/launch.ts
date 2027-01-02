@@ -81,7 +81,7 @@ const terms = (
   sessions
     ? `Up to ${String(MAX_KEPT)} earlier sessions of each agent in these folders are listed in your account, also ones that Matka never followed: their ID, folder and time, never what was said or their title. ${server} keeps that list only while this machine is connected.`
     : "Earlier sessions that Matka never followed are not listed, but can be resumed by their full ID. Add --sessions to list them.",
-  "It ends with matka launch forbid and with logout. Agents that already run go on.",
+  "It ends with matka-cli launch forbid and with logout. Agents that already run go on.",
 ];
 
 const refuse = (message: string): Result => ({ code: 1, message });
@@ -113,7 +113,7 @@ export function launch(args: readonly string[], context: Context) {
       return {
         ...{ code: 0, kind: "success" },
         message:
-          "Nothing can be started here from elsewhere. Agents that already run go on. End one with matka stop.",
+          "Nothing can be started here from elsewhere. Agents that already run go on. End one with matka-cli stop.",
       };
     }
     const account = await (
@@ -135,8 +135,8 @@ export function launch(args: readonly string[], context: Context) {
           now?.state === "offered"
             ? "Agents can be started here from your dashboard."
             : now
-              ? "Allowed, but the server does not know yet. Run matka transport status."
-              : "Allowed, but the daemon is not running. Run matka --detach.",
+              ? "Allowed, but the server does not know yet. Run matka-cli transport status."
+              : "Allowed, but the daemon is not running. Run matka-cli --detach.",
           ...before.folders.map(
             ({ id, path }) =>
               `  ${names.find((one) => one.id === id)?.name ?? ""}  ${path}`,
@@ -206,7 +206,7 @@ export function launch(args: readonly string[], context: Context) {
           : "Allowed. The server learns of it when it is reached.",
         ready.length
           ? `Ready: ${ready.join(", ")}.`
-          : "No agent is ready for it. Run matka setup, then matka doctor.",
+          : "No agent is ready for it. Run matka-cli setup, then matka-cli doctor.",
         ...detail,
       ].join("\n"),
     };

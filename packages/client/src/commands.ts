@@ -242,7 +242,7 @@ export function commandProblem(
   if (!id || !remoteCommands[agent].includes(id))
     return `Only in the terminal. Matka knows no checked way to run it in an open ${called} session.`;
   if (!session.commands.includes(id))
-    return "Not allowed for this session. To allow it, run “matka remote <session> --prompts --commands” on its machine.";
+    return "Not allowed for this session. To allow it, run “matka-cli remote <session> --prompts --commands” on its machine.";
   if (!session.machineConnected) return "The machine is not connected.";
   if (!["idle", "interrupted", "failed"].includes(session.status))
     return `${called} is working. /${name} needs an idle session.`;

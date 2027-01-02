@@ -5,14 +5,14 @@ A paired machine can send the metadata of single agent sessions to your Matka ac
 ## Use it
 
 ```sh
-matka login                    # once, see device-authentication.md
-matka track codex:0000000a
-matka share codex:0000000a     # shows what would be sent, sends nothing
-matka share codex:0000000a --yes
-matka unshare codex:0000000a
+matka-cli login                    # once, see device-authentication.md
+matka-cli track codex:0000000a
+matka-cli share codex:0000000a     # shows what would be sent, sends nothing
+matka-cli share codex:0000000a --yes
+matka-cli unshare codex:0000000a
 ```
 
-In interactive mode, `/share` shows the same information and asks. Nothing is preselected. `/matka start` inside an agent starts local tracking only. `matka share` refuses to run in a shell that belongs to an agent. That prevents accidents, not a determined program running as you.
+In interactive mode, `/share` shows the same information and asks. Nothing is preselected. `/matka start` inside an agent starts local tracking only. `matka-cli share` refuses to run in a shell that belongs to an agent. That prevents accidents, not a determined program running as you.
 
 | Sent                                                                                  | Never sent                                                     |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -36,7 +36,7 @@ In interactive mode, `/share` shows the same information and asks. Nothing is pr
 | 10,000 events wait                        | Delivered, no new ones  | `queue_full`                     |
 | The queue cannot be written               | Delivered if possible   | `storage_failed`                 |
 
-² Until you run `matka logout`, or until this machine is paired again.
+² Until you run `matka-cli logout`, or until this machine is paired again.
 
 **Events that can still be delivered are never deleted because of their age.** They wait until PostgreSQL has them, also for months without a connection. Only you delete them, as in the first two rows. What the server refuses for good can never be delivered. It is kept with the reason for 7 days, takes no space from other events, and is not sent again.
 
@@ -46,18 +46,18 @@ Events the server already has stay there when you stop sharing.
 
 A conversation has one entry in the dashboard, however often it is resumed. Its ID, start and history stay, and the numbering goes on. The first event after a gap is `tracking.resumed`. It says since when Matka saw nothing, and why. Nothing is filled in afterwards.
 
-| What you do                                                                                                      | Sharing                                                        |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Track the session again, or resume it [with Matka](managed-runs.md#resume), after it ended or the daemon stopped | Goes on at once, also offline. The command says so             |
-| The same after `unshare`, `untrack`, `logout` or pairing again                                                   | Stays off until `matka share`, which goes on in the same entry |
-| Resume it in the agent and do nothing else                                                                       | Nothing is tracked or sent                                     |
+| What you do                                                                                                      | Sharing                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Track the session again, or resume it [with Matka](managed-runs.md#resume), after it ended or the daemon stopped | Goes on at once, also offline. The command says so                 |
+| The same after `unshare`, `untrack`, `logout` or pairing again                                                   | Stays off until `matka-cli share`, which goes on in the same entry |
+| Resume it in the agent and do nothing else                                                                       | Nothing is tracked or sent                                         |
 
 - Remote answers, messages from other agents and terminal output are never switched on again by this. Each needs a new choice. An agent that you gave access to this one session [over MCP](mcp.md) keeps it until you remove it.
-- After a withdrawal only the server knows what it has. `matka share` therefore needs a connection then, and says so if there is none.
-- Versions before this one made a new entry each time. If there are several, `matka share` lists them and you choose one. Nothing is merged, moved or guessed.
+- After a withdrawal only the server knows what it has. `matka-cli share` therefore needs a connection then, and says so if there is none.
+- Versions before this one made a new entry each time. If there are several, `matka-cli share` lists them and you choose one. Nothing is merged, moved or guessed.
 - Update the server before the command line. An older server refuses the new event.
 
-`matka status` and `matka doctor` show whether delivery works, how many events wait and for how long, the last confirmation, and runs the server refused.
+`matka-cli status` and `matka-cli doctor` show whether delivery works, how many events wait and for how long, the last confirmation, and runs the server refused.
 
 ## How it works
 

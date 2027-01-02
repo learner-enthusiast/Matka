@@ -38,8 +38,8 @@ export function Devices() {
       ListHeaderComponent={
         <View className="gap-3 border-b border-border p-4">
           <Muted>
-            Machines paired with your account. To add one, run “matka login” on
-            it and approve it in the web dashboard.
+            Machines paired with your account. To add one, run “matka-cli login”
+            on it and approve it in the web dashboard.
           </Muted>
           <Problem text={error} retry={refresh} />
           {!data && !error ? <Muted>Loading devices…</Muted> : null}

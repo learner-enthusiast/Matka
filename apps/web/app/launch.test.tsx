@@ -191,7 +191,7 @@ test("says why nothing can be started", async () => {
   const none = setup([]);
   none.show(<NewAgentView api={none.api} />);
   await screen.findByText("No connected machine allows starting agents");
-  expect(screen.getByText(/matka launch allow/)).toBeDefined();
+  expect(screen.getByText(/matka-cli launch allow/)).toBeDefined();
   cleanup();
   const { api, calls, show } = setup();
   show(<NewAgentView api={api} />);

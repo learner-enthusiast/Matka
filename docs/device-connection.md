@@ -5,8 +5,8 @@ A paired machine keeps one outgoing WebSocket to the server for as long as its d
 It is open without any session, tracked or not, and closes only when the daemon stops, you log out, access ends, or the connection breaks. A daemon in the background behaves the same as one in a terminal.
 
 ```sh
-matka transport status   # state, last sign of the server, what waits
-matka status             # one line of it
+matka-cli transport status   # state, last sign of the server, what waits
+matka-cli status             # one line of it
 ```
 
 | State                               | Meaning                                                             |
@@ -14,7 +14,7 @@ matka status             # one line of it
 | online                              | Connected, and the server said who it takes this machine for        |
 | connecting                          | A first or a new attempt is under way                               |
 | offline                             | The last attempt failed. The reason and the next attempt are shown  |
-| none, because it is not paired      | Run `matka login`. A running daemon connects at once                |
+| none, because it is not paired      | Run `matka-cli login`. A running daemon connects at once            |
 | refused                             | Access ended. It does not try that credential again. Log out and in |
 | none, because the server is too old | It looks again from time to time                                    |
 
@@ -22,7 +22,7 @@ Online says nothing about storage. What still waits is counted apart, and is del
 
 ## What still uses HTTP
 
-Pairing, `matka login`, `matka logout`, `matka messages` and everything that people and connected agents do. The daemon has no HTTP fallback.
+Pairing, `matka-cli login`, `matka-cli logout`, `matka-cli messages` and everything that people and connected agents do. The daemon has no HTTP fallback.
 
 Older versions of Matka send over HTTP and open a socket only while a question waits. The server still speaks both, so machines can be updated one by one. The routes `/v1/events`, `/v1/runs/end` and `/v1/interventions` stay for them. Update the server first: a new daemon does not work with an old server and says so.
 

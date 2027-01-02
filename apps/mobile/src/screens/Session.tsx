@@ -250,7 +250,7 @@ function Open({
         <View className="gap-2">
           <Muted>
             Only sessions with remote answers turned on ask here. On the
-            machine, run “matka remote”.
+            machine, run “matka-cli remote”.
           </Muted>
           <Muted>Permission requests can be approved or denied.</Muted>
           <Muted>

@@ -12,6 +12,7 @@ vi.hoisted(() => {
     dispatchEvent: () => false,
   });
 });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

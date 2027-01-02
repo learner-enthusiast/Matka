@@ -84,7 +84,7 @@ export const setup = (options: SetupOptions, context: Context) =>
         ...backupLine(backups),
         "Tracking stays off until you start it for a session.",
         ...plan.agents.map((agent) => adapters[agent].nextStep),
-        "Keep matka daemon running in a terminal, or run matka --detach.",
+        "Keep matka-cli daemon running in a terminal, or run matka-cli --detach.",
       ].join("\n"),
     };
   });

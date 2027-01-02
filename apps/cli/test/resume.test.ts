@@ -567,7 +567,7 @@ report "$(cat "$HOME/end.$$")" SessionEnd
 exit 7
 `;
 
-describe.skipIf(!tmux)("matka resume", () => {
+describe.skipIf(!tmux)("matka-cli resume", () => {
   function world(agent: AgentKind) {
     const home = realpathSync(temporaryHome());
     const name = agent === "codex" ? "codex" : "claude";

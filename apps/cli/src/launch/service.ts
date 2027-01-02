@@ -457,7 +457,7 @@ export class Launches {
     const project = run && this.journal?.projectOf(run.id);
     return folders.find(({ id }) => id === project)?.path;
   }
-  /** The same checks as `matka resume`, and the folder has to be allowed. */
+  /** The same checks as `matka-cli resume`, and the folder has to be allowed. */
   private async resumable(
     agent: AgentKind,
     sessionId: string,

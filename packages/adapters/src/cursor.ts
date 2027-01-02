@@ -54,7 +54,7 @@ export const cursor: Adapter = {
     handler: (argv, timeout) => ({ command: shellLine(argv), timeout }),
   },
   nextStep:
-    "Cursor CLI: restart it, then type $matka start in a session, or run matka track.",
+    "Cursor CLI: restart it, then type $matka start in a session, or run matka-cli track.",
   command: "$matka",
   verifiedVersion: "2026.12.15",
   capabilities: {
@@ -69,7 +69,7 @@ export const cursor: Adapter = {
     .concat({ event: "sessionEnd", timeoutSeconds: 3 }),
   limitations: [
     "Hooks run only after you trust the folder.",
-    "Cursor does not show what Matka answers to $matka start. Look at matka sessions.",
+    "Cursor does not show what Matka answers to $matka start. Look at matka-cli sessions.",
     "Cursor does not say when it asks whether a command may run. Matka notices after about three seconds that the command does not start.",
     "When Cursor asks about a web page or an MCP tool, the session looks as if it was working.",
     "A resumed session is known only once you send it a prompt.",

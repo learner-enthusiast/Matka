@@ -49,7 +49,7 @@ export const gemini: Adapter = {
     }),
   },
   nextStep:
-    "Gemini CLI: restart it, then type $matka start in a session, or run matka track.",
+    "Gemini CLI: restart it, then type $matka start in a session, or run matka-cli track.",
   command: "$matka",
   verifiedVersion: "0.41.2",
   capabilities: {
@@ -65,7 +65,7 @@ export const gemini: Adapter = {
   limitations: [
     "Failed tools and failed turns are not reported as such.",
     "Tools of subagents look like those of the session.",
-    "Gemini does not say when you change to another session with /resume inside it. Use matka resume instead.",
+    "Gemini does not say when you change to another session with /resume inside it. Use matka-cli resume instead.",
     "A permission that you refuse is not reported, so the session seems to wait until its next prompt.",
     "Nothing can be answered or sent from the dashboard.",
   ],

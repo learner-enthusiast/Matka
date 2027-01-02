@@ -129,7 +129,7 @@ test("an unknown command is sent only as text, and only on purpose", async () =>
 });
 
 test.each([
-  [{ commands: [] }, /matka remote <session> --prompts --commands/u],
+  [{ commands: [] }, /matka-cli remote <session> --prompts --commands/u],
   [{ status: "working" }, /needs an idle session/u],
   [{ machineConnected: false }, /The machine is not connected\./u],
 ] as const)("a command that cannot run now says why: %j", (changes, why) => {

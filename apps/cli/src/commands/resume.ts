@@ -79,7 +79,7 @@ const sessionOf = async (
 
 /** Nobody asked for this now, so it has to be said. */
 const SHARED_WORDS =
-  "If it was shared until it ended, it also goes on in your dashboard. Stop that with matka unshare.";
+  "If it was shared until it ended, it also goes on in your dashboard. Stop that with matka-cli unshare.";
 
 type Conversation = {
   agent: AgentKind;
@@ -138,7 +138,7 @@ async function runManually(
     code,
     message: tracked
       ? `${name} ended. Its session ${shortId(sessionId)} was tracked.`
-      : `${name} ended. Its hooks never confirmed session ${shortId(sessionId)}, so nothing was tracked. ${late ? `${late} ` : ""}If this happens again, run matka doctor.`,
+      : `${name} ended. Its hooks never confirmed session ${shortId(sessionId)}, so nothing was tracked. ${late ? `${late} ` : ""}If this happens again, run matka-cli doctor.`,
   };
 }
 
@@ -195,7 +195,7 @@ export function resume(args: readonly string[], context: Context) {
     const isOpenHere = (short: string): Result => ({
       code: manual ? 1 : 0,
       kind: "info",
-      message: `${label} is already open in run ${short}, so nothing was started. Open it with matka attach ${short}.`,
+      message: `${label} is already open in run ${short}, so nothing was started. Open it with matka-cli attach ${short}.`,
     });
     if (open && (manual || detached)) return isOpenHere(open.short);
     if (!open) {
@@ -258,12 +258,12 @@ export function resume(args: readonly string[], context: Context) {
       if (session?.tracking?.active)
         return {
           ...{ code: 0, kind: "success" as const },
-          message: `${said} ${sessionLabel(session)} is tracked again.${session.sharing?.state === "active" ? " Its history also goes on in your dashboard, where it was shared. Stop that with matka unshare." : ""} Open it with matka attach ${run.short}.`,
+          message: `${said} ${sessionLabel(session)} is tracked again.${session.sharing?.state === "active" ? " Its history also goes on in your dashboard, where it was shared. Stop that with matka-cli unshare." : ""} Open it with matka-cli attach ${run.short}.`,
         };
       if (Date.now() > deadline)
         return {
           ...{ code: 0, kind: "info" as const },
-          message: `${said} ${name} has not confirmed the session yet, so it is not tracked yet. ${firstPrompt(agent) ?? "It may be waiting for an answer."} Open it with matka attach ${run.short}.`,
+          message: `${said} ${name} has not confirmed the session yet, so it is not tracked yet. ${firstPrompt(agent) ?? "It may be waiting for an answer."} Open it with matka-cli attach ${run.short}.`,
         };
       await pause(100);
     }

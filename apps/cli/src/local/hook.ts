@@ -50,10 +50,10 @@ async function readInput(
 
 const problem = (error: unknown) =>
   error instanceof DaemonError && error.code === "not_running"
-    ? "Matka: the daemon is not running. Run matka daemon in a terminal, then try again."
+    ? "Matka: the daemon is not running. Run matka-cli daemon in a terminal, then try again."
     : error instanceof DaemonError && error.code === "limit_reached"
       ? "Matka: too many sessions are tracked. Stop one first."
-      : "Matka: the daemon did not answer. Run matka doctor in a terminal.";
+      : "Matka: the daemon did not answer. Run matka-cli doctor in a terminal.";
 
 function describe(
   adapter: Adapter,
@@ -231,7 +231,7 @@ export async function handleHook(
 }
 
 /**
- * `matka hook AGENT EVENT [--home DIR]`, run by the agents. Whatever happens,
+ * `matka-cli hook AGENT EVENT [--home DIR]`, run by the agents. Whatever happens,
  * it exits 0 and writes nothing else, which both agents take as no decision.
  */
 export async function runHook(args: readonly string[]): Promise<never> {

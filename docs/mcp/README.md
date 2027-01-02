@@ -59,13 +59,13 @@ No agent can pair or revoke a machine, change a connection, or turn on sharing, 
 
 ## What reaches an agent
 
-| Way                    | Claude Code                                   | Codex                                          | What Matka may say                                  |
-| ---------------------- | --------------------------------------------- | ---------------------------------------------- | --------------------------------------------------- |
-| Approve or deny        | Yes                                           | Yes                                            | Passed on. Never that the action was done           |
-| Answer a question      | Yes                                           | Not offered. Hooks do not see its questions    | Passed on                                           |
-| Text to an idle agent  | Not offered. Its model is told to distrust it | Only while it offers this, in a loaded session | Passed on                                           |
-| Message at any time    | After its next tool, or as its turn ends      | Joins the running turn, or starts one          | Passed on. Never that the agent followed it         |
-| Message in the mailbox | Fetched by a tool call or `matka messages`    | The same                                       | Waiting, or fetched. Never that it was read or done |
+| Way                    | Claude Code                                    | Codex                                          | What Matka may say                                  |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Approve or deny        | Yes                                            | Yes                                            | Passed on. Never that the action was done           |
+| Answer a question      | Yes                                            | Not offered. Hooks do not see its questions    | Passed on                                           |
+| Text to an idle agent  | Not offered. Its model is told to distrust it  | Only while it offers this, in a loaded session | Passed on                                           |
+| Message at any time    | After its next tool, or as its turn ends       | Joins the running turn, or starts one          | Passed on. Never that the agent followed it         |
+| Message in the mailbox | Fetched by a tool call or `matka-cli messages` | The same                                       | Waiting, or fetched. Never that it was read or done |
 
 A message in the mailbox never interrupts an agent, wakes a session or moves on to a later run. An offline machine changes nothing: the message waits until it is fetched or expires. Reading over MCP opens no connection to any machine.
 
@@ -98,7 +98,7 @@ A message in the mailbox never interrupts an agent, wakes a session or moves on 
 
 ## Starting agents
 
-An agent that may start others can make them work and cost money on your machine. So this needs all of: the scope, an assignment with **Also sessions that you share later on it**, and `matka launch allow` on that machine. It sees folders by name only. It can stop only what it started itself. A repeated `idempotencyKey` starts nothing again. The four newer scopes are never given by themselves, and an existing connection does not get them. Add them to the connection, then sign the agent in again.
+An agent that may start others can make them work and cost money on your machine. So this needs all of: the scope, an assignment with **Also sessions that you share later on it**, and `matka-cli launch allow` on that machine. It sees folders by name only. It can stop only what it started itself. A repeated `idempotencyKey` starts nothing again. The four newer scopes are never given by themselves, and an existing connection does not get them. Add them to the connection, then sign the agent in again.
 
 ## Not possible yet
 

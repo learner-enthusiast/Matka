@@ -74,7 +74,7 @@ export type Program = {
 
 /** How the agent is found, started and told apart on this computer. */
 export type Launch = {
-  /** What people type for it, as in `matka run claude`. */
+  /** What people type for it, as in `matka-cli run claude`. */
   word: string;
   /** Different names of the same agent, the preferred one first. */
   programs: readonly Program[];

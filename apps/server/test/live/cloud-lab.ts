@@ -76,7 +76,7 @@ type Observed = {
   /** When it was tracked again, each time after it had been resumed. */
   chosenAt: number[];
   project: string;
-  /** Lines of `matka events`: sequence, time, meaning. */
+  /** Lines of `matka-cli events`: sequence, time, meaning. */
   journal: string[];
   hooks: { label: string; at: number; session: string }[];
 };

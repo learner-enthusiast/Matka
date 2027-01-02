@@ -60,12 +60,26 @@ function pack() {
     engines: { node: read(join(root, "package.json")).engines?.node },
     // The name that people install.
     name: "matka-cli",
-    description: "Follow your coding agents, and answer them from anywhere",
+    description:
+      "Follow your coding agents, and answer their questions from the browser or your phone. Works with Claude Code, Codex, Cursor CLI and more.",
     repository: {
       type: "git",
       url: "git+https://github.com/learner-enthusiast/Matka.git",
       directory: "apps/cli",
     },
+    homepage: "https://matka.arnabsamanta.in",
+    bugs: "https://github.com/learner-enthusiast/Matka/issues",
+    keywords: [
+      ...["ai", "ai-agents", "coding-agent", "claude-code", "codex"],
+      ...[
+        "cursor",
+        "copilot",
+        "gemini-cli",
+        "cli",
+        "remote",
+        "developer-tools",
+      ],
+    ],
     defaultServer: "https://matka-api.arnabsamanta.in",
     scripts: { postinstall: "node dist/runtime/postinstall.js" },
     bundleDependencies: internal.map((name) => `@matka/${name}`),
@@ -178,6 +192,13 @@ function online({ file }) {
     mode: 0o755,
   });
   const kept = install("kept", `${present}:${system}`);
+  // The command has the name of the package, and there is no other.
+  assert.deepEqual(
+    readable(join(kept.prefix, "node_modules/.bin")).filter((name) =>
+      name.startsWith("matka"),
+    ),
+    ["matka-cli"],
+  );
   assert.match(kept.output, /already installed/u);
   assert.deepEqual(kept.vendored, []);
 

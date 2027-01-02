@@ -296,12 +296,12 @@ const NoSessions = () => (
       No sessions are shared yet
     </Text>
     <Muted>
-      On your computer, pair it with “matka login”, run “matka setup” once and
-      keep “matka daemon” open.
+      On your computer, pair it with “matka-cli login”, run “matka-cli setup”
+      once and keep “matka-cli daemon” open.
     </Muted>
     <Muted>
-      Then use “matka track” and “matka share” for a session, and “matka remote”
-      to answer it from here.
+      Then use “matka-cli track” and “matka-cli share” for a session, and
+      “matka-cli remote” to answer it from here.
     </Muted>
   </View>
 );

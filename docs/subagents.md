@@ -11,7 +11,7 @@ An agent can start others for a part of its work. The page of a session shows th
 
 Tested on Linux x64 with real programs and a scripted model: Claude Code [2.1.358](../scripts/agent-probe/fixtures/claude/evidence-subagents.json), Codex [0.180.0](../scripts/agent-probe/fixtures/codex/evidence-subagents.json) and Copilot CLI [1.0.114](../scripts/agent-probe/fixtures/copilot/evidence-subagents.json). The lab passed what the hooks said through Matka's own code.
 
-After an update of Matka, Copilot CLI needs `matka setup` again, because Matka uses one more of its hooks.
+After an update of Matka, Copilot CLI needs `matka-cli setup` again, because Matka uses one more of its hooks.
 
 ## What is shown
 

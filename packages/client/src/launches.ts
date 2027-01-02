@@ -29,7 +29,7 @@ export function agentProblem({ agent, state }: LaunchAgent): string {
     case "unsupported":
       return `${name} on that machine is older than what Matka was tested with. Update it there.`;
     case "not_set_up":
-      return `Matka's hooks for ${name} are missing there. Run matka setup on that machine.`;
+      return `Matka's hooks for ${name} are missing there. Run matka-cli setup on that machine.`;
   }
 }
 
@@ -234,7 +234,7 @@ export const keptHelp = (
   choices: ReturnType<typeof keptChoices>,
 ): string =>
   !conversations
-    ? "The machine does not list earlier sessions. Run matka launch allow again there with --sessions to choose from a list."
+    ? "The machine does not list earlier sessions. Run matka-cli launch allow again there with --sessions to choose from a list."
     : choices
       ? "Listed by folder and the time of the last change. What was said stays on the machine."
       : "This agent has no earlier session in the allowed folders.";
@@ -280,7 +280,7 @@ export function launchWords(launch: LaunchView): string {
     case "starting":
       return kind === "stop" ? `Stopping ${agent}…` : `Starting ${agent}…`;
     case "unconfirmed":
-      return `${agent} runs, but has not named its session yet. It may be asking something on the machine, such as whether to trust the folder or to sign in. Run matka attach there.`;
+      return `${agent} runs, but has not named its session yet. It may be asking something on the machine, such as whether to trust the folder or to sign in. Run matka-cli attach there.`;
     case "running":
       return [
         kind === "resume"

@@ -14,9 +14,9 @@ import { Button, Panel } from "../../ui";
 const unavailable: Record<UnavailableStatus, string> = {
   invalid: "No pairing request matches that code. Check it and try again.",
   expired:
-    "That code has expired. Run matka login again in your terminal to get a new one.",
+    "That code has expired. Run matka-cli login again in your terminal to get a new one.",
   already_decided:
-    "That code has already been used. Run matka login again if you still need to pair.",
+    "That code has already been used. Run matka-cli login again if you still need to pair.",
 };
 const note = "mt-2 text-body leading-5 text-muted-foreground";
 
@@ -162,7 +162,7 @@ export function Activation({ api }: { api: Api }) {
     <Panel title="Pair a machine">
       <form onSubmit={lookup} noValidate>
         <label htmlFor={field} className={"block " + note}>
-          Enter the code shown by matka login.
+          Enter the code shown by matka-cli login.
         </label>
         <input
           id={field}
