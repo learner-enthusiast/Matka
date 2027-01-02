@@ -181,7 +181,10 @@ async function world(
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Record<string, unknown>)
-      .filter(({ args }) => !(Array.isArray(args) && args[0] === "help"));
+      .filter(
+        ({ args, hosted }) =>
+          !(Array.isArray(args) && args[0] === "--acp" && !hosted),
+      );
   return {
     ...{ agent, client, runs, run, start, selector, seen, allow },
     ...{ question, answer, reports, entries, asked, session, home },
