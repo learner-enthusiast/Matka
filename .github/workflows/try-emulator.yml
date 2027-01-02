@@ -1,0 +1,22 @@
+name: Try emulator
+on:
+  push:
+    branches: [deploy/rolling]
+permissions:
+  contents: read
+jobs:
+  open:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 -p '*.apk' -O matka.apk
+          scripts/android-opens.sh matka.apk "$(jq -r .expo.android.package apps/mobile/app.json)" "Use the same account"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen, path: screen.png }

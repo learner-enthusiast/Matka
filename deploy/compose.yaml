@@ -1,22 +1,43 @@
 # Matka: API server, web app, queue (Redis for BullMQ) and its worker.
 # PostgreSQL is hosted elsewhere. Settings come from .env.prod.
-#   docker compose --env-file .env.prod up -d --build
+# deploy.sh starts and replaces everything here.
 name: matka
 services:
-  server:
-    image: matka-server:local
+  # Keeps the two ports open all the time and sends visitors to the copy that
+  # deploy.sh has checked.
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MATKA_API_PORT:-4000}:4000"
+      - "127.0.0.1:${MATKA_WEB_PORT:-3000}:3000"
+    volumes:
+      - ./proxy:/etc/caddy:ro
+      - ./static:/static:ro
+      # Remembers which copy is in use.
+      - proxy_state:/state
+    cap_drop: [ALL]
+    # Caddy's program does not start without it.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging: { driver: local }
+
+  # Two copies of the server and of the website: one is in use, the other is
+  # where deploy.sh starts and checks the next version. The profile keeps a
+  # plain "up" from starting them.
+  server-blue: &server
+    image: ${COMPOSE_PROJECT_NAME}-server:blue
+    profiles: [blue]
     build: { context: ./repo, dockerfile: ../Dockerfile, target: server }
     restart: unless-stopped
     env_file: .env.prod
     # The home router cannot resolve the database host.
     dns: [1.1.1.1, 8.8.8.8]
-    depends_on:
-      redis: { condition: service_healthy }
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "4000"
-    ports: ["127.0.0.1:4000:4000"]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 768m
     logging: { driver: local }
@@ -32,9 +53,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+      start_interval: 1s
+  server-green:
+    <<: *server
+    image: ${COMPOSE_PROJECT_NAME}-server:green
+    profiles: [green]
 
-  web:
-    image: matka-web:local
+  web-blue: &web
+    image: ${COMPOSE_PROJECT_NAME}-web:blue
+    profiles: [blue]
     build:
       context: ./repo
       dockerfile: ../Dockerfile
@@ -46,7 +73,6 @@ services:
     environment:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
-    ports: ["127.0.0.1:3000:3000"]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 768m
     logging: { driver: local }
@@ -62,10 +88,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+      start_interval: 1s
+  web-green:
+    <<: *web
+    image: ${COMPOSE_PROJECT_NAME}-web:green
+    profiles: [green]
 
   # Runs every BullMQ queue: commands, critical, events and terminal output.
   worker:
-    image: matka-worker:local
+    image: ${COMPOSE_PROJECT_NAME}-worker:local
     build: { context: ./repo, dockerfile: apps/worker/Dockerfile }
     restart: unless-stopped
     depends_on:
@@ -114,4 +145,5 @@ services:
       start_period: 5s
 
 volumes:
+  proxy_state:
   redis_data:

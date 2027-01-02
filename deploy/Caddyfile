@@ -1,0 +1,66 @@
+# The door in front of the two copies of Matka. Which copy visitors get is
+# decided for every request: green if the file /state/green exists, otherwise
+# blue. So deploy.sh moves them over without a restart or a lost connection.
+{
+	auto_https off
+	persist_config off
+	grace_period 30s
+	servers {
+		# Only the tunnel on this machine reaches these ports.
+		trusted_proxies static private_ranges
+	}
+}
+
+(copies) {
+	@green file {
+		root /state
+		try_files /green
+	}
+	handle @green {
+		import {args[0]} green
+	}
+	handle {
+		import {args[0]} blue
+	}
+}
+
+(server) {
+	reverse_proxy server-{args[0]}:4000 {
+		lb_try_duration 5s
+		header_down X-Matka-Copy {args[0]}
+	}
+}
+
+(web) {
+	reverse_proxy web-{args[0]}:3000 {
+		lb_try_duration 5s
+		header_down X-Matka-Copy {args[0]}
+	}
+}
+
+# A page that was opened before a deployment asks for that version's files.
+(files) {
+	reverse_proxy web-{args[0]}:3000 {
+		lb_try_duration 5s
+		@gone status 404
+		handle_response @gone {
+			root * /static
+			header X-Content-Type-Options nosniff
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+	}
+}
+
+:4000 {
+	import copies server
+}
+
+:3000 {
+	handle /_next/static/* {
+		import copies files
+	}
+	handle {
+		import copies web
+	}
+}

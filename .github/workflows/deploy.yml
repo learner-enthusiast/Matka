@@ -1,5 +1,8 @@
 name: Deploy
+# release.yml reads the commit from this title.
+run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
 # After the checks of a push to main have passed. Never for a pull request.
+# deploy.sh moves visitors over only when backend and website both work.
 on:
   workflow_run:
     workflows: [Foundation]
