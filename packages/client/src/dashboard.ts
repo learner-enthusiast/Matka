@@ -139,7 +139,7 @@ export function toBuckets(
   }
   for (const { at, kind } of steps) {
     if (!kind) continue;
-    const bucket = result.findLast((candidate) => candidate.at <= at);
+    const bucket = result.filter((candidate) => candidate.at <= at).at(-1);
     if (bucket) bucket[kind]++;
   }
   return result;
@@ -175,7 +175,7 @@ export const toSpeeds = (asks: readonly Ask[]) =>
   }));
 
 export function median(values: readonly number[]): number | null {
-  const sorted = values.toSorted((a, b) => a - b);
+  const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length >> 1;
   const upper = sorted[middle];
   if (upper === undefined) return null;

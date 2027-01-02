@@ -116,27 +116,36 @@ function Device({
           </Text>
         ) : null}
       </View>
-      {device.connected && !device.revokedAt ? (
+      <View className="flex-row flex-wrap gap-3">
+        {device.connected && !device.revokedAt ? (
+          <Button
+            title="New agent"
+            icon={Plus}
+            accessibilityLabel={`New agent on ${device.name}`}
+            onPress={() => {
+              router.push(`/new-agent?machine=${device.id}`);
+            }}
+          />
+        ) : null}
         <Button
-          title="New agent"
-          icon={Plus}
-          accessibilityLabel={`New agent on ${device.name}`}
-          className="self-start"
+          title="Activity"
+          icon={ActivityIcon}
+          accessibilityLabel={`Activity of ${device.name}`}
           onPress={() => {
-            router.push(`/new-agent?machine=${device.id}`);
+            router.push(`/activity/${device.id}`);
           }}
         />
-      ) : null}
-      <Button
-        title="Activity"
-        icon={ActivityIcon}
-        accessibilityLabel={`Activity of ${device.name}`}
-        className="self-start"
-        onPress={() => {
-          router.push(`/activity/${device.id}`);
-        }}
-      />
-      {device.revokedAt ? null : confirming ? (
+        {device.revokedAt || confirming ? null : (
+          <Button
+            title="Revoke"
+            accessibilityLabel={`Revoke ${device.name}`}
+            onPress={() => {
+              setConfirming(true);
+            }}
+          />
+        )}
+      </View>
+      {confirming && !device.revokedAt ? (
         <View className="gap-3">
           <Text className="text-body text-foreground">
             Revoke {device.name}? It loses access immediately and must be paired
@@ -162,16 +171,7 @@ function Device({
           </View>
           <Announce urgent text={error} />
         </View>
-      ) : (
-        <Button
-          title="Revoke"
-          accessibilityLabel={`Revoke ${device.name}`}
-          className="self-start"
-          onPress={() => {
-            setConfirming(true);
-          }}
-        />
-      )}
+      ) : null}
     </Card>
   );
 }
