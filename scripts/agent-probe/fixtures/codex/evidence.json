@@ -344,6 +344,82 @@
       ],
       "hooksRun": [],
       "turn": "completed"
+    },
+    "matkaAnswersQuestion": {
+      "heard": [
+        [
+          {
+            "text": "Which colour do you want?",
+            "multiple": false,
+            "header": "Colour",
+            "options": [
+              {
+                "label": "Red",
+                "description": "Warm"
+              },
+              {
+                "label": "Blue",
+                "description": "Cold"
+              }
+            ]
+          }
+        ]
+      ],
+      "afterwards": "completed",
+      "reachedModel": true,
+      "ownerToldResolved": true
+    },
+    "otherClientAnswersQuestion": {
+      "second": {
+        "params": [
+          {
+            "id": "colour",
+            "header": "Colour",
+            "question": "Which colour do you want?",
+            "isOther": true,
+            "isSecret": false,
+            "options": [
+              {
+                "label": "Red",
+                "description": "Warm"
+              },
+              {
+                "label": "Blue",
+                "description": "Cold"
+              }
+            ]
+          }
+        ],
+        "stillOpen": true,
+        "resolvedForOwner": true,
+        "reachedModel": true,
+        "hooks": ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]
+      },
+      "afterLeaving": {
+        "params": [
+          {
+            "id": "colour",
+            "header": "Colour",
+            "question": "Which colour do you want?",
+            "isOther": true,
+            "isSecret": false,
+            "options": [
+              {
+                "label": "Red",
+                "description": "Warm"
+              },
+              {
+                "label": "Blue",
+                "description": "Cold"
+              }
+            ]
+          }
+        ],
+        "stillOpen": true,
+        "resolvedForOwner": true,
+        "reachedModel": true,
+        "hooks": ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]
+      }
     }
   }
 }

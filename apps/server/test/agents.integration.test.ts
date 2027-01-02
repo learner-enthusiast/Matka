@@ -101,7 +101,7 @@ describe.runIf(await postgresReady())("all agents on one machine", () => {
         if (follows)
           expect(progress?.capabilities).toEqual({
             ...{ permission: true, prompt: true },
-            ...{ question: false, idleMessage: false },
+            ...{ question: true, idleMessage: false },
           });
       }
       // One filter, one agent.

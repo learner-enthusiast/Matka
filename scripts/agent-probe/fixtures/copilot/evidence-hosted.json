@@ -1,6 +1,6 @@
 {
   "agent": "copilot",
-  "version": "GitHub Copilot CLI 1.0.114.",
+  "version": "GitHub Copilot CLI 1.0.129.",
   "real": "agent, CLI, host, daemon, model",
   "simulated": "server",
   "hosted": {
@@ -18,6 +18,46 @@
         "shown": "echo hello > no.txt",
         "ranBefore": false,
         "ranAfter": false,
+        "outcome": "handed_off"
+      },
+      "option": {
+        "shown": [
+          {
+            "text": "Which colour do you want?",
+            "header": "Colour",
+            "options": [
+              {
+                "label": "Red"
+              },
+              {
+                "label": "Blue"
+              }
+            ],
+            "multiple": false
+          }
+        ],
+        "answer": "Blue",
+        "agentSaidIt": true,
+        "outcome": "handed_off"
+      },
+      "ownWords": {
+        "shown": [
+          {
+            "text": "Which colour do you want?",
+            "header": "Colour",
+            "options": [
+              {
+                "label": "Red"
+              },
+              {
+                "label": "Blue"
+              }
+            ],
+            "multiple": false
+          }
+        ],
+        "answer": "Green",
+        "agentSaidIt": true,
         "outcome": "handed_off"
       },
       "resume": {

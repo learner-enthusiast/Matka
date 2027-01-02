@@ -51,6 +51,26 @@ export type CodexThreads = {
     command: NativeCommandId,
     begin: () => boolean,
   ) => Promise<SendResult>;
+  /**
+   * Hears what Codex asks the person in this very session, until `signal`
+   * ends it. The terminal shows the question too, and the first answer counts.
+   * `asked` is told by `gone` that it was answered there. Approvals are left
+   * to the hooks. Returns early if the session cannot be followed.
+   */
+  questions: (
+    threadId: string,
+    asked: (
+      questions: CodexQuestion[],
+      gone: AbortSignal,
+    ) => Promise<readonly string[] | undefined>,
+    signal: AbortSignal,
+  ) => Promise<void>;
+};
+export type CodexQuestion = {
+  text: string;
+  header?: string;
+  options: { label: string; description?: string }[];
+  multiple: false;
 };
 
 /** What the command of the same name does in Codex's own interface. */
@@ -88,6 +108,35 @@ const itemsSchema = z.looseObject({
   ),
   nextCursor: z.string().nullish(),
 });
+const askedSchema = z.looseObject({
+  id: z.union([z.number(), z.string()]),
+  method: z.literal("item/tool/requestUserInput"),
+  params: z.looseObject({
+    threadId: z.string(),
+    questions: z
+      .array(
+        z.looseObject({
+          id: z.string(),
+          header: z.string().optional(),
+          question: z.string(),
+          isSecret: z.boolean().optional(),
+          options: z
+            .array(
+              z.looseObject({
+                label: z.string(),
+                description: z.string().optional(),
+              }),
+            )
+            .nullish(),
+        }),
+      )
+      .min(1),
+  }),
+});
+const resolvedSchema = z.looseObject({
+  method: z.literal("serverRequest/resolved"),
+  params: z.looseObject({ requestId: z.union([z.number(), z.string()]) }),
+});
 const steerSchema = z.looseObject({ turnId: z.string() });
 const turnSchema = z.looseObject({ turn: z.looseObject({ id: z.string() }) });
 
@@ -102,6 +151,9 @@ function controlSocket(env: NodeJS.ProcessEnv) {
 
 type Session = {
   call: (method: string, params: object) => Promise<Record<string, unknown>>;
+  reply: (id: number | string, result: object) => void;
+  /** From here on it lasts until `signal`, and fails if the server leaves. */
+  stay: (signal: AbortSignal) => Promise<void>;
 };
 
 /**
@@ -127,10 +179,14 @@ async function ownSocket(path: string): Promise<string> {
   return target;
 }
 
-/** Runs some calls on a new connection, which never outlives them. */
+/**
+ * Runs some calls on a new connection, which never outlives them. `hear` gets
+ * what the server says by itself.
+ */
 async function connected<T>(
   path: string,
   action: (session: Session) => Promise<T>,
+  hear: (message: object) => void = () => undefined,
 ): Promise<T> {
   const socket = new WebSocket(`ws+unix://${await ownSocket(path)}:/`, {
     perMessageDeflate: false,
@@ -152,13 +208,19 @@ async function connected<T>(
   });
   socket.on("message", (data) => {
     if (!Buffer.isBuffer(data)) return;
-    let message;
+    let content: unknown;
     try {
-      message = responseSchema.safeParse(JSON.parse(data.toString("utf8")));
+      content = JSON.parse(data.toString("utf8"));
     } catch {
       return;
     }
-    // Requests from the server, such as approvals, are for the terminal.
+    if (typeof content !== "object" || content === null) return;
+    // The server counts its own requests, so their IDs can equal ours.
+    if ("method" in content) {
+      hear(content);
+      return;
+    }
+    const message = responseSchema.safeParse(content);
     if (!message.success) return;
     const { id, result } = message.data;
     const settle = waiting.get(id);
@@ -183,7 +245,22 @@ async function connected<T>(
       clientInfo: { name: "matka", title: "Matka", version: "0" },
     });
     socket.send(JSON.stringify({ method: "initialized" }));
-    return await action({ call });
+    return await action({
+      call,
+      reply: (to, result) => {
+        socket.send(JSON.stringify({ id: to, result }));
+      },
+      stay: (signal) => {
+        clearTimeout(timer);
+        const over = new Promise<void>((resolve) => {
+          if (signal.aborted) resolve();
+          signal.addEventListener("abort", () => {
+            resolve();
+          });
+        });
+        return Promise.race([over, failed]);
+      },
+    });
   } finally {
     clearTimeout(timer);
     socket.on("error", () => undefined);
@@ -305,6 +382,66 @@ export function codexThreads(
         return sent && !(error instanceof RefusedError)
           ? "uncertain"
           : "unavailable";
+      }
+    },
+    async questions(threadId, asked, signal) {
+      const open = new Map<number | string, AbortController>();
+      let reply: Session["reply"] | undefined;
+      const hear = (message: object) => {
+        const resolved = resolvedSchema.safeParse(message).data;
+        if (resolved) {
+          open.get(resolved.params.requestId)?.abort();
+          open.delete(resolved.params.requestId);
+          return;
+        }
+        // Everything else that Codex asks is for the terminal.
+        const request = askedSchema.safeParse(message).data;
+        if (!request || request.params.threadId !== threadId) return;
+        const { id, params } = request;
+        // A password belongs in the terminal, and nowhere else.
+        if (open.has(id) || params.questions.some((one) => one.isSecret))
+          return;
+        const gone = new AbortController();
+        open.set(id, gone);
+        void asked(
+          params.questions.map(({ header, question, options }) => ({
+            ...{ text: question, multiple: false },
+            ...(header ? { header } : {}),
+            options: (options ?? []).map(({ label, description }) => ({
+              ...{ label, ...(description ? { description } : {}) },
+            })),
+          })),
+          gone.signal,
+        ).then((answers) => {
+          if (!answers || !open.delete(id)) return;
+          reply?.(id, {
+            answers: Object.fromEntries(
+              params.questions.map((one, index) => [
+                one.id,
+                { answers: [answers[index] ?? ""] },
+              ]),
+            ),
+          });
+        });
+      };
+      try {
+        await connected(
+          path,
+          async (session) => {
+            // Following one that is not loaded would load it.
+            if (!(await statusOf(session, threadId)) || signal.aborted) return;
+            reply = session.reply;
+            await session.call("thread/resume", {
+              ...{ threadId, excludeTurns: true },
+            });
+            await session.stay(signal);
+          },
+          hear,
+        );
+      } catch {
+        // The person still has the question in the terminal.
+      } finally {
+        for (const gone of open.values()) gone.abort();
       }
     },
     async fate(threadId, { id, turnId }) {

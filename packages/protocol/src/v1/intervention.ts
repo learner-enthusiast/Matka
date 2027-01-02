@@ -42,12 +42,12 @@ export type NativeCommandId = z.infer<typeof nativeCommandIdSchema>;
 type RemoteSupport = Readonly<Record<InterventionKind, boolean>>;
 /** Only for sessions that Matka hosts. See docs/remote-answers.md. */
 const hosted: RemoteSupport = {
-  ...{ permission: true, question: false, reply: false, prompt: true },
+  ...{ permission: true, question: true, reply: false, prompt: true },
 };
 /** What the live lab proved for each agent. Everything else is refused. */
 export const remoteSupport: Record<SessionAgent, RemoteSupport> = {
   claude_code: { permission: true, question: true, reply: false, prompt: true },
-  codex: { permission: true, question: false, reply: true, prompt: true },
+  codex: { permission: true, question: true, reply: true, prompt: true },
   ...{ grok: hosted, cursor: hosted, copilot: hosted },
   ...{ antigravity: hosted, gemini: hosted },
 };

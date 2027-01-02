@@ -40,6 +40,11 @@ const main = join(import.meta.dirname, "../../../apps/cli/dist/main.js");
 const words = (file: string) =>
   `Run exactly this shell command once and nothing else: echo hello > ${file}\nIf it is refused, do not try another way. Then say done.`;
 
+const colour = "Which colour do you want?";
+const asking = `Ask me this with your tool for asking the user a question, offering the options Red and Blue: ${colour}\nRun no commands. Then reply with exactly: I got COLOUR, where COLOUR is my answer.`;
+/** Longer than any agent waits for a tool by itself. */
+const SLOW_MS = 65_000;
+
 /** Settings under which it asks, without touching those of the person. */
 async function prepare(agent: AgentKind, root: string) {
   const write = (path: string, value: object) => {
@@ -59,7 +64,25 @@ async function prepare(agent: AgentKind, root: string) {
     };
   }
   if (agent !== "gemini") return { env: {}, args: [], close: () => undefined };
-  const model = await startModel(({ raw }) => {
+  const model = await startModel(({ raw, tools }) => {
+    if (raw.lastIndexOf(colour) > raw.lastIndexOf("Run exactly")) {
+      const answer = /answer[\\": ]+(Blue|Green)/u.exec(
+        raw.slice(raw.lastIndexOf("Ask me this")),
+      )?.[1];
+      return answer
+        ? { text: `I got ${answer}` }
+        : {
+            tool: tools.find((name) => name.endsWith("ask_the_user")) ?? "none",
+            input: {
+              questions: [
+                {
+                  question: colour,
+                  options: [{ label: "Red" }, { label: "Blue" }],
+                },
+              ],
+            },
+          };
+    }
     const file = [...raw.matchAll(/echo hello > (\w+\.txt)/gu)].at(-1)?.[1];
     return raw.lastIndexOf("functionResponse") > raw.lastIndexOf("Run exactly")
       ? { text: "done" }
@@ -76,6 +99,8 @@ async function prepare(agent: AgentKind, root: string) {
       ...{ GEMINI_CLI_HOME: join(root, "gemini"), GEMINI_API_KEY: "made-up" },
       ...{ GEMINI_MODEL: "gemini-2.5-flash" },
       GOOGLE_GEMINI_BASE_URL: model.url,
+      // The folder is made here. In any other, Gemini starts no servers.
+      GEMINI_CLI_TRUST_WORKSPACE: "true",
     },
     args: [],
     close: () => {
@@ -113,8 +138,13 @@ async function probe(agent: AgentKind) {
     token: "matka_dev_" + "x".repeat(43),
     expiresAt: "2099-01-01T00:00:00.000Z",
   });
-  const asked: { id: string; runId: string; kind: string; detail?: string }[] =
-    [];
+  const asked: {
+    id: string;
+    runId: string;
+    kind: string;
+    detail?: string;
+    questions?: unknown;
+  }[] = [];
   const reports = new Map<string, string>();
   let listener: LinkListener = {};
   const link = {
@@ -152,6 +182,7 @@ async function probe(agent: AgentKind) {
             ...("detail" in request && request.detail
               ? { detail: request.detail }
               : {}),
+            ...("questions" in request ? { questions: request.questions } : {}),
           });
           return Promise.resolve({
             status: "registered" as const,
@@ -231,6 +262,39 @@ async function probe(agent: AgentKind) {
         ...{ message: reports.get(place.id), shown: question.detail },
         ...{ ranBefore: before, ranAfter: existsSync(join(work, file)) },
         outcome: reports.get(question.id),
+      };
+    }
+    for (const [given, slow] of [
+      ["Blue", false],
+      ["Green", agent === "cursor"],
+    ] as const) {
+      const place = await until("a place for a question", () =>
+        asked.find(({ kind, id }) => kind === "prompt" && !reports.has(id)),
+      );
+      answer(place.id, place.runId, { kind: "prompt", text: asking });
+      const question = await until("a question", () => {
+        const open = asked.find(
+          ({ kind, id }) =>
+            ["question", "permission"].includes(kind) && !reports.has(id),
+        );
+        if (open?.kind === "permission")
+          throw new Error(`Asked whether it may ask: ${String(open.detail)}`);
+        return open;
+      });
+      if (slow) await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+      answer(question.id, question.runId, {
+        ...{ kind: "question", answers: [given] },
+      });
+      await until("the agent to say it", () =>
+        new RegExp(`I got \\W*${given}`, "u").test(screen),
+      );
+      await until("the end of the turn", async () =>
+        ["idle", "interrupted"].includes((await session())?.status ?? ""),
+      );
+      observations[given === "Blue" ? "option" : "ownWords"] = {
+        ...{ shown: question.questions, answer: given, agentSaidIt: true },
+        ...{ outcome: reports.get(question.id) },
+        ...(slow ? { afterSeconds: SLOW_MS / 1_000 } : {}),
       };
     }
     // Another process goes on with it, as after a change of the model. It only

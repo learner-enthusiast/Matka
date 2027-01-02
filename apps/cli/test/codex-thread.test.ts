@@ -9,7 +9,7 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import { codexThreads } from "../src/remote/codex-thread.ts";
 
@@ -39,11 +39,14 @@ async function server(
     more?: boolean;
   } = {},
 ) {
-  const calls: Call[] = [];
+  const calls: Call[] & { say?: (message: object) => void } = [];
   const http = createServer().listen(path);
   await once(http, "listening");
   const sockets = new WebSocketServer({ server: http });
   sockets.on("connection", (socket) => {
+    calls.say = (message) => {
+      socket.send(JSON.stringify(message));
+    };
     socket.on("message", (data: Buffer) => {
       const call = JSON.parse(data.toString("utf8")) as Call;
       calls.push(call);
@@ -259,4 +262,111 @@ it("runs its own commands by their calls, only while idle", async () => {
     await server(path, options);
     expect(await run()).toBe(result);
   }
+});
+
+describe("questions of Codex", () => {
+  const question = (id: number, more: object = {}) => ({
+    ...{ id, method: "item/tool/requestUserInput" },
+    params: {
+      ...{ threadId: THREAD, turnId: "t", itemId: "i" },
+      questions: [
+        {
+          ...{ id: "colour", header: "Colour", question: "Which?" },
+          ...{ isOther: true, isSecret: false },
+          options: [{ label: "Red", description: "Warm" }, { label: "Blue" }],
+          ...more,
+        },
+      ],
+    },
+  });
+  const follow = async (options: Parameters<typeof server>[1] = {}) => {
+    const calls = await server(linked(), { status: "active", ...options });
+    const heard: { questions: unknown; gone: AbortSignal }[] = [];
+    const answers: ((given: string[] | undefined) => void)[] = [];
+    const over = new AbortController();
+    const followed = threads().questions(
+      THREAD,
+      (questions, gone) => {
+        heard.push({ questions, gone });
+        return new Promise((resolve) => answers.push(resolve));
+      },
+      over.signal,
+    );
+    const replies = () =>
+      calls.filter((call) => !("method" in call) && "result" in call);
+    return { calls, heard, answers, over, followed, replies };
+  };
+  const ready = (calls: Call[]) =>
+    vi.waitFor(() => {
+      expect(calls.at(-1)).toMatchObject({
+        method: "thread/resume",
+        params: { threadId: THREAD, excludeTurns: true },
+      });
+    });
+
+  it("are heard and answered, while approvals are left alone", async () => {
+    const { calls, heard, answers, over, followed, replies } = await follow();
+    await ready(calls);
+    // Its number equals one of ours.
+    calls.say?.({
+      ...{ id: 1, method: "item/commandExecution/requestApproval" },
+      params: { threadId: THREAD },
+    });
+    calls.say?.(question(2));
+    await vi.waitFor(() => {
+      expect(heard).toHaveLength(1);
+    });
+    expect(heard[0]?.questions).toEqual([
+      {
+        ...{ text: "Which?", header: "Colour", multiple: false },
+        options: [{ label: "Red", description: "Warm" }, { label: "Blue" }],
+      },
+    ]);
+    answers[0]?.(["Blue"]);
+    await vi.waitFor(() => {
+      expect(replies()).toEqual([
+        { id: 2, result: { answers: { colour: { answers: ["Blue"] } } } },
+      ]);
+    });
+    over.abort();
+    await followed;
+    expect(replies()).toHaveLength(1);
+  });
+  it("that were answered in the terminal are not answered again", async () => {
+    const { calls, heard, answers, over, followed, replies } = await follow();
+    await ready(calls);
+    calls.say?.(question(0));
+    await vi.waitFor(() => {
+      expect(heard).toHaveLength(1);
+    });
+    calls.say?.({
+      method: "serverRequest/resolved",
+      params: { threadId: THREAD, requestId: 0 },
+    });
+    await vi.waitFor(() => {
+      expect(heard[0]?.gone.aborted).toBe(true);
+    });
+    answers[0]?.(["Blue"]);
+    over.abort();
+    await followed;
+    expect(replies()).toEqual([]);
+  });
+  it("for a secret stay in the terminal", async () => {
+    const { calls, heard, over, followed } = await follow();
+    await ready(calls);
+    calls.say?.(question(1, { isSecret: true }));
+    calls.say?.(question(2));
+    await vi.waitFor(() => {
+      expect(heard).toHaveLength(1);
+    });
+    over.abort();
+    await followed;
+    // Nobody waits for an answer that can no longer be given.
+    expect(heard[0]?.gone.aborted).toBe(true);
+  });
+  it("never load a session that is not open", async () => {
+    const { calls, followed } = await follow({ loaded: [] });
+    await followed;
+    expect(calls.map(({ method }) => method)).not.toContain("thread/resume");
+  });
 });

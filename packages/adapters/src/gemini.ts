@@ -19,7 +19,7 @@ export const gemini: Adapter = {
       ...{
         args: (effort) => [...effort, "--acp"],
         resumes: "all",
-        titleIsCommand: true,
+        ...{ titleIsCommand: true, needsAskTool: true },
       },
       untold: "Gemini does not say in which folder of the project.",
     },
@@ -76,6 +76,7 @@ export const gemini: Adapter = {
     "Gemini does not say when you change to another session with /resume inside it. Use matka-cli resume instead.",
     "A permission that you refuse is not reported, so the session seems to wait until its next prompt.",
     "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run gemini --answers.",
+    "A hosted Gemini can ask questions only in a folder that you trusted in Gemini itself.",
   ],
   ...hostedOnly,
   controlReply: (reason) => JSON.stringify({ decision: "deny", reason }),

@@ -278,9 +278,9 @@ describe.runIf(ready)("remote answers with PostgreSQL", () => {
     expect(await needed()).toBe(0);
     expect((await machine.register(codex)).http).toBe(200);
     expect(await needed()).toBe(1);
-    expect(
-      await refusal(machine.register(codex, { request: question })),
-    ).toEqual([409, "conflict"]);
+    expect((await machine.register(codex, { request: question })).http).toBe(
+      200,
+    );
     await machine.end(runId);
     expect(await refusal(machine.register(runId))).toEqual([409, "run_closed"]);
     await machine.remote(false);

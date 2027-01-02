@@ -133,6 +133,8 @@ export type Launch = {
     resumes: "all" | "hosted";
     /** Tells a command only as the title of its question, which is complete. */
     titleIsCommand?: true;
+    /** It has no way to ask a question when it is hosted, so it is given one. */
+    needsAskTool?: true;
     /** What its questions leave out, for the person who answers. */
     untold?: string;
   };

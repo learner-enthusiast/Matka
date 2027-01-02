@@ -37,7 +37,12 @@ import type { Sharing } from "../sync/sharing.ts";
 import type { DaemonApi } from "../link/api.ts";
 import type { DeviceLink } from "../link/connection.ts";
 import { accountKey } from "../sync/account.ts";
-import { codexThreads, type CodexThreads } from "./codex-thread.ts";
+import { requestOf, restore } from "../host/questions.ts";
+import {
+  codexThreads,
+  type CodexQuestion,
+  type CodexThreads,
+} from "./codex-thread.ts";
 import { Journal, journalPath } from "./journal.ts";
 
 export type RemoteOptions = {
@@ -107,6 +112,8 @@ type Grant = {
   commands: boolean;
   offeredAt: number;
   passing: boolean;
+  /** Ends what follows the questions of a Codex turn. */
+  following?: AbortController | undefined;
   /** Something happened in the session, so it may take a message now. */
   wake: () => void;
 };
@@ -143,6 +150,12 @@ const connectionOf = (
 const canRun = (agent: AgentKind) => remoteCommands[agent].length > 0;
 const isOffer = (kind: InterventionRequest["kind"]) =>
   kind === "reply" || kind === "prompt";
+
+/** Nothing is asked from here on until the next turn. */
+const turnEnds = new Set<string>([
+  ...["turn.completed", "turn.failed", "turn.interrupted"],
+  ...["session.started", "session.ended"],
+]);
 
 const endReasons: Record<RunEnd, CancelReason> = {
   session_ended: "session_ended",
@@ -232,6 +245,8 @@ export class RemoteAnswers {
       const { runId, event: body } = event;
       const grant = this.grants.get(runId);
       if (!grant) return;
+      if (turnEnds.has(body.type)) grant.following?.abort();
+      else this.follow(grant);
       for (const { id, reason } of this.book.settledBy(runId, body, toolKey))
         this.settle(id, reason);
       if (grant.prompts) {
@@ -331,6 +346,8 @@ export class RemoteAnswers {
       this.release();
     }
     const session = this.view(registry, selector);
+    if (session.status !== "idle" && session.status !== "interrupted")
+      this.follow(grant);
     if (prompts) this.offerPrompt(grant);
     else if (session.status === "idle" || session.status === "interrupted")
       void this.offerReply(grant);
@@ -382,7 +399,9 @@ export class RemoteAnswers {
 
   /** Withdraws consent for one run. Nothing of it is delivered from here on. */
   revoke(tracked: string, reason: CancelReason): boolean {
+    const grant = this.grants.get(tracked);
     if (!this.grants.delete(tracked)) return false;
+    grant?.following?.abort();
     for (const { id } of this.book.of(tracked)) this.settle(id, reason);
     this.release();
     return true;
@@ -425,6 +444,7 @@ export class RemoteAnswers {
     }
   }
   private revoked() {
+    this.unfollow();
     this.grants.clear();
     for (const id of [...this.questions.keys()])
       this.settle(id, "access_revoked");
@@ -493,6 +513,67 @@ export class RemoteAnswers {
       this.settle(id, "timed_out");
     });
     return question;
+  }
+
+  private unfollow() {
+    for (const { following } of this.grants.values()) following?.abort();
+  }
+  /**
+   * Codex has no hook for its questions. It asks everybody who follows the
+   * session, so Matka does that while a turn runs, and not a moment longer.
+   */
+  private follow(grant: Grant) {
+    if (
+      grant.agent !== "codex" ||
+      // One that is ending belongs to the turn before.
+      grant.following?.signal.aborted === false ||
+      this.stopping.signal.aborted
+    )
+      return;
+    const following = new AbortController();
+    grant.following = following;
+    void this.codex
+      .questions(
+        grant.sessionId,
+        (questions, gone) => this.codexAsks(grant, questions, gone),
+        following.signal,
+      )
+      .catch(() => undefined)
+      .finally(() => {
+        if (grant.following === following) grant.following = undefined;
+      });
+  }
+  private async codexAsks(
+    grant: Grant,
+    questions: CodexQuestion[],
+    gone: AbortSignal,
+  ): Promise<string[] | undefined> {
+    const request = requestOf(questions);
+    if (!request || this.grants.get(grant.tracked) !== grant) return undefined;
+    let question: Question | undefined;
+    try {
+      question = this.open(grant, request, REPLY_MS);
+    } catch {
+      // It stays in the terminal.
+    }
+    if (!question) return undefined;
+    const { id, answered } = question;
+    question.claimed = true;
+    const stop = () => {
+      // Has no effect once an answer is on its way.
+      this.settle(id, "answered_locally");
+    };
+    gone.addEventListener("abort", stop);
+    if (gone.aborted) stop();
+    const decision = await answered;
+    gone.removeEventListener("abort", stop);
+    if (decision?.kind !== "question") return undefined;
+    this.finish(id, { outcome: gone.aborted ? "uncertain" : "handed_off" });
+    if (gone.aborted) return undefined;
+    return decision.answers.map((text, index) => {
+      const item = questions[index];
+      return item ? restore(item, request.questions[index], text) : text;
+    });
   }
 
   /**
@@ -1039,6 +1120,7 @@ export class RemoteAnswers {
   async stop(flushMs: number) {
     this.stopping.abort();
     clearInterval(this.tending);
+    this.unfollow();
     this.grants.clear();
     for (const id of [...this.questions.keys()])
       this.settle(id, "daemon_stopped");
