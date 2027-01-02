@@ -16,6 +16,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { cn } from "cn";
+import { FillingIcon } from "./Characters";
 import { label, muted } from "./look";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -56,13 +57,7 @@ export function Button({
       )}
       {...props}
     >
-      {pending && (
-        <LoaderCircleIcon
-          aria-hidden
-          data-icon="inline-start"
-          className="animate-spin"
-        />
-      )}
+      {pending && <FillingIcon data-icon="inline-start" />}
       {children}
     </button>
   );

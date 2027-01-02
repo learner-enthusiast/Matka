@@ -3,10 +3,13 @@ import { CheckIcon, DownloadIcon, MinusIcon } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { INSTALL, SETUP_PROMPT } from "@/lib/site";
+import { Napping } from "./Characters";
 import { Commands, Copy, TwoWays } from "./Copy";
 import { Features } from "./home/Features";
 import { Frame } from "./home/Frame";
 import { Levels } from "./home/Levels";
+import { Motion } from "./home/Motion";
+import { Words } from "./home/Words";
 import { Start } from "./home/Login";
 import { Stage } from "./home/Stage";
 import { textLink } from "./look";
@@ -83,9 +86,13 @@ const lead = "mt-5 max-w-[58ch] text-lg leading-7 text-muted-foreground";
 
 function SectionHead({ title, text }: { title: string; text: string }) {
   return (
-    <div className="flex flex-col items-center text-center">
-      <h2 className={cn(heading, "max-w-[20ch]")}>{title}</h2>
-      <p className={cn(lead, "text-balance")}>{text}</p>
+    <div data-head className="flex flex-col items-center text-center">
+      <h2 className={cn(heading, "max-w-[20ch]")}>
+        <Words text={title} />
+      </h2>
+      <p data-lead className={cn(lead, "text-balance")}>
+        {text}
+      </p>
     </div>
   );
 }
@@ -98,6 +105,7 @@ const Supported = ({ yes, name }: { yes: boolean; name: string }) => (
     {yes ? (
       <CheckIcon
         aria-hidden="true"
+        data-pop
         strokeWidth={3}
         className="size-5 shrink-0 text-reply md:mx-auto"
       />
@@ -117,216 +125,272 @@ const Supported = ({ yes, name }: { yes: boolean; name: string }) => (
 export default function Page() {
   return (
     <Frame>
-      <section className="overflow-hidden bg-background">
-        <div className="shell flex flex-col items-center pt-14 text-center sm:pt-20">
-          <h1 className="wide max-w-[22ch] text-[2.5rem] leading-[1.02] font-extrabold sm:text-6xl lg:text-[4.25rem]">
-            Answer your coding agents from anywhere
-          </h1>
-          <p className="mt-6 max-w-[54ch] text-lg text-balance leading-7 text-muted-foreground sm:text-xl sm:leading-8">
-            Coding agents stop and wait for you. Matka brings their questions to
-            your browser and phone, and takes your answer back to the terminal.
-          </p>
-          <div className="mt-8 flex w-full max-w-md flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
-            <Start size="lg" />
-            <Copy
-              text={SETUP_PROMPT}
-              label="Copy setup prompt for your agent"
-              variant="outline"
-              size="lg"
-            />
-          </div>
-          <div className="mt-5 w-full max-w-md text-left sm:max-w-sm">
-            <Commands text={INSTALL} />
-          </div>
-        </div>
-        <div className="shell mt-12 pb-20 sm:pb-24">
-          <Stage />
-        </div>
-      </section>
-
-      <section id="features" className="scroll-mt-16 border-t border-border">
-        <div className={section}>
-          <SectionHead
-            title="Leave the desk while your agents work"
-            text="Follow them, unblock them and give them new work, without going back to the terminal they run in."
-          />
-          <Features />
-        </div>
-      </section>
-
-      <section
-        id="setup"
-        className="scroll-mt-16 border-y border-border bg-well"
-      >
-        <div className={cn(section, "grid items-start gap-12 lg:grid-cols-12")}>
-          <div className="lg:sticky lg:top-28 lg:col-span-5">
-            <h2 className={heading}>Your agent can set it up</h2>
-            <p className={lead}>
-              Paste one prompt and approve the machine in your browser. Or run
-              the four commands yourself.
+      <Motion>
+        <section className="overflow-hidden bg-background">
+          <div className="hero shell flex flex-col items-center pt-14 text-center sm:pt-20">
+            <h1 className="wide max-w-[22ch] text-[2.5rem] leading-[1.02] font-extrabold sm:text-6xl lg:text-[4.25rem]">
+              <Words text="Answer your coding agents from anywhere" />
+            </h1>
+            <p className="mt-6 max-w-[54ch] text-lg text-balance leading-7 text-muted-foreground sm:text-xl sm:leading-8">
+              Coding agents stop and wait for you. Matka brings their questions
+              to your browser and phone, and takes your answer back to the
+              terminal.
             </p>
-            <Link
-              href="/docs/setup"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "mt-8",
-              )}
+            <div className="mt-8 flex w-full max-w-md flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
+              <Start size="lg" />
+              <Copy
+                text={SETUP_PROMPT}
+                label="Copy setup prompt for your agent"
+                variant="outline"
+                size="lg"
+              />
+            </div>
+            <div className="mt-5 w-full max-w-md text-left sm:max-w-sm">
+              <Commands text={INSTALL} />
+            </div>
+          </div>
+          <div className="hero-stage shell mt-12 pb-20 sm:pb-24">
+            <Stage />
+          </div>
+        </section>
+
+        <div
+          aria-hidden
+          className="wide overflow-hidden border-t border-border py-8 text-[3.25rem] leading-none whitespace-nowrap text-strong/80 select-none sm:py-12 sm:text-[6rem]"
+        >
+          {[false, true].map((back) => (
+            <p
+              key={String(back)}
+              data-back={back || undefined}
+              className="names w-max py-1"
             >
-              Read the setup guide
-            </Link>
-          </div>
-          <div className="min-w-0 lg:col-span-7">
-            <TwoWays prompt={SETUP_PROMPT} commands={commands} />
-          </div>
-        </div>
-      </section>
-
-      <section id="privacy" className={section}>
-        <SectionHead
-          title="You choose how far each session goes"
-          text="Every session starts untracked. You turn on each step yourself, for one session at a time."
-        />
-        <Levels />
-        <p className="mt-12 md:text-center">
-          <Link href="/docs/privacy" className={textLink}>
-            See exactly what is sent
-          </Link>
-        </p>
-      </section>
-
-      <section id="agents" className="scroll-mt-16 border-t border-border">
-        <div className={section}>
-          <SectionHead
-            title="Works with the agents you run"
-            text="All seven can be followed, and started from elsewhere. What you can answer from elsewhere depends on the agent."
-          />
-          <table
-            role="table"
-            className="mx-auto mt-14 block w-full max-w-4xl text-left md:table"
-          >
-            <thead role="rowgroup" className="max-md:sr-only">
-              <tr role="row" className="border-b border-strong">
-                {["Agent", ...abilities].map((name) => (
-                  <th
-                    key={name}
-                    role="columnheader"
-                    scope="col"
-                    className="px-4 py-3 font-semibold not-first:w-44 not-first:text-center first:pl-0"
-                  >
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {agents.map(({ title, note, rows }) => (
-              <tbody
-                key={title}
-                role="rowgroup"
-                className="block md:table-row-group"
-              >
-                <tr role="row" className="block md:table-row">
-                  <th
-                    role="rowheader"
-                    scope="rowgroup"
-                    colSpan={4}
-                    className="block pt-10 pb-4 font-normal md:table-cell"
-                  >
-                    <span className="wide block text-xl">{title}</span>
-                    <span className="mt-1 block leading-6 text-muted-foreground">
-                      {note}
+              {[0, 1].map((copy) =>
+                agents
+                  .flatMap(({ rows }) => rows.map(([name]) => name))
+                  .toSorted((a, b) => (back ? b.localeCompare(a) : 0))
+                  .map((name, index) => (
+                    <span
+                      key={name + String(copy)}
+                      className={cn(
+                        "mr-[0.6em]",
+                        (index + copy + Number(back) * 2) % 4 === 0 &&
+                          "text-ask",
+                      )}
+                    >
+                      {name}
                     </span>
-                  </th>
-                </tr>
-                {rows.map(([name, can]) => (
-                  <tr
-                    key={name}
-                    role="row"
-                    className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-border py-4 md:table-row md:py-0"
-                  >
+                  )),
+              )}
+            </p>
+          ))}
+        </div>
+
+        <section id="features" className="scroll-mt-16 border-t border-border">
+          <div className={section}>
+            <SectionHead
+              title="Leave the desk while your agents work"
+              text="Follow them, unblock them and give them new work, without going back to the terminal they run in."
+            />
+            <Features />
+          </div>
+        </section>
+
+        <section
+          id="setup"
+          className="scroll-mt-16 border-y border-border bg-well"
+        >
+          <div
+            className={cn(section, "grid items-start gap-12 lg:grid-cols-12")}
+          >
+            <div data-head className="lg:sticky lg:top-28 lg:col-span-5">
+              <h2 className={heading}>
+                <Words text="Your agent can set it up" />
+              </h2>
+              <p data-lead className={lead}>
+                Paste one prompt and approve the machine in your browser. Or run
+                the four commands yourself.
+              </p>
+              <Link
+                href="/docs/setup"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "mt-8",
+                )}
+              >
+                Read the setup guide
+              </Link>
+            </div>
+            <div data-rows className="min-w-0 lg:col-span-7">
+              <div data-row>
+                <TwoWays prompt={SETUP_PROMPT} commands={commands} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="privacy" className={section}>
+          <SectionHead
+            title="You choose how far each session goes"
+            text="Every session starts untracked. You turn on each step yourself, for one session at a time."
+          />
+          <Levels />
+          <p className="mt-12 md:text-center">
+            <Link href="/docs/privacy" className={textLink}>
+              See exactly what is sent
+            </Link>
+          </p>
+        </section>
+
+        <section id="agents" className="scroll-mt-16 border-t border-border">
+          <div className={section}>
+            <SectionHead
+              title="Works with the agents you run"
+              text="All seven can be followed, and started from elsewhere. What you can answer from elsewhere depends on the agent."
+            />
+            <table
+              data-rows
+              role="table"
+              className="mx-auto mt-14 block w-full max-w-4xl text-left md:table"
+            >
+              <thead role="rowgroup" className="max-md:sr-only">
+                <tr role="row" className="border-b border-strong">
+                  {["Agent", ...abilities].map((name) => (
                     <th
-                      role="rowheader"
-                      scope="row"
-                      translate="no"
-                      className="w-full text-lg font-semibold md:w-auto md:py-3.5"
+                      key={name}
+                      role="columnheader"
+                      scope="col"
+                      className="px-4 py-3 font-semibold not-first:w-44 not-first:text-center first:pl-0"
                     >
                       {name}
                     </th>
-                    {can.map((yes, index) => (
-                      <Supported
-                        key={index}
-                        yes={yes}
-                        name={abilities[index] ?? ""}
-                      />
-                    ))}
+                  ))}
+                </tr>
+              </thead>
+              {agents.map(({ title, note, rows }) => (
+                <tbody
+                  key={title}
+                  role="rowgroup"
+                  className="block md:table-row-group"
+                >
+                  <tr role="row" className="block md:table-row">
+                    <th
+                      role="rowheader"
+                      scope="rowgroup"
+                      colSpan={4}
+                      className="block pt-10 pb-4 font-normal md:table-cell"
+                    >
+                      <span className="wide block text-xl">{title}</span>
+                      <span className="mt-1 block leading-6 text-muted-foreground">
+                        {note}
+                      </span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-          <p className="mx-auto mt-8 max-w-4xl leading-6 text-muted-foreground">
-            Tested on Linux only so far.{" "}
-            <Link href="/docs/agents" className={textLink}>
-              What to know about each agent
-            </Link>
-          </p>
-        </div>
-      </section>
+                  {rows.map(([name, can]) => (
+                    <tr
+                      key={name}
+                      data-row
+                      role="row"
+                      className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-border py-4 md:table-row md:py-0"
+                    >
+                      <th
+                        role="rowheader"
+                        scope="row"
+                        translate="no"
+                        className="w-full text-lg font-semibold md:w-auto md:py-3.5"
+                      >
+                        {name}
+                      </th>
+                      {can.map((yes, index) => (
+                        <Supported
+                          key={index}
+                          yes={yes}
+                          name={abilities[index] ?? ""}
+                        />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+            <p className="mx-auto mt-8 max-w-4xl leading-6 text-muted-foreground">
+              Tested on Linux only so far.{" "}
+              <Link href="/docs/agents" className={textLink}>
+                What to know about each agent
+              </Link>
+            </p>
+          </div>
+        </section>
 
-      <section id="questions" className="border-t border-border">
-        <div className={cn(section, "max-w-4xl")}>
-          <h2 className={cn(heading, "text-center")}>Before you install it</h2>
-          <div className="mt-12 border-b border-border">
-            {questions.map(([question, answer]) => (
-              <details
-                key={question}
-                name="questions"
-                className="more more-end border-t border-border"
+        <section id="questions" className="border-t border-border">
+          <div className={cn(section, "max-w-4xl")}>
+            <div data-head>
+              <h2 className={cn(heading, "text-center")}>
+                <Words text="Before you install it" />
+              </h2>
+            </div>
+            <div data-rows className="mt-12 border-b border-border">
+              {questions.map(([question, answer]) => (
+                <details
+                  key={question}
+                  data-row
+                  name="questions"
+                  className="more more-end border-t border-border"
+                >
+                  <summary className="min-h-16 py-4 text-lg font-semibold hover:text-ask">
+                    {question}
+                  </summary>
+                  <p className="max-w-[68ch] pb-6 text-lg leading-7 text-muted-foreground">
+                    {answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="relative bg-ask text-background selection:bg-background selection:text-ask">
+          <div className="climbs absolute right-[8%] bottom-[calc(100%-5px)] w-28 overflow-hidden sm:w-40">
+            <Napping className="w-full" />
+          </div>
+          <div aria-hidden className="band drifts" />
+          <div
+            data-head
+            className="shell flex flex-col items-center py-16 text-center sm:py-24"
+          >
+            <h2 className={cn(heading, "max-w-[18ch]")}>
+              <Words text="Stop waiting next to a terminal" />
+            </h2>
+            <p
+              data-lead
+              className="mt-5 max-w-[48ch] text-lg leading-7 font-medium"
+            >
+              Install the command line where your agents run, and the Android
+              app on your phone.
+            </p>
+            <div data-lead className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/docs/install"
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "bg-background text-foreground hover:bg-well focus-visible:outline-background active:bg-well",
+                )}
               >
-                <summary className="min-h-16 py-4 text-lg font-semibold hover:text-ask">
-                  {question}
-                </summary>
-                <p className="max-w-[68ch] pb-6 text-lg leading-7 text-muted-foreground">
-                  {answer}
-                </p>
-              </details>
-            ))}
+                Install Matka
+              </Link>
+              <Link
+                href="/downloads"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "border-2 border-background text-background hover:bg-background hover:text-foreground focus-visible:outline-background",
+                )}
+              >
+                <DownloadIcon data-icon="inline-start" aria-hidden />
+                Get the phone app
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <section className="bg-ask text-background selection:bg-background selection:text-ask">
-        <div aria-hidden className="band" />
-        <div className="shell flex flex-col items-center py-16 text-center sm:py-24">
-          <h2 className={cn(heading, "max-w-[18ch]")}>
-            Stop waiting next to a terminal
-          </h2>
-          <p className="mt-5 max-w-[48ch] text-lg leading-7 font-medium">
-            Install the command line where your agents run, and the Android app
-            on your phone.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link
-              href="/docs/install"
-              className={cn(
-                buttonVariants({ size: "lg" }),
-                "bg-background text-foreground hover:bg-well focus-visible:outline-background active:bg-well",
-              )}
-            >
-              Install Matka
-            </Link>
-            <Link
-              href="/downloads"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "border-2 border-background text-background hover:bg-background hover:text-foreground focus-visible:outline-background",
-              )}
-            >
-              <DownloadIcon data-icon="inline-start" aria-hidden />
-              Get the phone app
-            </Link>
-          </div>
-        </div>
-      </section>
+        </section>
+      </Motion>
     </Frame>
   );
 }

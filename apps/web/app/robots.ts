@@ -5,7 +5,7 @@ import {
   DEVICES_PATH,
   SESSIONS_PATH,
 } from "@matka/protocol";
-import { SITE } from "@/lib/site";
+import { DASHBOARD_PATH, SITE } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
       // They only show something to those who are signed in.
       disallow: [
         ...[SESSIONS_PATH, ACTIVITY_PATH, AGENTS_PATH, DEVICES_PATH],
-        ...["/device/", "/sign-in", "/sign-up"],
+        ...[DASHBOARD_PATH, "/device/", "/sign-in", "/sign-up"],
       ],
     },
     sitemap: `${SITE}/sitemap.xml`,

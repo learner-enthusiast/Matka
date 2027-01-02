@@ -1,5 +1,5 @@
-import { PageLoading } from "@/app/Skeletons";
+import { Loading } from "@/app/Loading";
 
-export default function Loading() {
-  return <PageLoading shape="session" />;
+export default function PageLoading() {
+  return <Loading page />;
 }

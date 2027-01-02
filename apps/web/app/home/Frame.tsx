@@ -9,7 +9,7 @@ import {
 } from "@matka/protocol";
 import { Brand, SkipLink } from "../Brand";
 import Health from "../Health";
-import { REPOSITORY } from "../../lib/site";
+import { DASHBOARD_PATH, REPOSITORY } from "../../lib/site";
 import { Search } from "../docs/Search";
 import { AccountActions } from "./Login";
 import { Menu } from "./Menu";
@@ -34,6 +34,7 @@ const columns = [
   {
     title: "Your account",
     links: [
+      [DASHBOARD_PATH, "Dashboard"],
       [SESSIONS_PATH, "Sessions"],
       [ACTIVITY_PATH, "Activity"],
       [DEVICES_PATH, "Devices"],

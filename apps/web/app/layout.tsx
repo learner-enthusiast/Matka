@@ -12,25 +12,25 @@ const theme = { ...dark, cssLayerName: "clerk" };
 // The same grounds and colors as in style.css.
 const variables = {
   colorPrimary: "#ffb524",
-  colorPrimaryForeground: "#0d1842",
-  colorBackground: "#152356",
+  colorPrimaryForeground: "#121214",
+  colorBackground: "#1b1b1e",
   colorForeground: "#fbf8f0",
-  colorMuted: "#1e2e6b",
-  colorMutedForeground: "#b9c5ee",
-  colorInput: "#1e2e6b",
+  colorMuted: "#27272b",
+  colorMutedForeground: "#b8b8bf",
+  colorInput: "#27272b",
   colorInputForeground: "#fbf8f0",
   colorNeutral: "#fbf8f0",
-  colorBorder: "#7488cf",
+  colorBorder: "#85858f",
   colorRing: "#fbf8f0",
   colorDanger: "#ff8f7d",
   colorSuccess: "#45e0b8",
-  colorModalBackdrop: "#060e2b",
+  colorModalBackdrop: "#0a0a0b",
   fontFamily: "var(--font-sans)",
   fontSize: "1rem",
   borderRadius: "0.625rem",
 };
 
-export const viewport = { colorScheme: "dark", themeColor: "#0d1842" };
+export const viewport = { colorScheme: "dark", themeColor: "#121214" };
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: "Matka", template: "%s · Matka" },

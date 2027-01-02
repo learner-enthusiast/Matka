@@ -20,8 +20,8 @@ import {
 } from "@matka/client";
 import { LiveStatus, useResource } from "../Live";
 import { NothingYet } from "../NothingYet";
-import { RowsSkeleton } from "../Skeletons";
-import { muted, textLink } from "../look";
+import { Loading } from "../Loading";
+import { textLink } from "../look";
 import { More, PageHead, Problem, Select } from "../ui";
 import { WithApi } from "../WithApi";
 import type { View } from "./view";
@@ -69,7 +69,7 @@ export function ActivityView({ api, start }: { api: Api; start: View }) {
     ({ type }) => type === "devices",
   );
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <PageHead
         title="Activity"
         lead={
@@ -137,14 +137,7 @@ function Events({ api, machine }: { api: Api; machine: string }) {
   return (
     <>
       <Problem text={error} retry={refresh} />
-      {!data && !error && (
-        <>
-          <p role="status" className={"mt-6 mb-3 " + muted}>
-            Loading events…
-          </p>
-          <RowsSkeleton rows={6} />
-        </>
-      )}
+      {!data && !error && <Loading>Loading events…</Loading>}
       {data?.items.length === 0 && (
         <NothingYet>
           No events yet. They appear once a session is shared.
@@ -223,14 +216,7 @@ function Questions({ api }: { api: Api }) {
   return (
     <>
       <Problem text={error} retry={refresh} />
-      {!data && !error && (
-        <>
-          <p role="status" className={"mt-6 mb-3 " + muted}>
-            Loading activity…
-          </p>
-          <RowsSkeleton rows={6} />
-        </>
-      )}
+      {!data && !error && <Loading>Loading activity…</Loading>}
       {data?.items.length === 0 && (
         <NothingYet>
           Nothing yet. Questions appear here once a session has remote answers

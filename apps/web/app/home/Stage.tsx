@@ -76,6 +76,37 @@ export function Stage() {
               stagger: 0.4,
             });
           squash(play, "0.1");
+          if (answer === "approved")
+            find(".spark").forEach((spark) => {
+              const far = gsap.utils.random(-260, 260);
+              const time = gsap.utils.random(0.9, 1.5);
+              play
+                .set(spark, { autoAlpha: 1, x: 0, y: 40 }, 0.15)
+                .to(
+                  spark,
+                  {
+                    ...{ x: far, rotate: far * 2, ease: "none" },
+                    duration: time,
+                  },
+                  0.15,
+                )
+                .to(
+                  spark,
+                  {
+                    y: gsap.utils.random(-190, -60),
+                    ...{ duration: time * 0.45, ease: "power2.out" },
+                  },
+                  0.15,
+                )
+                .to(
+                  spark,
+                  {
+                    ...{ y: 170, duration: time * 0.55, ease: "power2.in" },
+                    autoAlpha: 0,
+                  },
+                  0.15 + time * 0.45,
+                );
+            });
           return;
         }
         gsap.set(card, { animation: "none" });
@@ -117,7 +148,10 @@ export function Stage() {
       ref={scene}
       className="relative grid items-end gap-6 lg:grid-cols-[1fr_minmax(0,34rem)_1fr] lg:gap-0"
     >
-      <div className="relative z-10 rounded-panel border border-border bg-well p-5 font-mono text-[0.875rem] leading-6 sm:min-h-64 lg:mb-20 lg:-mr-3 lg:self-end">
+      <div
+        data-depth="-70"
+        className="relative z-10 rounded-panel border border-border bg-well p-5 font-mono text-[0.875rem] leading-6 sm:min-h-64 lg:mb-20 lg:-mr-3 lg:self-end"
+      >
         <p className="mb-3 font-sans text-caption text-muted-foreground">
           In the terminal on your laptop
         </p>
@@ -155,6 +189,18 @@ export function Stage() {
           )}
         >
           {answer ?? "db:migrate?"}
+        </span>
+        {/* What splashes out of the pot after an approval. */}
+        <span aria-hidden="true" className="absolute top-0 left-1/2">
+          {Array.from({ length: 22 }, (_, index) => (
+            <span
+              key={index}
+              className={cn(
+                "spark invisible absolute size-3 rounded-[60%_0_60%_60%]",
+                ["bg-reply", "bg-ask", "bg-foreground"][index % 3],
+              )}
+            />
+          ))}
         </span>
         <div className="vessel relative">
           <PotArt className="h-auto w-full" />
@@ -213,7 +259,10 @@ export function Stage() {
         </div>
       </div>
 
-      <div className="relative z-10 hidden rounded-panel border border-border bg-card p-5 lg:mb-20 lg:-ml-3 lg:block">
+      <div
+        data-depth="-120"
+        className="relative z-10 hidden rounded-panel border border-border bg-card p-5 lg:mb-20 lg:-ml-3 lg:block"
+      >
         <p className="text-caption text-muted-foreground">
           In your browser and on your phone
         </p>

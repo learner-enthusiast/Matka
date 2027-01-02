@@ -5,7 +5,7 @@ import type { InterventionView } from "@matka/protocol";
 import { SOON_MS, type Api } from "@matka/client";
 import { Intervention, useAnswered } from "./Intervention";
 import { useResource } from "./Live";
-import { PotSkeleton } from "./Skeletons";
+import { Hopping } from "./Characters";
 import { muted } from "./look";
 import { Problem } from "./ui";
 
@@ -113,11 +113,7 @@ export function OpenQuestions({
             ? `${String(count)} ${count === 1 ? "question is" : "questions are"} waiting.`
             : "Nothing is waiting for you.")}
       </p>
-      {!data && !error && (
-        <div className="mt-4 lg:w-1/2">
-          <PotSkeleton />
-        </div>
-      )}
+      {!data && !error && <Hopping className="soon mt-5 w-32" />}
       {!quiet && <Problem text={error} retry={refresh} />}
       {answered.map(
         ({ id, state }) =>

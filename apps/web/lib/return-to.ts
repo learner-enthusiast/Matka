@@ -5,9 +5,11 @@ import {
   DEVICES_PATH,
   SESSIONS_PATH,
 } from "@matka/protocol";
+import { DASHBOARD_PATH } from "./site";
 
 const destinations: readonly string[] = [
   DEVICE_ACTIVATE_PATH,
+  DASHBOARD_PATH,
   DEVICES_PATH,
   SESSIONS_PATH,
   ACTIVITY_PATH,

@@ -21,7 +21,7 @@ import { WithApi } from "../WithApi";
 import { Commands } from "../Copy";
 import { NothingYet } from "../NothingYet";
 import { done, failed } from "../notify";
-import { RowsSkeleton } from "../Skeletons";
+import { Loading } from "../Loading";
 import { muted, panel, textLink } from "../look";
 import { Button, PageHead, Problem, useNow } from "../ui";
 import { buttonVariants } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function DeviceList({ api }: { api: Api }) {
   const now = useNow();
 
   return (
-    <section className="w-full animate-arrive">
+    <section className="arrive w-full">
       <PageHead
         title="Devices"
         lead="Machines paired with your account."
@@ -61,14 +61,7 @@ export function DeviceList({ api }: { api: Api }) {
         }
       />
       <Problem text={error} retry={refresh} />
-      {!devices && !error && (
-        <>
-          <p role="status" className={"mt-8 mb-3 " + muted}>
-            Loading devices…
-          </p>
-          <RowsSkeleton rows={3} />
-        </>
-      )}
+      {!devices && !error && <Loading>Loading devices…</Loading>}
       {devices?.length === 0 && (
         <NothingYet title="No machines are paired yet.">
           <p>Run this in a terminal on the machine that your agents use.</p>

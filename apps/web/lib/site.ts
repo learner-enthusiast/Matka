@@ -1,6 +1,8 @@
 /** Public addresses. Guides and agents need the full ones. */
 export const SITE = "https://matka.arnabsamanta.in";
 export const REPOSITORY = "https://github.com/learner-enthusiast/Matka";
+/** Graphs of what the agents did. Only the website has this page. */
+export const DASHBOARD_PATH = "/dashboard";
 export const INSTALL = "npm install -g matka-cli";
 
 /** What to give a coding agent, so that it sets everything up. */

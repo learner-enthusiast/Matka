@@ -30,7 +30,7 @@ type Step =
   | { name: "done"; approved: boolean; machineName: string };
 
 export function ActivateDevice() {
-  return <WithApi shape="code">{(api) => <Activation api={api} />}</WithApi>;
+  return <WithApi>{(api) => <Activation api={api} />}</WithApi>;
 }
 
 export function Activation({ api }: { api: Api }) {

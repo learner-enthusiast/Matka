@@ -31,7 +31,7 @@ import {
 import { LiveStatus, useResource } from "../../Live";
 import { OpenQuestions } from "../../Questions";
 import { Missing } from "../../Missing";
-import { RowsSkeleton, SessionSkeleton } from "../../Skeletons";
+import { Loading } from "../../Loading";
 import { back, muted, panel } from "../../look";
 import { More, PageHead, Problem, State, useNow } from "../../ui";
 import { toneOf } from "../tone";
@@ -44,11 +44,7 @@ import { Subagents } from "./Subagents";
 import { Terminal } from "./Terminal";
 
 export function Session({ id }: { id: string }) {
-  return (
-    <WithApi live shape="session">
-      {(api) => <SessionView api={api} id={id} />}
-    </WithApi>
-  );
+  return <WithApi live>{(api) => <SessionView api={api} id={id} />}</WithApi>;
 }
 
 export function SessionView({ api, id }: { api: Api; id: string }) {
@@ -70,7 +66,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
   );
   if (data === null) return <NoSession />;
   return (
-    <div className="w-full animate-arrive">
+    <div className="arrive w-full">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4">
         <Link href={SESSIONS_PATH} className={back}>
           <ArrowLeftIcon aria-hidden className="size-4" />
@@ -86,14 +82,7 @@ export function SessionView({ api, id }: { api: Api; id: string }) {
       <Problem text={error} retry={refresh}>
         {data && readAt && `Shown as of ${clock(readAt)}.`}
       </Problem>
-      {!data && !error && (
-        <>
-          <p role="status" className="sr-only">
-            Loading session…
-          </p>
-          <SessionSkeleton />
-        </>
-      )}
+      {!data && !error && <Loading>Loading session…</Loading>}
       {data && (
         // The questions come first. On a wide page the facts stand beside them.
         <div className="mt-2 grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
@@ -273,16 +262,7 @@ function Timeline({ api, id, quiet }: Part) {
         Newest first. Matka receives what happened, not what was said.
       </p>
       {!quiet && <Problem text={error} retry={refresh} />}
-      {!data && !error && (
-        <p role="status" className={"mt-3 " + muted}>
-          Loading events…
-        </p>
-      )}
-      {!data && !error && (
-        <div className="mt-3">
-          <RowsSkeleton rows={6} />
-        </div>
-      )}
+      {!data && !error && <Loading>Loading events…</Loading>}
       {data && (
         <ol
           reversed

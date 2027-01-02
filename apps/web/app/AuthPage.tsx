@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Brand, SkipLink } from "./Brand";
-import { PotArt } from "./home/PotArt";
+import { Filling, Hopping } from "./Characters";
 import { textLink } from "./look";
 import { Panel } from "./ui";
 
@@ -41,7 +40,7 @@ export function AuthPage({
             <p className="mt-4 text-lg leading-7 text-muted-foreground">
               {text}
             </p>
-            <PotArt className="mt-10 w-72" />
+            <Filling className="mt-10 w-full" />
           </div>
         )}
         <div className="flex min-w-0 flex-col items-center">{children}</div>
@@ -52,17 +51,11 @@ export function AuthPage({
 
 /** Stands where Clerk draws its form. */
 export const AuthLoading = () => (
-  <div className="w-[25rem] max-w-full rounded-panel border border-border bg-card p-8">
+  <div className="flex min-h-96 w-[25rem] max-w-full flex-col justify-center rounded-panel border border-border bg-card p-8">
     <p role="status" className="sr-only">
       Loading…
     </p>
-    <div aria-hidden className="flex flex-col items-center gap-6">
-      <Skeleton className="h-6 w-44" />
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-4 w-40" />
-    </div>
+    <Hopping className="mx-auto w-40" />
   </div>
 );
 

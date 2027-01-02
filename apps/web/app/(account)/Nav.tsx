@@ -5,6 +5,7 @@ import { UserButton } from "@clerk/nextjs";
 import {
   ActivityIcon,
   BotIcon,
+  ChartColumnIcon,
   LaptopIcon,
   MessageCircleQuestionMarkIcon,
 } from "lucide-react";
@@ -15,9 +16,11 @@ import {
   DEVICES_PATH,
   SESSIONS_PATH,
 } from "@matka/protocol";
+import { DASHBOARD_PATH } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/button";
 
 const pages = [
+  [DASHBOARD_PATH, "Dashboard", "Dashboard", ChartColumnIcon],
   [SESSIONS_PATH, "Sessions", "Sessions", MessageCircleQuestionMarkIcon],
   [ACTIVITY_PATH, "Activity", "Activity", ActivityIcon],
   [DEVICES_PATH, "Devices", "Devices", LaptopIcon],
@@ -78,14 +81,14 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {pages.map(([path, , short, Icon]) => (
         <Link
           key={path}
           href={path}
           aria-current={current(path)}
-          className="relative flex h-16 flex-col items-center justify-center gap-1 text-sm leading-5 font-medium text-muted-foreground -outline-offset-2 before:absolute before:inset-x-5 before:top-0 before:h-[3px] before:origin-center before:scale-x-0 before:bg-ask before:transition-transform before:duration-200 aria-[current]:text-foreground aria-[current]:before:scale-x-100"
+          className="relative flex h-16 flex-col items-center justify-center gap-1 text-[0.8125rem] max-[22rem]:text-xs leading-5 font-medium text-muted-foreground -outline-offset-2 before:absolute before:inset-x-5 before:top-0 before:h-[3px] before:origin-center before:scale-x-0 before:bg-ask before:transition-transform before:duration-200 aria-[current]:text-foreground aria-[current]:before:scale-x-100"
         >
           <Icon aria-hidden className="size-5" />
           {short}
