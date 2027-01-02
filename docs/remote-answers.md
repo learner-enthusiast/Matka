@@ -116,6 +116,7 @@ Codex has no hook for its questions. Its shared local server asks every program 
 - The terminal shows the question as always. If it is answered there, the dashboard takes it back.
 - Only questions are answered this way. Approvals still go through the hook.
 - A question for a secret stays in the terminal.
+- A Codex that was started from elsewhere runs outside of the shared server, so its questions stay in its terminal. See [remote launch](remote-launch.md#each-agent).
 - Codex asks questions only in its plan mode. Otherwise it writes them as text, which ends the turn, and a message answers them.
 
 ### Codex messages

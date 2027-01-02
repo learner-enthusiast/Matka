@@ -272,10 +272,12 @@ function NoOutput({
     );
   return (
     <p className={"mt-1 " + muted}>
-      Nothing was sent yet. Only runs started with{" "}
-      <code translate="no">matka-cli run --keep-output</code> can send their
-      output, after{" "}
-      <code translate="no">matka-cli logs &lt;run&gt; upload</code>.
+      Nothing was sent yet. In your own terminal on that machine, run{" "}
+      <code translate="no">matka-cli logs &lt;run&gt; keep</code> and then{" "}
+      <code translate="no">matka-cli logs &lt;run&gt; upload</code>.{" "}
+      <code translate="no">matka-cli sessions</code> shows the run of each
+      session. A session without one was not started by Matka and has no output
+      to send.
     </p>
   );
 }
