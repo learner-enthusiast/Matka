@@ -255,7 +255,7 @@ const reasons: Record<LaunchReason, string> = {
   stale: "What was to be stopped has ended, or was started again since.",
   start_failed: "The agent could not be started.",
   ended_early:
-    "The agent ended before it named its session. If you chose a model or an effort, check that it exists there.",
+    "The agent ended before it named its session. Start it once in that folder without Matka, to sign in or to trust the folder. If you chose a model or an effort, check that it exists there.",
   stop_failed: "The agent could not be stopped.",
   daemon_stopped: "Matka stopped on the machine before it began.",
   access_revoked: "The machine lost its access.",
