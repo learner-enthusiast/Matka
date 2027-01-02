@@ -10,7 +10,7 @@ Use Node 24 LTS (tested on 24.10.0) with Corepack available. From a clean checko
 | ------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | apps/cli     | `pnpm dev:cli`                      | Open the interactive command prompt.                                                                                                                                   |
 | apps/server  | `pnpm db:up` then `pnpm dev:server` | Postgres must be reachable at `DATABASE_URL`. Hono listens on 127.0.0.1:4000 after `SELECT 1` succeeds. `curl http://127.0.0.1:4000/health` returns `{"status":"ok"}`. |
-| apps/web     | `pnpm dev:web`                      | Open http://localhost:3000 for the welcome screen. Check server queries /trpc/health only on demand.                                                                   |
+| apps/web     | `pnpm dev:web`                      | Open http://localhost:3000 for the home page. Check server queries /trpc/health only on demand.                                                                        |
 | apps/desktop | `pnpm dev:desktop`                  | Tauri opens Matka with Vite at 127.0.0.1:1420.                                                                                                                         |
 | apps/mobile  | `pnpm dev:mobile`                   | Expo Go on your phone. [Set it up](apps/mobile/README.md) first.                                                                                                       |
 

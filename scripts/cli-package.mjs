@@ -1,9 +1,11 @@
 // Packs the CLI with its workspace packages inside, installs that file into an
 // empty folder without the network, and uses it like a new user would. With
-// --online it uses npm and also downloads tmux.
-// Nothing is published. Build the CLI first.
+// --online it uses npm and also downloads tmux. With --out FOLDER it keeps the
+// tested file there, ready for `npm publish`. It publishes nothing itself.
+// Build the CLI first.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -13,13 +15,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import assert from "node:assert/strict";
 
 const root = join(import.meta.dirname, "..");
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const work = mkdtempSync(join(tmpdir(), "matka-package-"));
 const internal = ["protocol", "core", "adapters"];
+const outAt = process.argv.indexOf("--out");
+const out = outAt < 0 ? undefined : process.argv[outAt + 1];
+if (outAt >= 0 && !out) throw new Error("Name a folder after --out");
 
 /** Only what runs. `workspace:` versions mean nothing outside this repository. */
 function stage(source, target, version, extra = {}) {
@@ -49,11 +54,19 @@ function pack() {
   const target = join(work, "stage");
   stage(join(root, "apps/cli"), target, version, {
     engines: { node: read(join(root, "package.json")).engines?.node },
-    // The name that people will install. Nothing is published yet.
+    // The name that people install.
     name: "matka",
+    description: "Follow your coding agents, and answer them from anywhere",
+    repository: {
+      type: "git",
+      url: "git+https://github.com/learner-enthusiast/Matka.git",
+      directory: "apps/cli",
+    },
+    defaultServer: "https://matka-api.arnabsamanta.in",
     scripts: { postinstall: "node dist/runtime/postinstall.js" },
     bundleDependencies: internal.map((name) => `@matka/${name}`),
   });
+  copyFileSync(join(root, "apps/cli/README.md"), join(target, "README.md"));
   for (const name of internal)
     stage(
       join(root, "packages", name),
@@ -180,6 +193,10 @@ try {
   const result = process.argv.includes("--online")
     ? online(packed)
     : offline(packed);
+  if (out) {
+    mkdirSync(out, { recursive: true });
+    copyFileSync(packed.file, join(out, basename(packed.file)));
+  }
   console.log(
     `Packed ${String(packed.count)} files, ${String(Math.round(packed.size / 1024))} KB: ${result}.`,
   );

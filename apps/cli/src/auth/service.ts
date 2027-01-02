@@ -1,3 +1,4 @@
+import metadata from "../../package.json" with { type: "json" };
 import { setTimeout as delay } from "node:timers/promises";
 import {
   DEVICE_ACTIVATE_PATH,
@@ -34,7 +35,8 @@ export type AuthDeps = {
   open?: (url: string) => void;
 };
 
-const DEFAULT_SERVER = "http://127.0.0.1:4000";
+/** This computer in the repository. The published package names the real one. */
+const DEFAULT_SERVER = metadata.defaultServer;
 const MAX_INTERVAL = 60;
 
 const ok = (message: string): Result => ({ code: 0, message, kind: "success" });

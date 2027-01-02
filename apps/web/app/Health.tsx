@@ -16,17 +16,17 @@ export default function Health() {
       });
       setMessage(
         health.status === "ok"
-          ? "Local server is online."
+          ? "The server is online."
           : "Unexpected server response.",
       );
     } catch {
-      setMessage("Cannot reach the local server. It may be offline.");
+      setMessage("Cannot reach the server. It may be offline.");
     }
   }
   return (
-    <section className="mt-6" aria-label="Local server">
+    <section aria-label="Server status">
       <Button
-        className="w-full"
+        variant="secondary"
         disabled={pending}
         onClick={() => void check()}
       >

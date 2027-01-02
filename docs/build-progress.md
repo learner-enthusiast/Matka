@@ -305,3 +305,12 @@ Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 
 - tmux 3.8a was installed for the owner's user at their request. No dependency was added.
 - **Models:** Grok Build, Cursor CLI and Antigravity CLI used the owner's sign-in with a few one-line prompts. The other four used a scripted model.
 - **Open:** `matka run codex` beside another Codex can still stay unidentified. Nothing was published or deployed.
+
+## Deployment, releases and the home page
+
+Asked for by the owner on 2027-01-02.
+
+- `deploy/` holds the images, the Compose project and `deploy.sh` for a server. `.github/workflows/deploy.yml` runs it over Tailscale after the checks of a push to `main`. Its SSH key may run only that script.
+- `.github/workflows/release.yml` publishes the CLI to npm and attaches a signed Android app to a GitHub release, for a tag such as `v0.1.1`. Neither has run yet.
+- The published CLI pairs with the owner's server by default (`defaultServer` in `scripts/cli-package.mjs`). In the repository it is still this computer.
+- The web app opens with a public home page, animated with GSAP 3.15.1. Log in and Sign up open Clerk's dialog. Without motion, everything is shown at once.

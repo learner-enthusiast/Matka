@@ -2,6 +2,7 @@
   "name": "@matka/cli",
   "version": "0.1.0",
   "private": true,
+  "defaultServer": "http://127.0.0.1:4000",
   "type": "module",
   "bin": {
     "matka": "dist/main.js"

@@ -11,6 +11,7 @@ target/
 coverage/
 *.tsbuildinfo
 .env*
+.env.prod
 !.env.example
 *.log
 **/pnpm-lock.yaml

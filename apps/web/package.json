@@ -13,11 +13,13 @@
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",
     "@clerk/ui": "^1.48.0",
+    "@gsap/react": "2.1.2",
     "@matka/client": "workspace:*",
     "@matka/design-tokens": "workspace:*",
     "@matka/protocol": "workspace:*",
     "@matka/trpc": "workspace:*",
     "@matka/welcome": "workspace:*",
+    "gsap": "3.15.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
