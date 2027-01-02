@@ -16,7 +16,11 @@ export type Installation = {
   target: string;
 };
 export type Found =
-  | { state: "missing" }
+  | {
+      state: "missing";
+      /** Its own name is there, but leads to another program. */
+      replacedBy?: Installation;
+    }
   | { state: "found"; program: Installation; others: Installation[] }
   /** Different versions, and nobody has said which one is meant. */
   | { state: "ambiguous"; candidates: Installation[] };
@@ -90,12 +94,16 @@ export async function findProgram(
     return { state: "found", program, others: [] };
   }
   const found = new Map<string, Installation>();
+  let replacedBy: Installation | undefined;
   for (const one of programs)
     for await (const place of placesOf(one.name, env["PATH"]))
-      if (proves(one, place) && !found.has(place.target))
-        found.set(place.target, place);
+      if (!proves(one, place)) {
+        // Only the preferred name says enough to expect the agent behind it.
+        if (one === programs[0]) replacedBy ??= place;
+      } else if (!found.has(place.target)) found.set(place.target, place);
   const [program, ...others] = found.values();
-  if (!program) return { state: "missing" };
+  if (!program)
+    return { state: "missing", ...(replacedBy ? { replacedBy } : {}) };
   if (others.length && !firstWins) {
     const candidates = [program, ...others];
     const versions = await Promise.all(
@@ -114,6 +122,15 @@ export const chooseWords = (
 ) =>
   `There are different versions of ${adapter.name}: ${candidates.map(({ path }) => path).join(", ")}. Set ${choiceOf(adapter)} to the one you use.`;
 
+/** Why an agent is missing, such as Cursor after it switched to Grok Build. */
+export const missingWords = (
+  adapter: Pick<Adapter, "launch" | "name">,
+  { replacedBy }: { replacedBy?: Installation },
+) =>
+  replacedBy
+    ? `${replacedBy.path} opens another program now: ${replacedBy.target}. If ${adapter.name} is still installed, set ${choiceOf(adapter)} to its path.`
+    : undefined;
+
 /** The program to start, or a reason that a person can act on. */
 export async function programFor(
   adapter: Pick<Adapter, "launch" | "name">,
@@ -123,7 +140,9 @@ export async function programFor(
   if (found.state === "found") return found.program.path;
   throw new StorageError(
     found.state === "missing"
-      ? `${adapter.name} was not found on your PATH.`
+      ? [`${adapter.name} was not found on your PATH.`]
+          .concat(missingWords(adapter, found) ?? [])
+          .join(" ")
       : chooseWords(adapter, found.candidates),
   );
 }

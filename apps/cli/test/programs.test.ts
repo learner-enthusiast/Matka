@@ -60,6 +60,23 @@ test("two names of one file are one installation", async () => {
   expect(await versionOf(path, env("bin"))).toBe("2026.12.15");
 });
 
+test("says so when its own name leads to another program", async () => {
+  const { install, link, env } = world();
+  const target = install("other/agent-host", "2.0.25");
+  const path = link("bin/cursor-agent", target);
+  link("bin/agent", target);
+  expect(await findProgram(adapters.cursor, env("bin"))).toEqual({
+    ...{ state: "missing", replacedBy: { path, target } },
+  });
+  await expect(programFor(adapters.cursor, env("bin"))).rejects.toThrow(
+    `${path} opens another program now: ${target}. If Cursor CLI is still installed, set MATKA_CURSOR_PATH to its path.`,
+  );
+  const kept = install("kept/cursor-agent", "2026.12.29");
+  const { env: variables } = env("bin");
+  const chosen = { env: { ...variables, MATKA_CURSOR_PATH: kept } };
+  expect(await programFor(adapters.cursor, chosen)).toBe(kept);
+});
+
 test("other software with the same name is never taken for it", async () => {
   const { install, link, env } = world();
   const other = install("bin/agent", "1.0.0");

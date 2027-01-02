@@ -78,6 +78,8 @@ For Antigravity, setup also sets `title` in `~/.gemini/antigravity-cli/settings.
 
 Matka uses the first `claude` and `codex` on your PATH, like your shell. `MATKA_CLAUDE_PATH` or `MATKA_CODEX_PATH` names another one, as an absolute path. `matka-cli doctor` lists the ones that it does not use.
 
+Cursor CLI can switch itself to Grok Build. `cursor-agent` then opens Grok Build, and Matka does not start it as Cursor. `matka-cli doctor` says so. If Cursor is still installed, name its own program with `MATKA_CURSOR_PATH`.
+
 The hooks are installed for all sessions, but only report to a running daemon, and tracking stays off until you start it. Each hook call takes about 0.1 seconds. Codex shows its approval prompt only after the hook has finished, so that delay applies there too. Matka's hooks never allow or deny anything.
 
 Setup merges into existing files, writes all changes or none, and stops if a file is malformed, changed meanwhile, or if you already have a skill called `matka`. Earlier versions of your settings go to `~/.matka/backups`. They are private to you, but may contain whatever your settings contain, so delete them when you no longer need them.

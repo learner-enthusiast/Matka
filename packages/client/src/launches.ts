@@ -243,7 +243,8 @@ const reasons: Record<LaunchReason, string> = {
   not_allowed: "The machine does not allow it any more.",
   policy_changed: "What the machine allows has changed. Look again.",
   folder_changed: "The folder is gone, or leads somewhere else now.",
-  agent_unavailable: "The agent is not ready on that machine.",
+  agent_unavailable:
+    "The agent is not ready on that machine. Run matka-cli doctor there to see why.",
   agent_changed: "The agent was updated or replaced there. Look again.",
   not_supported: "The agent cannot do that.",
   too_many: "As many agents run there as the machine allows.",

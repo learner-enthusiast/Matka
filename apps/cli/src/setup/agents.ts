@@ -4,7 +4,12 @@ import { isAbsolute, join, resolve } from "node:path";
 import { adapters, shellLine, type Adapter } from "@matka/adapters";
 import type { AgentKind } from "@matka/protocol";
 import { defaultDirectory, StorageError } from "../local/files.ts";
-import { findProgram, versionOf, type Installation } from "./programs.ts";
+import {
+  findProgram,
+  versionOf,
+  type Found,
+  type Installation,
+} from "./programs.ts";
 
 export type SetupEnvironment = {
   env: NodeJS.ProcessEnv;
@@ -43,7 +48,7 @@ export function compareVersions(a: string, b: string) {
 }
 
 export type Support =
-  | { state: "missing" }
+  | Extract<Found, { state: "missing" }>
   /** Older than what the lab verified, or unreadable. Not installed. */
   | { state: "unsupported"; version: string | undefined }
   /** Several versions, of which the person has to choose one. */
