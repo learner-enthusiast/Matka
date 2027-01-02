@@ -310,8 +310,8 @@ Asked for in `plan/Matka-Remote-Agent-06-Codex-Prompts.md`, built on 2026-12-29 
 
 Asked for by the owner on 2027-01-02.
 
-- `deploy/` holds the images, the Compose project and `deploy.sh` for a server. `.github/workflows/deploy.yml` runs it over Tailscale after the checks of a push to `main`. Its SSH key may run only that script.
-- `.github/workflows/release.yml` runs after the checks of a push to `main`. A new version in `apps/cli/package.json` goes to npm as `matka-cli`, and a new one in `apps/mobile/app.json` becomes a GitHub release with a signed APK and a bundle for Google Play. https://matka.arnabsamanta.in/downloads lists both.
+- `deploy/` holds the images, the Compose project and `deploy.sh` for a server. `.github/workflows/deploy.yml` runs it over Tailscale after the checks of a push to `main`. Its SSH key may run only that script. Backend and website are replaced without an interruption: see `deploy/README.md`.
+- `.github/workflows/release.yml` runs after a deployment that works. A new version in `apps/cli/package.json` goes to npm as `matka-cli`, and a new one in `apps/mobile/app.json` becomes a GitHub release with a signed APK and a bundle for Google Play. https://matka.arnabsamanta.in/downloads lists both.
 - The guides of the website are in `apps/web/content`. They end in `.markdown`, because `deploy.sh` skips commits that change only `.md` files.
 - `matka-cli` 0.1.0 was published by hand and does not start: packages inside it named `zod`, and npm then left an empty folder. `cli-package.mjs --online` shows this, and was not run before. 0.1.1 fixes it.
 - The published CLI pairs with the owner's server by default (`defaultServer` in `scripts/cli-package.mjs`). In the repository it is still this computer.

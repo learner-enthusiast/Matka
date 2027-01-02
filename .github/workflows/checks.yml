@@ -44,6 +44,21 @@ jobs:
       - run: ${{ matrix.run }}
       - run: docker compose --env-file .env.example --profile local config -q
 
+  deployment:
+    name: Deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: New migrations only add
+        # During a deployment the version in use works with the new tables.
+        run: deploy/migrations.sh origin/main
+      - name: Deploy good and broken versions while visitors ask
+        run: deploy/test.sh
+
   desktop:
     name: Desktop
     runs-on: ubuntu-24.04
