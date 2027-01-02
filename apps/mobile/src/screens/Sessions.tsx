@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import Plus from "lucide-react-native/icons/plus";
 import {
   agentNames,
   ago,
@@ -17,9 +18,10 @@ import {
   sessionName,
   sessionState,
   statusWords,
+  toneOf,
   type Api,
 } from "@matka/client";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import {
   agentKindSchema,
   sessionStatusSchema,
@@ -29,13 +31,16 @@ import { useAccount } from "../lib/account";
 import { useScreenResource } from "../lib/live";
 import {
   Announce,
+  Badge,
   Button,
   Heading,
   Muted,
+  NothingYet,
   Problem,
   Select,
   useNow,
 } from "../ui";
+import { Loading } from "../ui/Mark";
 import { Field } from "../ui/Field";
 
 type Filters = Record<"status" | "agent" | "machine" | "search", string>;
@@ -155,9 +160,11 @@ export function Sessions() {
         />
       }
       ListHeaderComponent={
-        <View className="gap-3 border-b border-border p-4">
+        <View className="gap-3 p-4">
           <Button
             title="New agent"
+            look="primary"
+            icon={Plus}
             className="self-start"
             onPress={() => {
               router.push("/new-agent");
@@ -223,7 +230,7 @@ export function Sessions() {
             }
             retry={refresh}
           />
-          {!data && !error ? <Muted>Loading sessions…</Muted> : null}
+          {!data && !error ? <Loading>Loading sessions…</Loading> : null}
           <Announce
             text={empty && filtered ? "No session matches these filters." : ""}
           />
@@ -264,24 +271,25 @@ const Row = memo(function Row({
 }) {
   const router = useRouter();
   const { waiting, lastEvent, lastEventAt } = session;
+  const tone = toneOf(session);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Opens the session"
-      className="min-h-12 gap-1 border-b border-border p-4 active:bg-hover focus:bg-hover"
+      className={`mx-4 mb-3 min-h-12 gap-2 rounded-panel border bg-card p-4 active:bg-hover focus:bg-hover ${tone === "ask" ? "border-ask" : "border-border"}`}
       onPress={() => {
         router.push(`/sessions/${session.id}`);
       }}
     >
-      <Text className="text-body font-medium text-foreground">
+      <Text className="text-body font-semibold text-foreground">
         {sessionName(session)} on {session.machine.name}
       </Text>
-      <Text className="text-body text-foreground">
-        {sessionState(session)}
-        {waiting > 0
-          ? `. ${String(waiting)} ${waiting === 1 ? "question needs" : "questions need"} your answer`
-          : ""}
-      </Text>
+      <Badge tone={tone === "unknown" ? "rest" : tone}>
+        {sessionState(session) +
+          (waiting > 0
+            ? `. ${String(waiting)} ${waiting === 1 ? "question needs" : "questions need"} your answer`
+            : "")}
+      </Badge>
       <Muted>
         {lastEvent ? `${eventWords(lastEvent)}, ` : "Last heard of "}
         {ago(lastEventAt, now)}
@@ -291,10 +299,7 @@ const Row = memo(function Row({
 });
 
 const NoSessions = () => (
-  <View className="gap-2">
-    <Text className="text-body font-medium text-foreground">
-      No sessions are shared yet
-    </Text>
+  <NothingYet title="No sessions are shared yet">
     <Muted>
       On your computer, pair it with “matka-cli login”, run “matka-cli setup”
       once and keep “matka-cli daemon” open.
@@ -303,5 +308,5 @@ const NoSessions = () => (
       Then use “matka-cli track” and “matka-cli share” for a session, and
       “matka-cli remote” to answer it from here.
     </Muted>
-  </View>
+  </NothingYet>
 );

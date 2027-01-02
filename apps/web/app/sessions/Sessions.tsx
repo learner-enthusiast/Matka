@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { WithApi } from "../WithApi";
 import { Commands } from "../Copy";
-import { toneOf } from "./tone";
+import { toneOf } from "@matka/client";
 
 export function Sessions() {
   return <WithApi live>{(api) => <SessionsView api={api} />}</WithApi>;

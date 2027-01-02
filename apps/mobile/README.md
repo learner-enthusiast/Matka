@@ -21,14 +21,16 @@ You need the server and Clerk set up as in [authentication](../../docs/device-au
 
 ## What it does
 
-| Screen   | Purpose                                                                                  |
-| -------- | ---------------------------------------------------------------------------------------- |
-| Inbox    | Questions that block an agent, oldest first. Below them, idle sessions with an offer     |
-| Question | Everything the agent asks, where the answer goes, and what became of it                  |
-| Sessions | All shared sessions, with filters for state, agent and machine                           |
-| Session  | Machine, agent, state, open and earlier questions, and every event since sharing started |
-| Devices  | Paired machines, and revoking them                                                       |
-| Account  | Signing out, clearing the phone, and connection details without anything confidential    |
+| Screen           | Purpose                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Inbox            | Questions that block an agent, oldest first. Below them, idle sessions with an offer                                   |
+| Question         | Everything the agent asks, where the answer goes, and what became of it                                                |
+| Sessions         | All shared sessions, with filters for state, agent and machine                                                         |
+| Session          | Machine, agent, state, open and earlier questions, and every event since sharing started                               |
+| Devices          | Paired machines, and revoking them                                                                                     |
+| Dashboard        | What agents did and how you answered, in graphs, for a day, a week or a month. An example if there is nothing to count |
+| Connected agents | Agents that use Matka through MCP, what each may do, and a way to revoke it. Opened from Account                       |
+| Account          | Signing out, clearing the phone, and connection details without anything confidential                                  |
 
 Not in the app: creating an account, signing in through Google or GitHub (use the emailed code for that account's address), pairing a machine, and the Activity page. A session does show its earlier questions. **It does not notify you in the background.** Questions appear while the app is open.
 

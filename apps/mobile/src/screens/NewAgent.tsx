@@ -10,7 +10,7 @@ import {
   launchWords,
   readKept,
 } from "@matka/client";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import type { LaunchTarget } from "@matka/protocol";
 import { useAccount } from "../lib/account";
 import { useScreenResource } from "../lib/live";

@@ -34,7 +34,7 @@ import { Missing } from "../../Missing";
 import { Loading } from "../../Loading";
 import { back, muted, panel } from "../../look";
 import { More, PageHead, Problem, State, useNow } from "../../ui";
-import { toneOf } from "../tone";
+import { toneOf } from "@matka/client";
 import { buttonVariants } from "@/components/ui/button";
 import { WithApi } from "../../WithApi";
 import { LaunchControls } from "../Launch";

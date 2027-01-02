@@ -9,6 +9,8 @@ import {
 import { useRouter } from "expo-router";
 import { createClient } from "@matka/trpc/client";
 import { Account } from "../src/screens/Account";
+import { Connections } from "../src/screens/Connections";
+import { Dashboard } from "../src/screens/Dashboard";
 import { Devices } from "../src/screens/Devices";
 import { Inbox } from "../src/screens/Inbox";
 import { QuestionScreen } from "../src/screens/Question";
@@ -573,7 +575,7 @@ describe("devices", () => {
       ],
     });
     const view = await show(api, <Devices />);
-    await screen.findByText(/^Connected\. Last seen/u);
+    await screen.findByText(/^Last seen/u);
     await press("Activity of workstation");
     expect(router.push).toHaveBeenLastCalledWith(`/activity/${uuid(900)}`);
     await view.rerender(wrap(api, <ActivityScreen deviceId={uuid(900)} />));
@@ -595,6 +597,67 @@ describe("devices", () => {
     expect(sent(fake.revoke)).toEqual({ deviceId: uuid(900) });
     await screen.findByText(/^Access revoked/u);
     expect(screen.queryByRole("button", { name: /Revoke/u })).toBeNull();
+  });
+});
+
+describe("connected agents", () => {
+  const connection = {
+    ...{ id: uuid(800), name: "Helper", clientKind: "codex", state: "active" },
+    ...{ scopes: ["matka:connection:read", "matka:sessions:read"] },
+    ...{ lastUsedAt: null, revokedAt: null, createdAt: "2027-01-02T10:00:00Z" },
+    expiresAt: "2027-01-09T10:00:00Z",
+  };
+  test("says what each may do, and revoking asks first", async () => {
+    const { api, fake } = fakeApi({ connections: [connection] });
+    fake.disconnect.mockResolvedValue({ status: "revoked" });
+    await show(api, <Connections />);
+    await screen.findByText("Helper");
+    await press("What it may do");
+    await screen.findByText(/See assigned sessions/u);
+    await press("Revoke Helper");
+    expect(fake.disconnect).not.toHaveBeenCalled();
+    fake.connections = [
+      { ...connection, state: "revoked", revokedAt: "2027-01-03T10:00:00Z" },
+    ];
+    await press("Revoke access");
+    expect(sent(fake.disconnect)).toEqual({ connectionId: uuid(800) });
+    await screen.findByText("Revoked");
+    expect(screen.queryByRole("button", { name: /Revoke/u })).toBeNull();
+  });
+  test("a failure is said, and nobody is called connected", async () => {
+    const { api } = fakeApi({ failing: new Error("offline") });
+    await show(api, <Connections />);
+    await screen.findByRole("alert");
+    expect(screen.queryByText("No agent is connected")).toBeNull();
+  });
+});
+
+describe("dashboard", () => {
+  const machine = { id: uuid(900), name: "workstation", revoked: false };
+  const step = (n: number, agent: string) => ({
+    ...{ ...event(900 + n), sessionId: uuid(n), agent, machine },
+    agentSessionId: `thread-${String(n)}`,
+    event: { type: "tool.started", category: "edit" },
+  });
+  test("counts real steps, and one agent can be chosen", async () => {
+    const { api } = fakeApi({
+      activity: [step(1, "codex"), step(2, "codex"), step(3, "claude_code")],
+    });
+    await show(api, <Dashboard />);
+    await screen.findByText("Steps by agents");
+    expect(screen.getByRole("button", { name: "Codex: 2" })).toBeTruthy();
+    await press("Codex: 2");
+    await screen.findByRole("button", { name: /Only Codex/u });
+    expect(screen.queryByText(/invented/u)).toBeNull();
+  });
+  test("without anything to count it offers an example, and says so", async () => {
+    const { api } = fakeApi();
+    await show(api, <Dashboard />);
+    await screen.findByText(/Nothing to count yet/u);
+    expect(screen.queryByText("What they did")).toBeNull();
+    await press("Show an example");
+    await screen.findByText(/These numbers are invented/u);
+    expect(screen.getAllByText("Example").length).toBeGreaterThan(3);
   });
 });
 

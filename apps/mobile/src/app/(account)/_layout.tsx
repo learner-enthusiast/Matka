@@ -27,6 +27,10 @@ export default function AccountLayout() {
         <Stack.Screen name="questions/[id]" options={{ title: "Question" }} />
         <Stack.Screen name="new-agent" options={{ title: "New agent" }} />
         <Stack.Screen name="output/[id]" options={{ title: "Terminal" }} />
+        <Stack.Screen
+          name="connections"
+          options={{ title: "Connected agents" }}
+        />
         <Stack.Screen name="activity/[id]" options={{ title: "Activity" }} />
       </Stack>
     </AccountProvider>

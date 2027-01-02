@@ -13,7 +13,7 @@ import {
   type Ask,
   type Share,
   type Step,
-} from "./data";
+} from "@matka/client";
 
 /** A few options of which one holds. */
 export function Choice<T extends string>({

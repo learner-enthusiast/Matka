@@ -42,6 +42,7 @@ import { advice } from "../lib/api";
 import { useLive, useScreenResource } from "../lib/live";
 import { useTimeLeft } from "../lib/time-left";
 import { Announce, Button, Choice, mono, Muted, Problem } from "../ui";
+import { Loading } from "../ui/Mark";
 import { Field, type Input } from "../ui/Field";
 
 const latest = (
@@ -74,7 +75,7 @@ export function QuestionScreen({ id }: { id: string }) {
         contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
       >
         <Problem text={error} retry={refresh} className="mb-4" />
-        {!item && !error ? <Muted>Loading question…</Muted> : null}
+        {!item && !error ? <Loading>Loading question…</Loading> : null}
         {item ? (
           <Intervention
             key={item.id}

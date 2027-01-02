@@ -67,6 +67,9 @@ export type Fake = {
   events: TimelineEvent[];
   devices: unknown[];
   activity: unknown[];
+  audit: unknown[];
+  connections: unknown[];
+  disconnect: jest.Mock;
   decide: jest.Mock;
   revoke: jest.Mock;
   list: jest.Mock;
@@ -82,6 +85,7 @@ export type Fake = {
 export function fakeApi(start: Partial<Fake> = {}) {
   const fake: Fake = {
     ...{ sessions: [], questions: [], events: [], devices: [], activity: [] },
+    ...{ audit: [], connections: [], disconnect: jest.fn() },
     ...{
       decide: jest.fn(),
       revoke: jest.fn(),
@@ -139,7 +143,14 @@ export function fakeApi(start: Partial<Fake> = {}) {
       get: query(({ id }: { id: string }) =>
         fake.questions.find((one) => one.id === id),
       ),
+      audit: query(() => ({ items: fake.audit, nextCursor: null })),
       decide: { mutate: fake.decide },
+    },
+    connections: {
+      list: query(() => ({
+        ...{ resource: "https://matka.example/mcp", items: fake.connections },
+      })),
+      revoke: { mutate: fake.disconnect },
     },
     devices: {
       list: query(() => fake.devices),

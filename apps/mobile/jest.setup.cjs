@@ -16,3 +16,14 @@ jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   useIsFocused: () => true,
 }));
+// Only the pot of a loading screen moves. Here it stands still.
+jest.mock("react-native-reanimated", () => ({
+  __esModule: true,
+  default: { createAnimatedComponent: (component) => component },
+  Easing: { inOut: (curve) => curve, quad: (value) => value },
+  useAnimatedProps: () => ({}),
+  useReducedMotion: () => true,
+  useSharedValue: (value) => ({ value }),
+  withRepeat: (value) => value,
+  withTiming: (value) => value,
+}));

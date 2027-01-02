@@ -7,3 +7,5 @@ export * from "./pages.ts";
 export * from "./reader.ts";
 export * from "./words.ts";
 export * from "./subagents.ts";
+export * from "./dashboard.ts";
+export * from "./tone.ts";

@@ -1,5 +1,5 @@
 import { sessionAgentSchema } from "@matka/protocol";
-import { rangeKeys, type Range } from "./data";
+import { rangeKeys, type Range } from "@matka/client";
 
 export type View = { range: Range; agent: string; machine: string };
 

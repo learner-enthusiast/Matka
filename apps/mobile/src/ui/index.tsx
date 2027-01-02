@@ -17,6 +17,9 @@ import {
   type PressableProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { LucideIcon } from "lucide-react-native";
+import { nativeColors as colors } from "@matka/design-tokens";
+import { Mark } from "./Mark";
 
 const looks = {
   primary: [
@@ -24,8 +27,12 @@ const looks = {
     "text-primary-foreground",
   ],
   secondary: [
-    "border-border active:bg-hover focus:border-ring",
+    "border-strong active:bg-hover focus:border-ring",
     "text-foreground",
+  ],
+  danger: [
+    "border-fail bg-fail active:opacity-80 focus:border-ring",
+    "text-primary-foreground",
   ],
 } as const;
 
@@ -33,6 +40,7 @@ export function Button({
   title,
   look = "secondary",
   busy = false,
+  icon: Icon,
   className = "",
   ref,
   ...props
@@ -41,6 +49,7 @@ export function Button({
   look?: keyof typeof looks;
   /** Something is on its way. The button stays, but does nothing. */
   busy?: boolean;
+  icon?: LucideIcon;
   className?: string;
   ref?: Ref<ComponentRef<typeof View>>;
 }) {
@@ -51,10 +60,20 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
-      className={`min-h-12 items-center justify-center rounded-control border px-4 py-2 ${box} ${busy ? "opacity-60" : ""} ${className}`}
+      className={`min-h-12 flex-row items-center justify-center gap-2 rounded-control border px-4 py-2 ${box} ${busy ? "opacity-60" : ""} ${className}`}
       {...props}
     >
-      <Text className={`text-center text-body font-medium ${text}`}>
+      {Icon ? (
+        <Icon
+          size={18}
+          color={
+            look === "secondary"
+              ? colors.foreground
+              : colors["primary-foreground"]
+          }
+        />
+      ) : null}
+      <Text className={`shrink text-center text-body font-semibold ${text}`}>
         {title}
       </Text>
     </Pressable>
@@ -76,10 +95,59 @@ export const Muted = ({
 export const Heading = ({ children }: { children: ReactNode }) => (
   <Text
     accessibilityRole="header"
-    className="text-body font-semibold text-foreground"
+    className="font-display text-heading text-foreground"
   >
     {children}
   </Text>
+);
+
+export const Card = ({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) => (
+  <View
+    className={`rounded-panel border border-border bg-card p-4 ${className}`}
+  >
+    {children}
+  </View>
+);
+
+const tones = {
+  ask: ["border-ask", "text-ask"],
+  reply: ["border-reply", "text-reply"],
+  work: ["border-work", "text-work"],
+  fail: ["border-fail", "text-fail"],
+  rest: ["border-border", "text-rest"],
+} as const;
+export type Tone = keyof typeof tones;
+/** A state in a word. The color only repeats it. */
+export function Badge({ tone, children }: { tone: Tone; children: string }) {
+  const [box, text] = tones[tone];
+  return (
+    <View className={`self-start rounded-full border px-3 py-1 ${box}`}>
+      <Text className={`text-caption font-medium ${text}`}>{children}</Text>
+    </View>
+  );
+}
+
+/** A list without anything in it, and what would fill it. */
+export const NothingYet = ({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) => (
+  <View className="items-center gap-2 rounded-panel border border-dashed border-strong p-6">
+    <Mark size={56} />
+    <Text className="mt-1 text-center font-display text-heading text-foreground">
+      {title}
+    </Text>
+    {children}
+  </View>
 );
 
 /** Commands, codes and IDs, where every character counts. */
@@ -178,7 +246,7 @@ export function Select({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${name}`}
         accessibilityHint="Opens a list to choose from"
-        className="min-h-12 grow justify-center rounded-field border border-border bg-input px-3 py-2 active:bg-hover focus:border-ring"
+        className="min-h-12 grow justify-center rounded-field border border-strong bg-input px-3 py-2 active:bg-hover focus:border-ring"
         onPress={() => {
           setOpen(true);
         }}
@@ -189,7 +257,7 @@ export function Select({
       <Modal
         visible={open}
         transparent
-        animationType="none"
+        animationType="fade"
         statusBarTranslucent
         navigationBarTranslucent
         onRequestClose={close}
@@ -257,11 +325,11 @@ export function Choice({
       }}
     >
       <View
-        className={`h-6 w-6 items-center justify-center border border-foreground ${kind === "radio" ? "rounded-full" : "rounded-small"}`}
+        className={`h-6 w-6 items-center justify-center border ${checked ? "border-ask" : "border-strong"} ${kind === "radio" ? "rounded-full" : "rounded-small"}`}
       >
         {checked ? (
           <View
-            className={`h-3 w-3 bg-foreground ${kind === "radio" ? "rounded-full" : ""}`}
+            className={`h-3 w-3 bg-ask ${kind === "radio" ? "rounded-full" : ""}`}
           />
         ) : null}
       </View>

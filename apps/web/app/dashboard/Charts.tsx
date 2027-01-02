@@ -22,7 +22,7 @@ import {
   type End,
   type Kind,
   type Range,
-} from "./data";
+} from "@matka/client";
 
 export const kindColors: Record<Kind, string> = {
   read: "var(--color-chart-read)",

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Appearance } from "react-native";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import { SignInScreen } from "../src/screens/SignIn";
 import config from "../app.json";
 
@@ -28,14 +28,14 @@ test("dark launch configuration stays fixed under light system appearance", asyn
     expect(config.expo.backgroundColor).toBe(colors.background);
     expect(config.expo.plugins).toContainEqual([
       "expo-splash-screen",
-      { backgroundColor: colors.background },
+      expect.objectContaining({ backgroundColor: colors.background }),
     ]);
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByTestId("sign-in-panel")).toHaveStyle({
       backgroundColor: colors.card.toLowerCase(),
       padding: 24,
       maxWidth: 400,
-      borderRadius: 12,
+      borderRadius: 16,
     });
     expect(screen.getByRole("header")).toHaveStyle({ fontSize: 20 });
   } finally {
