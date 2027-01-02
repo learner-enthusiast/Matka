@@ -175,11 +175,13 @@ async function world(
     };
     listener.command?.(command);
   };
+  // Matka may also ask it which models there are. That is no conversation.
   const entries = () =>
     (existsSync(log) ? readFileSync(log, "utf8") : "")
       .split("\n")
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as Record<string, unknown>);
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter(({ args }) => !(Array.isArray(args) && args[0] === "help"));
   return {
     ...{ agent, client, runs, run, start, selector, seen, allow },
     ...{ question, answer, reports, entries, asked, session, home },
