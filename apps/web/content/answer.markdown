@@ -18,9 +18,11 @@ Questions now appear in your account, and in the [phone app](/docs/phone) while 
 | From your browser or phone | Claude Code                   | Codex                        | The other five            |
 | -------------------------- | ----------------------------- | ---------------------------- | ------------------------- |
 | Approve or deny            | Yes                           | Yes                          | Yes, if Matka starts them |
-| Answer a question          | Yes                           | No, only in its terminal     | No                        |
+| Answer a question          | Yes                           | Yes, in its plan mode        | Yes, if Matka starts them |
 | Send a message             | While it works                | At any time                  | At any time               |
 | How long it waits for you  | 9½ minutes, then the terminal | 2 minutes, then the terminal | Until somebody answers    |
+
+Codex asks questions of its own only in plan mode. Otherwise it writes them as text and ends its turn, so send it a message. Gemini asks questions only in a folder that you trusted in Gemini itself.
 
 Some requests can only be denied from elsewhere: very long commands, connected (MCP) tools and tools that Matka does not know. For a file change you see the paths, not the content.
 

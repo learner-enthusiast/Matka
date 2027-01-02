@@ -33,7 +33,7 @@ const agents = [
     note: "Open them as you always do.",
     rows: [
       ["Claude Code", [true, true, true]],
-      ["Codex", [true, false, true]],
+      ["Codex", [true, true, true]],
     ],
   },
   {
@@ -48,11 +48,11 @@ const agents = [
       </>
     ),
     rows: [
-      ["Grok Build", [true, false, true]],
-      ["Cursor CLI", [true, false, true]],
-      ["Copilot CLI", [true, false, true]],
-      ["Antigravity CLI", [true, false, true]],
-      ["Gemini CLI", [true, false, true]],
+      ["Grok Build", [true, true, true]],
+      ["Cursor CLI", [true, true, true]],
+      ["Copilot CLI", [true, true, true]],
+      ["Antigravity CLI", [true, true, true]],
+      ["Gemini CLI", [true, true, true]],
     ],
   },
 ] as const;

@@ -28,7 +28,11 @@ export const cursor: Adapter = {
     })),
     ...{ firstWins: false, shellMark: "CURSOR_AGENT" },
     // Its own variables move conversations, but never the hooks.
-    host: { args: (effort) => [...effort, "acp"], resumes: "hosted" },
+    host: {
+      args: (effort) => [...effort, "acp"],
+      resumes: "hosted",
+      needsAskTool: true,
+    },
     directory: { folder: ".cursor" },
     resume: (sessionId) => ["--resume", sessionId],
     prompt: (text) => [` ${text}`],

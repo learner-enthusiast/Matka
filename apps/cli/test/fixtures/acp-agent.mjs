@@ -32,12 +32,101 @@ const offered = process.env.ACP_BARE
     };
 let serial = 0;
 const waiting = new Map();
-const ask = (params) =>
+const call = (method, params) =>
   new Promise((resolve) => {
     const id = `q${String(++serial)}`;
     waiting.set(id, resolve);
-    send({ id, method: "session/request_permission", params });
+    send({ id, method, params });
   });
+const ask = (params) => call("session/request_permission", params);
+
+const QUESTION = "Which colour do you want?";
+/** Grok, Copilot and Antigravity have a way to ask. The others get a tool. */
+const questions = {
+  grok: () =>
+    call("_x.ai/ask_user_question", {
+      ...{ sessionId: SESSION, toolCallId: "1", mode: "default" },
+      questions: [
+        {
+          ...{ id: "colour", question: QUESTION, multiSelect: false },
+          options: ["Red", "Blue"].map((label) => ({
+            ...{ id: label.toLowerCase(), label, description: "" },
+          })),
+        },
+      ],
+    }),
+  copilot: () =>
+    call("elicitation/create", {
+      ...{ sessionId: SESSION, mode: "form", message: QUESTION },
+      requestedSchema: {
+        type: "object",
+        properties: {
+          colour: { type: "string", title: "Colour", enum: ["Red", "Blue"] },
+        },
+      },
+    }),
+  antigravity: () =>
+    call("elicitation/create", {
+      ...{ sessionId: SESSION, mode: "form" },
+      message: "The agent has a question.",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          q1: {
+            ...{ type: "string", title: QUESTION },
+            oneOf: [
+              { const: "1", title: "Red" },
+              { const: "2", title: "Blue" },
+            ],
+          },
+          q1_other: { type: "string", title: "Other" },
+        },
+      },
+    }),
+};
+let server;
+/** As an MCP client does it, with permission first. */
+async function useTool() {
+  const toolCallId = `tool${String(++serial)}`;
+  const args = {
+    questions: [
+      { question: QUESTION, options: [{ label: "Red" }, { label: "Blue" }] },
+    ],
+  };
+  const of =
+    dialect === "cursor"
+      ? {
+          title: `${server.name}: ask_the_user`,
+          rawInput: {
+            providerIdentifier: server.name,
+            toolName: "ask_the_user",
+          },
+        }
+      : { title: `ask_the_user (${server.name} MCP Server)` };
+  update({ sessionUpdate: "tool_call", toolCallId, kind: "other", ...of });
+  const { outcome } = await ask({
+    sessionId: SESSION,
+    toolCall: { toolCallId, kind: "other" },
+    options: [
+      { optionId: "once", name: "Once", kind: "allow_once" },
+      { optionId: "no", name: "No", kind: "reject_once" },
+    ],
+  });
+  log({ tool: outcome.optionId });
+  const response = await fetch(server.url, {
+    method: "POST",
+    headers: Object.fromEntries(
+      server.headers.map(({ name, value }) => [name, value]),
+    ),
+    body: JSON.stringify({
+      ...{ jsonrpc: "2.0", id: 1, method: "tools/call" },
+      params: { name: "ask_the_user", arguments: args },
+    }),
+  });
+  const text = await response.text();
+  const { result } = JSON.parse(text.split("data: ").at(-1));
+  return result.content[0].text;
+}
 
 /** As the real programs sent it. See docs/agent-capabilities.md. */
 const describe = (command) =>
@@ -53,6 +142,10 @@ async function turn(text) {
   const [verb, ...rest] = text.split(" ");
   const command = rest.join(" ");
   if (verb === "hang") return new Promise((resolve) => (turn.stop = resolve));
+  if (verb === "ask") {
+    log({ answered: await (questions[dialect] ?? useTool)() });
+    return "end_turn";
+  }
   if (verb !== "run" && verb !== "vague") {
     update({
       sessionUpdate: "agent_message_chunk",
@@ -103,8 +196,12 @@ createInterface({ input: process.stdin })
       turn.stop?.("cancelled");
       return;
     }
-    if (method === "initialize") send({ id, result: { protocolVersion: 1 } });
-    else if (method === "session/new" && process.env.ACP_LOCKED)
+    if (["session/new", "session/load"].includes(method))
+      [server] = params.mcpServers;
+    if (method === "initialize") {
+      log({ client: params.clientCapabilities });
+      send({ id, result: { protocolVersion: 1 } });
+    } else if (method === "session/new" && process.env.ACP_LOCKED)
       send({ id, error: { code: -32000, message: "Sign in first" } });
     else if (method === "session/new")
       send({ id, result: { sessionId: SESSION, ...offered } });

@@ -20,6 +20,45 @@
         "ranAfter": false,
         "outcome": "handed_off"
       },
+      "option": {
+        "shown": [
+          {
+            "text": "Which colour do you want?",
+            "options": [
+              {
+                "label": "Red"
+              },
+              {
+                "label": "Blue"
+              }
+            ],
+            "multiple": false
+          }
+        ],
+        "answer": "Blue",
+        "agentSaidIt": true,
+        "outcome": "handed_off"
+      },
+      "ownWords": {
+        "shown": [
+          {
+            "text": "Which colour do you want?",
+            "options": [
+              {
+                "label": "Red"
+              },
+              {
+                "label": "Blue"
+              }
+            ],
+            "multiple": false
+          }
+        ],
+        "answer": "Green",
+        "agentSaidIt": true,
+        "outcome": "handed_off",
+        "afterSeconds": 65
+      },
       "resume": {
         "resumed": true,
         "inPlanMode": true

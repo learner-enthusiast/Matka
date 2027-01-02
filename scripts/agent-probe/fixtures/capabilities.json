@@ -145,8 +145,9 @@
           "evidence": "fixtures/codex/evidence.json#permissionAllow"
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "No hook can answer a question."
+          "state": "native",
+          "evidence": "fixtures/codex/evidence.json#matkaAnswersQuestion",
+          "note": "Only in the shared local server. Codex asks only in its plan mode."
         },
         "answer.reply": {
           "state": "native",
@@ -240,8 +241,9 @@
           "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "Not told apart from a permission."
+          "state": "native",
+          "evidence": "fixtures/grok/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.reply": {
           "state": "unsupported",
@@ -340,8 +342,9 @@
           "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "Not reported."
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Through a tool that Matka gives it."
         },
         "answer.reply": {
           "state": "unsupported",
@@ -440,8 +443,9 @@
           "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "Not told apart from a permission."
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.reply": {
           "state": "unsupported",
@@ -538,8 +542,9 @@
           "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "It does not say that it asks."
+          "state": "native",
+          "evidence": "fixtures/agy/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.reply": {
           "state": "unsupported",
@@ -635,8 +640,9 @@
           "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
-          "state": "unsupported",
-          "note": "Not told apart from a permission."
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Through a tool that Matka gives it. Only in a folder that the person trusted."
         },
         "answer.reply": {
           "state": "unsupported",

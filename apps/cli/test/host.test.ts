@@ -182,8 +182,8 @@ async function world(
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Record<string, unknown>)
       .filter(
-        ({ args, hosted }) =>
-          !(Array.isArray(args) && args[0] === "--acp" && !hosted),
+        ({ args, hosted, client }) =>
+          !client && !(Array.isArray(args) && args[0] === "--acp" && !hosted),
       );
   return {
     ...{ agent, client, runs, run, start, selector, seen, allow },
@@ -236,6 +236,81 @@ test.each(hosts)(
     await wait(() => {
       expect(outcomes(one.entries())).toEqual(["once", "no"]);
     });
+  },
+);
+
+/** What each real agent was seen to take as the answer "Blue" or "Green". */
+const replies: Partial<Record<AgentKind, (answer: string) => unknown>> = {
+  grok: (answer) => ({
+    ...{ outcome: "accepted" },
+    answers: { "Which colour do you want?": [answer] },
+  }),
+  copilot: (colour) => ({ action: "accept", content: { colour } }),
+  antigravity: (answer) => ({
+    action: "accept",
+    content: answer === "Blue" ? { q1: "2" } : { q1_other: answer },
+  }),
+};
+const replyOf = (agent: AgentKind, answer: string) =>
+  replies[agent]?.(answer) ??
+  JSON.stringify({
+    answers: [{ question: "Which colour do you want?", answer }],
+  });
+const answered = (entries: Record<string, unknown>[]) =>
+  entries.flatMap((entry) => ("answered" in entry ? [entry["answered"]] : []));
+
+test.each(hosts)(
+  "%s: its questions are answered from elsewhere, or here",
+  async (agent) => {
+    const one = await world(agent);
+    const { type, screen } = one.start();
+    await one.allow();
+    type("ask");
+    const first = await one.question("question");
+    expect(first.request).toMatchObject({
+      questions: [
+        {
+          text: "Which colour do you want?",
+          options: [{ label: "Red" }, { label: "Blue" }],
+          multiple: false,
+        },
+      ],
+    });
+    expect((await one.seen())?.status).toBe("waiting_for_input");
+    one.answer(first, { kind: "question", answers: ["Blue"] });
+    await wait(() => {
+      expect(answered(one.entries())).toEqual([replyOf(agent, "Blue")]);
+    });
+    await wait(async () => {
+      expect((await one.seen())?.status).toBe("idle");
+      expect(one.reports).toContainEqual({
+        ...{ id: first.id, outcome: "handed_off" },
+      });
+    });
+    // In other words than those offered.
+    type("ask");
+    one.answer(await one.question("question", 1), {
+      ...{ kind: "question", answers: ["Green"] },
+    });
+    await wait(() => {
+      expect(answered(one.entries()).at(-1)).toEqual(replyOf(agent, "Green"));
+    });
+    // The person at the terminal chooses by number.
+    type("ask");
+    const third = await one.question("question", 2);
+    await wait(() => {
+      expect(screen.text.match(/2\. Blue/gu)).toHaveLength(3);
+    });
+    type("2");
+    await wait(() => {
+      expect(answered(one.entries())).toHaveLength(3);
+      expect(one.reports.map(({ id }) => id)).toContain(third.id);
+    });
+    expect(answered(one.entries()).at(-1)).toEqual(replyOf(agent, "Blue"));
+    // Nobody is asked whether the agent may ask.
+    expect(one.asked.some(({ request }) => request.kind === "permission")).toBe(
+      false,
+    );
   },
 );
 

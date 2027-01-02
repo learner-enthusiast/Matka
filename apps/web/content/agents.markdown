@@ -10,11 +10,11 @@ Matka works with seven coding agents. How much you can do from elsewhere depends
 | Antigravity CLI | `agy`            | Yes    | Yes                             | If Matka starts it       |
 | Gemini CLI      | `gemini`         | Yes    | Yes                             | If Matka starts it       |
 
-The last five ask only the program that started them. So [Matka has to start them](/docs/answer) if you want to approve, deny and send messages from elsewhere. In any other session of theirs, Matka shows that the agent waits for you.
+The last five ask only the program that started them. So [Matka has to start them](/docs/answer) if you want to approve, deny, answer and send messages from elsewhere. In any other session of theirs, Matka shows that the agent waits for you.
 
 ## Good to know
 
-- **Codex** skips Matka's hooks until you trust them in `/hooks`. Its own questions can only be answered in its terminal.
+- **Codex** skips Matka's hooks until you trust them in `/hooks`. It asks questions of its own only in plan mode.
 - **Cursor CLI** shows that it waits for you only for shell commands.
 - **Copilot CLI and Antigravity CLI** appear after their first prompt.
 - **Claude Code, Grok Build, Cursor CLI, Antigravity CLI and Gemini CLI** run hooks once you trust the folder.

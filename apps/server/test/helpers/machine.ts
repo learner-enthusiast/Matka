@@ -71,6 +71,13 @@ export function fakeThreads(): FakeThreads {
       return Promise.resolve(threads.result);
     },
     fate: () => Promise.resolve(threads.fates.shift() ?? "read"),
+    /** It asks nothing. Who follows it leaves with the turn. */
+    questions: (_id, _asked, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => {
+          resolve();
+        });
+      }),
     command(threadId, command, begin) {
       if (!threads.idle.has(threadId) || !begin())
         return Promise.resolve("unavailable");

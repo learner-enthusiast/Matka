@@ -19,13 +19,13 @@ After you upgrade Matka, run `matka-cli setup` again. In Codex, review the hooks
 | Request                           | Claude Code                             | Codex                                          |
 | --------------------------------- | --------------------------------------- | ---------------------------------------------- |
 | Permission: approve or deny       | Yes                                     | Yes                                            |
-| A question, answered with text    | Yes, when it uses its own question tool | No. Hooks cannot answer it                     |
+| A question, answered with text    | Yes, when it uses its own question tool | Yes, in the shared local server                |
 | A message to an idle session      | No. It is marked as not from the user   | Yes, in the shared local server                |
 | A message at any time             | With `--prompts`. See below             | With `--prompts`. See below                    |
 | Your own prompt while Matka waits | Visible the whole time                  | Appears after two minutes, or once Matka stops |
 | How long Matka waits              | 570 seconds                             | 120 seconds, or 1 hour for a message           |
 
-Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI can be approved, denied and sent messages in sessions that Matka hosts (`matka-cli run grok --answers`). They wait until somebody answers, and get a message once their turn is over. See [agent capabilities](agent-capabilities.md#other-agents).
+Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI can be approved, denied, answered and sent messages in sessions that Matka hosts (`matka-cli run grok --answers`). They wait until somebody answers, and get a message once their turn is over. See [agent capabilities](agent-capabilities.md#other-agents).
 
 What an agent does not support stays off. Matka does not type into terminals, start a new conversation or change an approval policy instead. Starting an agent is [another request with another consent](remote-launch.md).
 
@@ -33,7 +33,7 @@ What an agent does not support stays off. Matka does not type into terminals, st
 
 `matka-cli remote` shows these terms. Keep them equal to `apps/cli/src/commands/remote.ts`.
 
-- Anyone signed in to your Matka account can answer this session's permission requests, and its questions (Claude Code) or send it messages while it is idle (Codex).
+- Anyone signed in to your Matka account can answer this session's permission requests, and its questions, or send it messages while it is idle (Codex).
 - The command, file names or address that needs permission, the agent's questions and your answers are sent to the server and kept there. Text that looks like a password or key is hidden, but **not every secret can be recognized**.
 - With `--prompts`, they can also send it messages at any time, without being asked. The agent acts on them with the permissions that the session has.
 - With `--commands`, they can also run Codex's own `/compact` and `/review` in it while it is idle. `/compact` replaces the conversation so far with a summary, which cannot be undone. `/review` lets Codex look at the changes that are not committed. No other command can be run. See [the agents' own commands](native-commands.md).
@@ -108,6 +108,15 @@ With `matka-cli remote <session> --prompts`, you can steer an agent that asked n
 Below the field, the page says which session on which machine gets the message, and how far the last one got. Without consent it names the command that gives it. If the machine is not connected, it says that the message waits, for an hour at most. In the terminal, `matka` lists questions, answers and messages of all sessions with what became of them, but not their text.
 
 How it works: the daemon keeps one place for the next message open on the server, `promptInputId` of the session. It is stored like a question, so a message has the same path, locks, record and single delivery as an answer. Whoever repeats a request with the same place and text sends nothing twice. Places last an hour, and a new one opens after half of it.
+
+### Questions of Codex
+
+Codex has no hook for its questions. Its shared local server asks every program that follows a session, and takes the first answer. So the daemon follows an allowed session while a turn runs, and leaves when the turn ends.
+
+- The terminal shows the question as always. If it is answered there, the dashboard takes it back.
+- Only questions are answered this way. Approvals still go through the hook.
+- A question for a secret stays in the terminal.
+- Codex asks questions only in its plan mode. Otherwise it writes them as text, which ends the turn, and a message answers them.
 
 ### Codex messages
 

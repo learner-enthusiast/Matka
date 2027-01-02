@@ -109,6 +109,22 @@ function script({ marker, results, tools }: ModelRequest): Step {
       });
     case "fail":
       return run("exit 3");
+    case "question":
+      return once({
+        tool: "request_user_input",
+        input: {
+          questions: [
+            {
+              ...{ id: "colour", header: "Colour" },
+              question: "Which colour do you want?",
+              options: [
+                { label: "Red", description: "Warm" },
+                { label: "Blue", description: "Cold" },
+              ],
+            },
+          ],
+        },
+      });
     case "hang":
       return { hang: true };
     default:
@@ -180,6 +196,9 @@ async function startShared(bench: Bench, options: Options = {}) {
       messages,
       send: (message) => {
         open.send(JSON.stringify(message));
+      },
+      close: () => {
+        open.close();
       },
     });
     await client.initialize(experimental);
@@ -443,6 +462,74 @@ await runLab(
         unknown,
         stillUsable: /• (?:ok|title)/u.test(afterwards),
       };
+    },
+    /** Matka's own code answers a question of a thread in the shared server. */
+    async matkaAnswersQuestion() {
+      const bench = new Bench();
+      const { env } = configure(bench, {});
+      const server = spawn("codex", ["app-server", "--listen", "unix://"], {
+        ...{ cwd: bench.project, stdio: "ignore" },
+        env: { ...process.env, ...env },
+      });
+      try {
+        const socket = join(
+          env.CODEX_HOME,
+          "app-server-control/app-server-control.sock",
+        );
+        await until("socket", () => existsSync(socket));
+        const messages: Transport["messages"] = [];
+        const connection = new UnixWebSocket(`ws+unix://${socket}:/`, {
+          perMessageDeflate: false,
+        });
+        await once(connection, "open");
+        connection.on("message", (data: Buffer) => {
+          messages.push({
+            ...(JSON.parse(data.toString("utf8")) as Json),
+            receivedAt: Date.now(),
+          });
+        });
+        const owner = new Client({
+          messages,
+          send: (message) => {
+            connection.send(JSON.stringify(message));
+          },
+        });
+        await owner.initialize();
+        const thread = await owner.thread(bench);
+        await owner.turn(thread, "LAB:plain");
+        const { codexThreads } = (await import(
+          new URL(
+            "../../../apps/cli/dist/remote/codex-thread.js",
+            import.meta.url,
+          ).href
+        )) as typeof import("../../../apps/cli/src/remote/codex-thread.ts");
+        const heard: unknown[] = [];
+        const over = new AbortController();
+        await owner.begin(thread, "LAB:question", [], "plan");
+        const followed = codexThreads({
+          CODEX_HOME: env.CODEX_HOME,
+        }).questions(
+          thread,
+          (questions) => {
+            heard.push(questions);
+            return Promise.resolve(["Blue-from-matka"]);
+          },
+          over.signal,
+        );
+        await until("finish", () => owner.completed(thread).length > 1);
+        over.abort();
+        await followed;
+        // The person goes on afterwards.
+        const afterwards = await owner.turn(thread, "LAB:plain");
+        return {
+          ...{ heard: heard, afterwards },
+          reachedModel: requestsWith("Blue-from-matka").length > 0,
+          ownerToldResolved:
+            owner.notifications("serverRequest/resolved").length > 0,
+        };
+      } finally {
+        server.kill("SIGKILL");
+      }
     },
     /** Needs tmux, on the PATH or in LAB_TMUX. */
     async slowKeptOutput() {
@@ -1209,6 +1296,62 @@ await runLab(
             owner.notifications("serverRequest/resolved").length > 0,
           commandRan: bench.made("made.txt"),
         };
+      } finally {
+        shared.stop();
+      }
+    },
+    /**
+     * Codex only asks in its plan mode. Whoever follows the thread can answer,
+     * and whoever leaves without an answer takes nothing from the others.
+     */
+    async otherClientAnswersQuestion() {
+      const bench = new Bench();
+      const shared = await startShared(bench);
+      const METHOD = "item/tool/requestUserInput";
+      try {
+        const owner = shared.first;
+        const thread = await owner.thread(bench);
+        await owner.turn(thread, "LAB:plain");
+        const ask = async (from: Client, answer: string, leaves?: Client) => {
+          const before = owner.completed(thread).length;
+          const resolved = owner.notifications("serverRequest/resolved").length;
+          const asked = owner.notifications(METHOD).length;
+          await owner.begin(thread, "LAB:question", [], "plan");
+          await until("question", () => {
+            const all = [owner, from, ...(leaves ? [leaves] : [])];
+            return (
+              owner.notifications(METHOD).length > asked &&
+              all.every((one) => one.notifications(METHOD).length > 0)
+            );
+          });
+          leaves?.transport.close?.();
+          await sleep(leaves ? 1_500 : 300);
+          const stillOpen = owner.completed(thread).length === before;
+          const request = from.notifications(METHOD).at(-1);
+          from.transport.send({
+            id: request?.["id"],
+            result: { answers: { colour: { answers: [answer] } } },
+          });
+          await until("finish", () => owner.completed(thread).length > before);
+          return {
+            params: field(request, "params", "questions"),
+            stillOpen,
+            resolvedForOwner:
+              owner.notifications("serverRequest/resolved").length > resolved,
+            reachedModel: requestsWith(answer).length > 0,
+            hooks: bench
+              .hooks()
+              .map(({ payload }) => payload?.["hook_event_name"])
+              .slice(-4),
+          };
+        };
+        const other = await shared.attach();
+        await other.call("thread/resume", { threadId: thread });
+        const second = await ask(other, "Blue-from-second");
+        const leaving = await shared.attach();
+        await leaving.call("thread/resume", { threadId: thread });
+        const afterLeaving = await ask(owner, "Red-from-owner", leaving);
+        return { second, afterLeaving };
       } finally {
         shared.stop();
       }

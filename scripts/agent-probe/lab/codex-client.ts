@@ -91,6 +91,7 @@ export function installedHooks(matka: Matka): string {
 export type Transport = {
   messages: (Json & { receivedAt: number })[];
   send(message: Json): void;
+  close?: () => void;
 };
 
 /** One documented app-server client, over stdio or a WebSocket. */
@@ -150,10 +151,15 @@ export class Client {
     });
     return String(field(result, "thread", "id"));
   }
-  async begin(thread: string, text: string, extra: Json[] = []) {
+  async begin(thread: string, text: string, extra: Json[] = [], mode?: "plan") {
+    const settings = {
+      ...{ model: "gpt-5.5", reasoning_effort: null },
+      developer_instructions: null,
+    };
     const result = await this.call("turn/start", {
       threadId: thread,
       input: [{ type: "text", text }, ...extra],
+      ...(mode ? { collaborationMode: { mode, settings } } : {}),
     });
     return String(field(result, "turn", "id"));
   }

@@ -85,7 +85,7 @@ describe.each(hosts)("%s", (agent) => {
     expect(capabilities.turnFailure).toBe(names.includes("StopFailure"));
     expect(capabilities.remote).toEqual(
       agent === "codex"
-        ? { permission: true, question: false, reply: true, prompt: true }
+        ? { permission: true, question: true, reply: true, prompt: true }
         : { permission: true, question: true, reply: false, prompt: true },
     );
   });
@@ -308,7 +308,7 @@ describe.each(guests)("%s", (agent) => {
 
   it("is answered from elsewhere only when Matka hosts it, and says so", () => {
     expect(remoteSupport[agent]).toEqual({
-      ...{ permission: true, prompt: true, question: false, reply: false },
+      ...{ permission: true, prompt: true, question: true, reply: false },
     });
     expect(answersWhenHosted(agent)).toBe(true);
     expect(launch.host?.args([]).at(-1)).toMatch(/^(--)?(acp|stdio)$/u);

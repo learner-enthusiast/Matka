@@ -6,6 +6,8 @@ import { adapters } from "@matka/adapters";
 import {
   agentSessionIdSchema,
   type HookName,
+  type InterventionDecision,
+  type InterventionRequest,
   type LifecycleEvent,
   type Observation,
 } from "@matka/protocol";
@@ -15,6 +17,14 @@ import { profileOf } from "../runtime/history.ts";
 import { Runs, type Run } from "../runtime/runs.ts";
 import { captureVariables } from "../runtime/tmux.ts";
 import { Acp, ACP_VERSION } from "./acp.ts";
+import { ASK_TOOL, startAskTool, type AskTool } from "./ask-tool.ts";
+import {
+  questionIn,
+  requestOf,
+  restore,
+  typedAnswer,
+  type Asked as AgentQuestions,
+} from "./questions.ts";
 import { createScreen, type Screen } from "./screen.ts";
 import { modeIn, modelIn, offeredSchema, settingsOf } from "./settings.ts";
 import { merge, nameOf, show, toolCallSchema } from "./tools.ts";
@@ -52,7 +62,23 @@ const permissionSchema = z.looseObject({
 const stopSchema = z.looseObject({ stopReason: z.string() });
 
 type Answer = "approve" | "deny" | "cancelled";
-type Asked = { answer: (answer: Answer) => void };
+/** What stands on the screen and waits for the person. */
+type Asked = {
+  typed: (text: string) => void;
+  /** The turn was stopped, or the agent ended. */
+  cancel: () => void;
+};
+type OpenRequest = Extract<
+  InterventionRequest,
+  { kind: "permission" | "question" }
+>;
+
+/** What Cursor says of a tool from a server that it was given. */
+const askCallSchema = z.looseObject({
+  providerIdentifier: z.string(),
+  toolName: z.string(),
+});
+const waiting = { type: "permission.requested", tool: "other" } as const;
 
 /** It works, but not as it was asked to. */
 class Unwilling extends Error {}
@@ -77,6 +103,7 @@ class Host {
   private working = false;
   private failed = false;
   private asked: Asked | undefined;
+  private askTool: AskTool | undefined;
   private questions: Promise<unknown> = Promise.resolve();
   private reports: Promise<unknown> = Promise.resolve();
   private readonly ended = new AbortController();
@@ -177,10 +204,12 @@ class Host {
     for (const signal of ["SIGHUP", "SIGTERM"] as const)
       process.on(signal, this.finish);
     this.acp = new Acp(child.stdout, child.stdin, {
-      request: (method, params) =>
-        method === "session/request_permission"
-          ? this.permission(params)
-          : Promise.resolve(undefined),
+      request: (method, params) => {
+        if (method === "session/request_permission")
+          return this.permission(params);
+        const asked = questionIn(method, params);
+        return asked ? this.questionnaire(asked) : Promise.resolve(undefined);
+      },
       notification: (method, params) => {
         if (method === "session/update") this.update(params);
       },
@@ -212,7 +241,8 @@ class Host {
       }
     }
     this.ended.abort();
-    this.asked?.answer("cancelled");
+    this.asked?.cancel();
+    this.askTool?.close();
     this.report("SessionEnd", { type: "session.ended" });
     await Promise.race([this.reports, delay(GRACE_MS)]);
     this.screen.close();
@@ -244,10 +274,23 @@ class Host {
       clientCapabilities: {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
+        // Without these, agents keep their questions to themselves.
+        elicitation: { form: {} },
+        _meta: { askUserQuestion: true },
       },
       clientInfo: { name: "matka-cli", version: "1" },
     });
-    const place = { cwd: this.cwd, mcpServers: [] };
+    if (this.adapter.launch.host?.needsAskTool)
+      this.askTool = await startAskTool(
+        (asked, gone) => this.questionnaire(asked, gone),
+        (text) => {
+          this.send(`My answer to your question: ${text}`);
+        },
+      );
+    const place = {
+      cwd: this.cwd,
+      mcpServers: this.askTool ? [this.askTool.entry] : [],
+    };
     const opened = resume
       ? await acp.call("session/load", { sessionId: resume, ...place })
       : await acp.call("session/new", place);
@@ -333,18 +376,25 @@ class Host {
   /** One after another, as the person sees them. */
   private permission(params: unknown): Promise<unknown> {
     const { toolCall, options } = permissionSchema.parse(params);
-    const turn = this.turn;
-    const answered = this.questions.then(async () => {
+    const has = (kind: string) => options.find((one) => one.kind === kind);
+    const once = has("allow_once");
+    // Asking the person whether the person may be asked helps nobody.
+    if (
+      once &&
+      this.isAskTool(merge(this.calls.get(toolCall.toolCallId), toolCall))
+    )
+      return Promise.resolve({
+        outcome: { outcome: "selected", optionId: once.optionId },
+      });
+    return this.inTurn(async (isOver) => {
       const call = this.tool({ ...toolCall, status: "pending" });
-      const has = (kind: string) => options.find((one) => one.kind === kind);
-      const answer =
-        this.ended.signal.aborted || turn !== this.turn
-          ? "cancelled"
-          : await this.question(call, has("allow_once") !== undefined);
+      const answer = isOver
+        ? "cancelled"
+        : await this.question(call, once !== undefined);
       // Only ever for this one time. Lasting rules are made in the agent.
       const chosen =
         answer === "approve"
-          ? has("allow_once")
+          ? once
           : answer === "deny"
             ? has("reject_once")
             : undefined;
@@ -354,8 +404,99 @@ class Host {
           : { outcome: "cancelled" },
       };
     });
+  }
+  /** One after another. What was asked in a turn that was stopped is over. */
+  private inTurn<T>(ask: (isOver: boolean) => Promise<T>): Promise<T> {
+    const turn = this.turn;
+    const answered = this.questions.then(() =>
+      ask(this.ended.signal.aborted || turn !== this.turn),
+    );
     this.questions = answered.catch(() => undefined);
     return answered;
+  }
+  /** Its name has a random part, which only this agent was told. */
+  private isAskTool({
+    kind,
+    title,
+    rawInput,
+  }: z.infer<typeof toolCallSchema>): boolean {
+    const name = this.askTool?.name;
+    if (!name || (kind && kind !== "other")) return false;
+    const input = askCallSchema.safeParse(rawInput).data;
+    return (
+      (input?.providerIdentifier === name && input.toolName === ASK_TOOL) ||
+      title === `${ASK_TOOL} (${name} MCP Server)`
+    );
+  }
+
+  /** Questions of the agent itself, answered here or from elsewhere. */
+  private questionnaire(
+    { questions, reply }: AgentQuestions,
+    gone?: AbortSignal,
+  ): Promise<unknown> {
+    return this.inTurn(async (isOver) => {
+      if (isOver || gone?.aborted) return reply(undefined);
+      this.screen.say(
+        `\n${this.adapter.name} asks ${questions.length === 1 ? "a question" : `${String(questions.length)} questions`}:`,
+      );
+      const request = requestOf(questions);
+      const given: string[] = [];
+      const show = () => {
+        const item = questions[given.length];
+        if (!item) return;
+        const options = item.options.map(
+          ({ label, description }, index) =>
+            `  ${String(index + 1)}. ${label}${description ? ` (${description})` : ""}`,
+        );
+        this.screen.say([`\n${item.text}`, ...options].join("\n"));
+        this.screen.ask(
+          !options.length
+            ? "Your answer: "
+            : item.multiple
+              ? "Numbers, or your own answer: "
+              : "A number, or your own answer: ",
+        );
+      };
+      const over = new AbortController();
+      const answers = await new Promise<string[] | undefined>((resolve) => {
+        const cancel = () => {
+          resolve(undefined);
+        };
+        gone?.addEventListener("abort", cancel);
+        this.asked = {
+          cancel,
+          typed: (text) => {
+            const item = questions[given.length];
+            if (!item || !text.trim()) return;
+            given.push(typedAnswer(item, text));
+            if (given.length === questions.length) resolve(given);
+            else show();
+          },
+        };
+        show();
+        if (request)
+          void this.elsewhere(
+            request,
+            "AskUserQuestion",
+            over.signal,
+            (one) => {
+              if (one.kind === "question")
+                resolve(
+                  one.answers.map((text, index) =>
+                    restore(questions[index], request.questions[index], text),
+                  ),
+                );
+            },
+          );
+        else this.report("PermissionRequest", waiting);
+      });
+      over.abort();
+      this.asked = undefined;
+      this.screen.say(answers ? "Answered." : "Stopped.");
+      this.screen.ask("> ");
+      if (answers) this.report("PostToolUse", { type: "permission.answered" });
+      return reply(answers);
+    });
   }
 
   private async question(
@@ -371,16 +512,27 @@ class Host {
     this.screen.ask(canApprove ? "Allow once? (y/n) " : "Refuse with n: ");
     const over = new AbortController();
     const answer = await new Promise<Answer>((resolve) => {
+      const give = (given: Answer) => {
+        if (given !== "approve" || canApprove) resolve(given);
+      };
       this.asked = {
-        answer: (given) => {
-          if (given !== "approve" || canApprove) resolve(given);
+        cancel: () => {
+          resolve("cancelled");
+        },
+        typed: (text) => {
+          const word = text.trim().toLowerCase();
+          if (["y", "yes"].includes(word)) give("approve");
+          else if (["n", "no"].includes(word)) give("deny");
+          else this.screen.say("Type y or n.");
         },
       };
       if (!request || request.kind !== "permission") return;
       const offered = canApprove
         ? request
         : { ...request, allowed: ["deny" as const] };
-      void this.elsewhere(offered, nameOf(call), over.signal, resolve);
+      void this.elsewhere(offered, nameOf(call), over.signal, (one) => {
+        if (one.kind === "permission") resolve(one.action);
+      });
     });
     over.abort();
     this.asked = undefined;
@@ -398,13 +550,10 @@ class Host {
    * question is open, and the daemon can be started again.
    */
   private async elsewhere(
-    request: Extract<
-      NonNullable<ReturnType<typeof show>["request"]>,
-      { kind: "permission" }
-    >,
+    request: OpenRequest,
     tool: string,
     over: AbortSignal,
-    resolve: (answer: Answer) => void,
+    resolve: (decision: InterventionDecision) => void,
   ) {
     const observation = this.observation("PermissionRequest", {
       ...{ type: "permission.requested", tool },
@@ -427,9 +576,9 @@ class Host {
             // Leaving tells the daemon that it was answered here.
             { timeoutMs: waitMs + GRACE_MS, signal: over },
           );
-          if (decision?.kind === "permission") {
+          if (decision?.kind === request.kind) {
             this.screen.say("Answered from your dashboard.");
-            resolve(decision.action);
+            resolve(decision);
             await this.client
               .request("handed", { interventionId }, { timeoutMs: REPORT_MS })
               .catch(() => undefined);
@@ -524,10 +673,7 @@ class Host {
       return;
     }
     if (this.asked) {
-      const word = text.trim().toLowerCase();
-      if (["y", "yes"].includes(word)) this.asked.answer("approve");
-      else if (["n", "no"].includes(word)) this.asked.answer("deny");
-      else this.screen.say("Type y or n.");
+      this.asked.typed(text);
       return;
     }
     if (text.trim()) this.send(text);
@@ -544,7 +690,7 @@ class Host {
       this.turn++;
       this.messages.length = 0;
       this.acp?.notify("session/cancel", { sessionId: this.session });
-      this.asked?.answer("cancelled");
+      this.asked?.cancel();
     }
     this.screen.say("Press Ctrl+C again to end the agent.");
   }
