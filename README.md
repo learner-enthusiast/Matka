@@ -119,3 +119,7 @@ See [architecture](docs/architecture/overview.md), [local monitoring](docs/local
 ## Interface development
 
 [Design system and screenshots](docs/design-system.md) cover the dark-only welcome screens. The root development commands prepare shared dependencies first. For standalone frontend or native build commands on a fresh checkout run `pnpm exec turbo run build --filter=@matka/design-tokens --filter=@matka/welcome` first.
+
+## Licence
+
+[MIT](https://github.com/learner-enthusiast/Matka/blob/main/LICENSE)

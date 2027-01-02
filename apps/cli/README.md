@@ -109,3 +109,7 @@ npm install -g matka-cli@latest
 ```
 
 To remove it, run `matka-cli logout` and `matka-cli uninstall`, then `npm uninstall -g matka-cli`.
+
+## Licence
+
+[MIT](https://github.com/learner-enthusiast/Matka/blob/main/LICENSE)

@@ -67,6 +67,7 @@ function pack() {
       url: "git+https://github.com/learner-enthusiast/Matka.git",
       directory: "apps/cli",
     },
+    license: "MIT",
     homepage: "https://matka.arnabsamanta.in",
     bugs: "https://github.com/learner-enthusiast/Matka/issues",
     keywords: [
@@ -85,6 +86,7 @@ function pack() {
     bundleDependencies: internal.map((name) => `@matka/${name}`),
   });
   copyFileSync(join(root, "apps/cli/README.md"), join(target, "README.md"));
+  copyFileSync(join(root, "LICENSE"), join(target, "LICENSE"));
   const own = read(join(target, "package.json")).dependencies;
   for (const name of internal) {
     const source = join(root, "packages", name);
@@ -104,6 +106,7 @@ function pack() {
   );
   const paths = files.map(({ path }) => path);
   assert.ok(paths.includes("dist/main.js"));
+  assert.ok(paths.includes("LICENSE"));
   assert.ok(paths.includes("node_modules/@matka/protocol/dist/index.js"));
   assert.ok(!paths.some((path) => /\.env|\.test\.|\.tsbuildinfo/u.test(path)));
   return { version, file: join(work, filename), size, count: paths.length };
