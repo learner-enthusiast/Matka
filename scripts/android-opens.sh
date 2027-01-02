@@ -6,6 +6,9 @@ set -euo pipefail
 apk=$1 app=$2 text=$3
 image="system-images;android-34;google_apis;x86_64"
 tools=$ANDROID_HOME/cmdline-tools/latest/bin
+# The two tools below do not agree on a folder by themselves.
+export ANDROID_AVD_HOME=$HOME/.android/avd
+mkdir -p "$ANDROID_AVD_HOME"
 adb=$ANDROID_HOME/platform-tools/adb
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
   sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
