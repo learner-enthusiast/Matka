@@ -134,19 +134,23 @@ export async function ensureDetached(
   }
   const socket = socketFor(home, DAEMON);
   // Several commands may do this at once. One tmux and one daemon win.
-  await host(tmux, {
-    ...{ socket, env, cwd: home },
-    command: [
-      ...[node, entry, "daemon", "--detached"],
-      ...(projectNames ? ["--project-names"] : []),
-    ],
-  });
+  const start = () =>
+    host(tmux, {
+      ...{ socket, env, cwd: home },
+      command: [
+        ...[node, entry, "daemon", "--detached"],
+        ...(projectNames ? ["--project-names"] : []),
+      ],
+    });
+  let isOurs = await start();
   const deadline = Date.now() + START_MS;
   while (Date.now() < deadline) {
     const status = await statusOf(client);
     if (status?.mode === "detached")
       return { outcome: before ? "moved" : "started", status };
     await delay(50);
+    // One that was just stopped still sends its last events from there.
+    isOurs ||= await start();
   }
   throw new StorageError(
     "The daemon did not start in the background. Run matka-cli daemon to see why.",

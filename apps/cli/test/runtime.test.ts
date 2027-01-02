@@ -575,6 +575,36 @@ describe.skipIf(!tmux)("managed runs in tmux", () => {
     expect((await cli(["status"])).stdout).toContain("in the background");
   });
 
+  test("a daemon starts in the background while the last one still ends", async () => {
+    const { cli, home, inside, sockets } = world();
+    expect((await cli(["--detach"])).code).toBe(0);
+    const socket = join(sockets(), "daemon");
+    expect((await cli(["daemon", "stop"])).code).toBe(0);
+    await vi.waitFor(
+      () => expect(inside("daemon", "has-session").status).not.toBe(0),
+      10_000,
+    );
+    // Takes its place for a while, as one that sends its last events does.
+    const last = spawnSync(
+      tmux ?? "",
+      [
+        "-f",
+        "/dev/null",
+        "-S",
+        socket,
+        "new-session",
+        "-d",
+        "-s",
+        "matka",
+        "sleep 1",
+      ],
+      { env: isolated(home) },
+    );
+    expect(last.status).toBe(0);
+    expect((await cli(["--detach"])).stdout).toContain("in the background");
+    expect((await cli(["status"])).stdout).toContain("in the background");
+  });
+
   test("a run survives its terminal and reports how it ended", async () => {
     const { home, extra, start, inside, sockets, cli } = world();
     const terminal = join(home, "terminal.sock");

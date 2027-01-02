@@ -28,9 +28,9 @@ export type ModelList = {
       args: readonly string[];
       /**
        * Lines for a program that answers and then waits for more. Without them
-       * it says everything and ends.
+       * it says everything and ends. They can name the folder where it runs.
        */
-      input?: readonly unknown[];
+      input?: (cwd: string) => readonly unknown[];
       /** Nothing until the answer is there. */
       read: (output: string) => Model[];
     }

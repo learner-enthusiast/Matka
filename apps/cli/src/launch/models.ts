@@ -106,7 +106,7 @@ function ask(
     });
     // It may end before it has read them.
     child.stdin?.on("error", () => undefined);
-    for (const line of input ?? [])
+    for (const line of input?.(place.cwd) ?? [])
       child.stdin?.write(JSON.stringify(line) + "\n");
   });
 }

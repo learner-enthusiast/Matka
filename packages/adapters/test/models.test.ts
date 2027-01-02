@@ -31,12 +31,24 @@ test("each agent's own list is understood", () => {
       "Fetching available models...\ngemini-helium-high\tGemini Helium (High)\n",
     ),
   ).toEqual([{ id: "gemini-helium-high", name: "Gemini Helium (High)" }]);
+  const opened = JSON.stringify({
+    ...{ jsonrpc: "2.0", id: 2 },
+    result: {
+      models: {
+        currentModelId: "auto",
+        availableModels: [
+          { modelId: "auto", name: "Auto", description: "Let Copilot pick" },
+          { modelId: "auto", name: "Auto", _meta: { copilotUsage: "1x" } },
+        ],
+      },
+    },
+  });
   expect(
     read(
       "copilot",
-      '  `mouse`: whether.\n    - "no-model"\n\n  `model`: AI model to use.\n    - "claude-sonnet-5.5"\n    - "gpt-6.2-sol"\n\n  `other`: x\n    - "neither"\n',
-    ).map(({ id }) => id),
-  ).toEqual(["claude-sonnet-5.5", "gpt-6.2-sol"]);
+      `{"jsonrpc":"2.0","id":1,"result":{}}\n{"method":"session/update"}\n${opened}\n`,
+    ),
+  ).toEqual([{ id: "auto", name: "Auto" }]);
   const claude = JSON.stringify({
     type: "control_response",
     response: {

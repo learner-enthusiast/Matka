@@ -70,7 +70,7 @@ export const claudeCode: Adapter = {
         ...["--no-session-persistence", "--strict-mcp-config"],
         ...["--settings", JSON.stringify({ disableAllHooks: true })],
       ],
-      input: [
+      input: () => [
         {
           ...{ type: "control_request", request_id: "models" },
           request: { subtype: "initialize" },

@@ -68,7 +68,7 @@ export const codex: Adapter = {
       source: "account",
       // A server of its own for this question, without a thread.
       args: ["app-server"],
-      input: [
+      input: () => [
         {
           ...{ id: 1, method: "initialize" },
           params: { clientInfo: { name: "matka", version: "1" } },
