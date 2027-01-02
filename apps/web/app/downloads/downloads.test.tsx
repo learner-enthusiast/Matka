@@ -29,6 +29,7 @@ const release = (
 ) => ({
   ...{ tag_name: `v${version}`, draft: false, published_at: date },
   ...{ html_url: `https://github.com/r/${version}`, body: "- Faster inbox" },
+  target_commitish: "b136cc9".padEnd(40, "0"),
   assets: [
     {
       ...{ name: file, size: 41_000_000, digest: `sha256:${version}` },
@@ -76,6 +77,14 @@ test("offers the newest app and lists every version, newest first", async () => 
     "Command line 0.1.0",
   ]);
   expect(screen.getByText("Broken")).toBeDefined();
+  expect(
+    screen.getAllByRole("img", {
+      name: "Download version 0.1.0 on your phone",
+    }),
+  ).toHaveLength(1);
+  expect(
+    screen.getAllByRole("link", { name: "b136cc9" })[0]?.getAttribute("href"),
+  ).toMatch(/\/commit\/b136cc90+$/u);
 });
 
 test("still offers the command line when GitHub does not answer", async () => {

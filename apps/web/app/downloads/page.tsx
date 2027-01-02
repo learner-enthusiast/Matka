@@ -8,6 +8,7 @@ import { INSTALL, REPOSITORY } from "@/lib/site";
 import { Commands, Copy } from "../Copy";
 import { Markdown } from "../docs/Markdown";
 import { Frame } from "../home/Frame";
+import { QrCode } from "./QrCode";
 
 export const revalidate = 300;
 export const metadata = {
@@ -55,9 +56,13 @@ function AndroidPanel({
       {latest ? (
         <>
           <p className={quiet}>
-            Version {latest.version}, {size(latest.file.size)}. Open this page
-            on your phone, or send the file to it.
+            Version {latest.version}, {size(latest.file.size)}. Scan the code
+            with your phone, or download the file there.
           </p>
+          <QrCode
+            text={latest.file.url}
+            label={`Download version ${latest.version} on your phone`}
+          />
           <Button
             size="xl"
             className="w-fit"
@@ -133,6 +138,31 @@ function Entry({ release }: { release: Release }) {
                 View on GitHub
               </Button>
             </div>
+            <details className="rounded-lg border border-border">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+                QR code and build details
+              </summary>
+              <div className="flex flex-col gap-4 px-4 pb-4">
+                <QrCode
+                  text={release.file.url}
+                  label={`Download version ${release.version} on your phone`}
+                />
+                {release.commit && (
+                  <p className="text-sm text-muted-foreground">
+                    Built from{" "}
+                    <a
+                      href={`${REPOSITORY}/commit/${release.commit}`}
+                      className={`font-mono ${textLink}`}
+                    >
+                      {release.commit.slice(0, 7)}
+                    </a>
+                  </p>
+                )}
+                {release.file.sha256 && (
+                  <Checksum value={release.file.sha256} />
+                )}
+              </div>
+            </details>
           </>
         ) : release.problem ? (
           <p className={quiet}>{release.problem}</p>

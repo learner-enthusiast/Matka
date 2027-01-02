@@ -4,6 +4,7 @@ const githubSchema = z.array(
   z.object({
     tag_name: z.string(),
     html_url: z.url(),
+    target_commitish: z.string(),
     body: z.string().nullish(),
     draft: z.boolean(),
     published_at: z.string().nullable(),
@@ -35,6 +36,8 @@ export type Release = {
       kind: "android";
       notes: string;
       page: string;
+      /** What it was built from. */
+      commit?: string;
       file: { url: string; size: number; sha256?: string };
     }
   | { kind: "cli"; latest: boolean; problem?: string }
@@ -59,7 +62,7 @@ async function read(url: string) {
 export async function androidReleases(): Promise<Release[]> {
   const all = githubSchema.parse(
     await read(
-      "https://api.github.com/repos/learner-enthusiast/Matka/releases?per_page=50",
+      "https://api.github.com/repos/learner-enthusiast/Matka/releases?per_page=100",
     ),
   );
   return all.flatMap((release) => {
@@ -71,6 +74,9 @@ export async function androidReleases(): Promise<Release[]> {
       date: release.published_at,
       notes: release.body ?? "",
       page: release.html_url,
+      ...(/^[0-9a-f]{40}$/u.test(release.target_commitish) && {
+        commit: release.target_commitish,
+      }),
       file: {
         url: file.browser_download_url,
         size: file.size,
