@@ -127,7 +127,7 @@ export function Steer({
         Send a message
       </h2>
       <p className={"mt-1 " + muted}>
-        {allowed ? promptTarget(session) : promptRefused}
+        {allowed ? promptTarget(session) : promptRefused(session)}
       </p>
       {!allowed && <CommandList session={session} />}
       {allowed && setting && (

@@ -283,8 +283,11 @@ export function promptTarget(session: SessionSummary): string {
     ? to
     : `${to} The machine is not connected, so the message waits until it is back, for an hour at most.`;
 }
-export const promptRefused =
-  "This session takes no messages. To allow them, run “matka-cli remote <session> --prompts” on its machine.";
+export const promptRefused = ({ agent }: Pick<SessionSummary, "agent">) =>
+  "This session takes no messages. To allow them, run “matka-cli remote <session> --prompts” on its machine." +
+  (agent === "codex"
+    ? " If Codex was started from here, stop it and resume it first."
+    : "");
 /** Why a message was not taken, when the person should send it again. */
 export const promptNotes: Partial<Record<DecideOutput["status"], string>> = {
   already_answered: "Another message was sent just before. Send yours again.",
