@@ -35,7 +35,7 @@ export const linkDefaults = {
   /** Only a connection that lasted this long proves that all is well. */
   stableMs: 30_000,
   silenceMs: heartbeat.silenceMs as number,
-  callMs: 10_000,
+  callMs: 30_000,
   /** How often to look for a new pairing while there is none. */
   unpairedMs: 30_000,
 };

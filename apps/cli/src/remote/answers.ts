@@ -55,8 +55,13 @@ export type RemoteOptions = {
   waitMs?: number;
 };
 
-/** The server must have stored the question by then, or the hook goes on. */
-const REGISTER_MS = 5_000;
+/**
+ * The server must have stored the question by then, or the hook goes on. That
+ * takes about ten steps in its database, which can be on another continent.
+ */
+const REGISTER_MS = 15_000;
+/** Nobody can answer before the server knows that it is allowed. */
+const CONSENT_MS = 25_000;
 /** Nobody waits for a place for messages. A busy server may take its time. */
 const REGISTER_PROMPT_MS = 60_000;
 /** How long to try again while the server does not answer at all. */
@@ -351,11 +356,11 @@ export class RemoteAnswers {
   private setConsent(account: Credentials) {
     const change = this.consent.then(async () => {
       // The daemon may have started a moment ago.
-      await this.options.link?.opened(REGISTER_MS);
+      await this.options.link?.opened(CONSENT_MS);
       return this.api(account.server).remote(
         account.token,
         { v: INTERVENTION_VERSION, enabled: true },
-        AbortSignal.timeout(REGISTER_MS),
+        AbortSignal.timeout(CONSENT_MS),
       );
     });
     this.consent = change.catch(() => undefined);
@@ -404,7 +409,7 @@ export class RemoteAnswers {
           await this.api(account.server).remote(
             account.token,
             { v: INTERVENTION_VERSION, enabled: false },
-            AbortSignal.timeout(REGISTER_MS),
+            AbortSignal.timeout(CONSENT_MS),
           );
       })
       .catch(() => undefined);
