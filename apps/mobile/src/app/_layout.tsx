@@ -10,6 +10,7 @@ import { nativeColors as colors, nativeTheme } from "@matka/design-tokens";
 import { config } from "../lib/config";
 import { tokenCache } from "../lib/token-cache";
 import { Button, Muted } from "../ui";
+import { justSignedIn } from "../ui/Lock";
 import { Mark } from "../ui/Mark";
 
 export const stackStyle = {
@@ -75,6 +76,8 @@ const SLOW_MS = 10_000;
 function Screens() {
   const { isLoaded, isSignedIn } = useAuth();
   const [slow, setSlow] = useState(false);
+  // Runs before the account's screens are first drawn.
+  if (isLoaded && !isSignedIn) justSignedIn(true);
   useEffect(() => {
     if (isLoaded) return;
     const timer = setTimeout(() => {

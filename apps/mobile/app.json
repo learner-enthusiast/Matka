@@ -10,6 +10,12 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Matka shows your sessions only to you."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#121214",

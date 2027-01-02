@@ -7,6 +7,7 @@ import { clock } from "@matka/client";
 import { useAccount } from "../lib/account";
 import { useLive } from "../lib/live";
 import { Announce, Button, Card, Heading, Muted } from "../ui";
+import { LockSetting } from "../ui/Lock";
 import { liveWords } from "../ui/LiveStatus";
 
 const Info = ({ name, children }: { name: string; children: ReactNode }) => (
@@ -80,6 +81,7 @@ export function Account({
           }}
         />
       </Card>
+      <LockSetting />
       <Card className="gap-3">
         <Heading>Notifications</Heading>
         <Muted>

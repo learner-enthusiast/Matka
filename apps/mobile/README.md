@@ -36,6 +36,7 @@ Not in the app: creating an account, signing in through Google or GitHub (use th
 
 ## How it behaves
 
+- It asks for your finger, face or PIN when it starts and after a minute in the background, if the phone has a screen lock. Account turns this off. It guards the screens of this app only, and the phone's list of recent apps may still show the last one.
 - Clerk's tokens are in the phone's encrypted store. Sessions, questions and unsent answers are only in memory.
 - One connection is open while the app is on screen, and none in the background. Coming back reads everything again.
 - An answer that could not be sent is never kept for later, since it could be wrong by then.

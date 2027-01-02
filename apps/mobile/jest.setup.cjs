@@ -11,6 +11,12 @@ jest.mock("expo-secure-store", () => {
     deleteItemAsync: jest.fn((key) => Promise.resolve(void stored.delete(key))),
   };
 });
+// A phone without a screen lock, unless a test says otherwise.
+jest.mock("expo-local-authentication", () => ({
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+  getEnrolledLevelAsync: jest.fn(() => Promise.resolve(0)),
+  authenticateAsync: jest.fn(() => Promise.resolve({ success: false })),
+}));
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
