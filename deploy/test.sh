@@ -39,8 +39,9 @@ finish() {
   [[ ! $ids ]] || docker rm -f $ids >/dev/null
   docker volume rm "${COMPOSE_PROJECT_NAME}_redis_data" "${COMPOSE_PROJECT_NAME}_proxy_state" >/dev/null 2>&1 || true
   docker network rm "${COMPOSE_PROJECT_NAME}_default" >/dev/null 2>&1 || true
-  images=$(docker image ls -q --filter "reference=$COMPOSE_PROJECT_NAME-*" | sort -u)
-  [[ ! $images ]] || docker image rm -f $images >/dev/null 2>&1 || true
+  # By name: the groups build identical images, and an id would remove them all.
+  images=$(docker image ls --format '{{.Repository}}:{{.Tag}}' --filter "reference=$COMPOSE_PROJECT_NAME-*")
+  [[ ! $images ]] || docker image rm $images >/dev/null 2>&1 || true
   rm -rf "$work"
   exit "$code"
 }
