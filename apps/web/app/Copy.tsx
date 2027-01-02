@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -33,6 +33,8 @@ export function Copy({
       setState("failed");
     }
   }
+  const Icon =
+    state === "copied" ? CheckIcon : state === "failed" ? XIcon : CopyIcon;
   const said = { ready: "", copied: "Copied", failed: "Could not copy" }[state];
   return (
     <Button
@@ -43,11 +45,16 @@ export function Copy({
       title={label ? undefined : said || name}
       onClick={() => void copy()}
     >
-      {state === "copied" ? (
-        <CheckIcon data-icon="inline-start" />
-      ) : (
-        <CopyIcon data-icon="inline-start" />
-      )}
+      <Icon
+        key={state}
+        aria-hidden
+        data-icon="inline-start"
+        className={
+          state === "ready"
+            ? undefined
+            : `animate-in zoom-in-50 duration-150 ${label ? "" : state === "copied" ? "text-reply" : "text-fail"}`
+        }
+      />
       {label && (said || label)}
       <span role="status" className="sr-only">
         {said}
@@ -67,7 +74,7 @@ const split = (line: string) => {
  */
 export function Commands({ text }: { text: string }) {
   return (
-    <ul className="overflow-hidden rounded-lg border border-border bg-black font-mono text-sm text-foreground">
+    <ul className="overflow-hidden rounded-control border border-border bg-well font-mono text-[0.9375rem] text-foreground">
       {text
         .trim()
         .split("\n")
@@ -75,16 +82,18 @@ export function Commands({ text }: { text: string }) {
         .map(([command = "", note], index) => (
           <li
             key={index}
-            className="flex items-center gap-3 py-1 pr-1.5 pl-4 not-last:border-b not-last:border-border"
+            className="flex items-center gap-2 py-1 pr-1 pl-4 not-last:border-b not-last:border-border"
           >
-            <code className="no-scrollbar min-w-0 flex-1 overflow-x-auto whitespace-pre">
-              {command}
+            <div className="min-w-0 flex-1 py-1.5">
               {note && (
-                <span className="ml-4 hidden text-muted-foreground sm:inline">
+                <p className="font-sans text-sm leading-5 text-muted-foreground">
                   {note}
-                </span>
+                </p>
               )}
-            </code>
+              <code className="block leading-6 break-words whitespace-pre-wrap">
+                {command}
+              </code>
+            </div>
             <Copy text={command} name={`Copy ${command}`} />
           </li>
         ))}
@@ -95,14 +104,19 @@ export function Commands({ text }: { text: string }) {
 /** A prompt for a coding agent. */
 export function Prompt({ text }: { text: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border py-1.5 pr-1.5 pl-4">
-        <p className="text-sm text-muted-foreground">
+    <div className="overflow-hidden rounded-panel border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 pr-3 pl-5">
+        <p className="leading-6 text-muted-foreground">
           Paste this into Claude Code, Codex or another agent
         </p>
         <Copy text={text} label="Copy prompt" variant="default" />
       </div>
-      <p className="max-h-80 overflow-y-auto p-4 text-sm leading-6 text-foreground whitespace-pre-wrap">
+      <p
+        tabIndex={0}
+        role="region"
+        aria-label="The prompt"
+        className="max-h-96 overflow-y-auto p-5 leading-7 whitespace-pre-wrap -outline-offset-2"
+      >
         {text}
       </p>
     </div>
@@ -135,7 +149,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The same task for an agent and by hand. */
+/** The same task for an agent and by hand. Both stay in the page. */
 export function TwoWays({
   prompt,
   commands,
@@ -146,18 +160,14 @@ export function TwoWays({
   const way = useSyncExternalStore(subscribe, read, () => "agent");
   return (
     <Tabs value={way} onValueChange={(value) => choose(String(value))}>
-      <TabsList className="h-10!">
-        <TabsTrigger value="agent" className="px-4">
-          Ask your agent
-        </TabsTrigger>
-        <TabsTrigger value="hand" className="px-4">
-          By hand
-        </TabsTrigger>
+      <TabsList>
+        <TabsTrigger value="agent">Ask your agent</TabsTrigger>
+        <TabsTrigger value="hand">By hand</TabsTrigger>
       </TabsList>
-      <TabsContent value="agent">
+      <TabsContent value="agent" keepMounted>
         <Prompt text={prompt} />
       </TabsContent>
-      <TabsContent value="hand">
+      <TabsContent value="hand" keepMounted>
         <Commands text={commands} />
       </TabsContent>
     </Tabs>

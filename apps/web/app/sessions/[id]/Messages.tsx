@@ -8,9 +8,9 @@ import {
   type Api,
 } from "@matka/client";
 import { useResource } from "../../Live";
+import { done, failed } from "../../notify";
+import { muted } from "../../look";
 import { Button, Problem } from "../../ui";
-
-const muted = "text-body leading-5 text-muted-foreground";
 
 /** What connected agents left for this session, and whether they may. */
 export function Messages({
@@ -48,8 +48,9 @@ export function Messages({
         { sessionId: id, enabled },
         deadline(),
       );
+      done(enabled ? "Messages are allowed" : "Messages are stopped");
     } catch (cause) {
-      setFailure(refusal(cause));
+      setFailure(failed("The setting was not changed", refusal(cause)));
     } finally {
       await refresh();
       setBusy(false);
@@ -58,8 +59,8 @@ export function Messages({
   if (!open && !data?.items.length) return null;
   const enabled = data?.enabled === true;
   return (
-    <section aria-labelledby="messages" className="mt-8">
-      <h2 id="messages" className="text-body font-semibold">
+    <section aria-labelledby="messages" className="mt-12">
+      <h2 id="messages" className="text-heading leading-7 font-bold">
         Messages from connected agents
       </h2>
       {!quiet && <Problem text={error} retry={refresh} />}
@@ -72,7 +73,7 @@ export function Messages({
           </p>
           <Button
             variant="secondary"
-            disabled={busy}
+            pending={busy}
             onClick={() => void allow(!enabled)}
           >
             {enabled ? "Stop messages" : "Allow messages"}
@@ -85,15 +86,18 @@ export function Messages({
           this session’s ID on its machine.
         </p>
       )}
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">
+      <p role="alert" className="text-body leading-6 [&:not(:empty)]:mt-3">
         {failure}
       </p>
       {data && data.items.length > 0 && (
         <ul className="mt-3 divide-y divide-border rounded-panel border border-border bg-card">
           {data.items.map((message) => (
-            <li key={message.id} className="px-4 py-3 text-body leading-5">
+            <li key={message.id} className="px-5 py-4 text-body leading-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <h3 className="min-w-0 font-medium break-words" translate="no">
+                <h3
+                  className="min-w-0 font-semibold break-words"
+                  translate="no"
+                >
                   {message.from.name}
                 </h3>
                 <time

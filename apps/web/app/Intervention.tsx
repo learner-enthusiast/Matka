@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { cn } from "cn";
 import {
   MAX_ANSWER_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -31,11 +32,13 @@ import {
   messageProblem,
 } from "@matka/client";
 import { useLive } from "./Live";
+import { failed } from "./notify";
+import { muted, textLink } from "./look";
 import { Button } from "./ui";
+import { Textarea } from "@/components/ui/textarea";
 
-const field =
-  "w-full rounded-field border border-border bg-input px-3 py-2 text-body leading-5 text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
-const muted = "text-body leading-5 text-muted-foreground";
+/** Answers on their way to the agent, or already there. */
+const given = new Set(["submitted", "sent", "received", "handed_off"]);
 
 /** Counts down by the server's clock, whatever this browser's says. */
 function useTimeLeft({ expiresAt, now }: InterventionView) {
@@ -98,7 +101,7 @@ export function Intervention({
       status.current?.focus();
     } catch (cause) {
       // It may have been stored. Sending the same answer again is harmless.
-      setError(problem(cause));
+      setError(failed("Your answer was not confirmed", problem(cause)));
     } finally {
       setBusy(false);
     }
@@ -107,20 +110,32 @@ export function Intervention({
   return (
     <article
       aria-labelledby={heading}
-      className="rounded-panel border border-border bg-card p-4"
+      className="pot px-5 pb-7 sm:px-7"
+      data-state={
+        open ? "waiting" : given.has(item.state) ? "answered" : "over"
+      }
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 id={heading} className="text-body font-medium">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 pt-4">
+        <h3 id={heading} className="text-heading leading-7 font-bold">
           {requestTitle(item.request)}
         </h3>
         {item.state === "waiting" && (
-          <p className={muted + " tabular-nums"}>{timeLeft(left)}</p>
+          <p
+            className={cn(
+              "text-body leading-6 tabular-nums",
+              left < 60_000
+                ? "font-semibold text-ask"
+                : "text-muted-foreground",
+            )}
+          >
+            {timeLeft(left)}
+          </p>
         )}
       </div>
       {showSession && (
         <p className={muted + " break-words"}>
           <Link
-            className="rounded-small text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
+            className={textLink}
             href={`${SESSIONS_PATH}/${item.sessionId}`}
           >
             <span translate="no">{sessionName(item)}</span>
@@ -129,7 +144,7 @@ export function Intervention({
         </p>
       )}
       {item.escalated && (
-        <p className="mt-2 text-body leading-5">
+        <p className="mt-2 text-body leading-6">
           A connected agent asked you to decide this.
         </p>
       )}
@@ -139,18 +154,21 @@ export function Intervention({
         ref={status}
         tabIndex={-1}
         role="status"
-        className={`text-body leading-5 outline-none ${open ? "sr-only" : "mt-3"}`}
+        className={`text-body leading-6 outline-none ${open ? "sr-only" : "mt-4 font-medium"}`}
       >
         {note}
         {item.state === "waiting" && !open
           ? stateWords("expired", agent)
           : stateWords(item.state, agent, item.reason)}
       </p>
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-4"
+      >
         {error}
       </p>
       {onHide && !open && (
-        <Button variant="secondary" className="mt-3" onClick={onHide}>
+        <Button variant="secondary" size="sm" className="mt-4" onClick={onHide}>
           Hide
         </Button>
       )}
@@ -164,7 +182,7 @@ function Request({
   item: InterventionView;
 }) {
   const answered = (text: string) => (
-    <p className="mt-2 text-body leading-5 break-words whitespace-pre-wrap">
+    <p className="mt-2 text-body leading-6 break-words whitespace-pre-wrap">
       <span className="text-muted-foreground">Your answer: </span>
       {text}
     </p>
@@ -179,7 +197,7 @@ function Request({
             tabIndex={0}
             role="region"
             aria-label="What it wants to do"
-            className="mt-3 max-h-60 overflow-auto rounded-field border border-border bg-input p-3 text-body leading-5 break-words whitespace-pre-wrap focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-4 max-h-60 overflow-auto rounded-field bg-well px-4 py-3 font-mono text-[0.9375rem] leading-6 break-words whitespace-pre-wrap"
           >
             {request.detail}
           </pre>
@@ -205,7 +223,7 @@ function Request({
   if (request.kind === "question" && decision?.kind === "question")
     return request.questions.map(({ text }, index) => (
       <div key={text} className="mt-3">
-        <p className="text-body leading-5 break-words whitespace-pre-wrap">
+        <p className="text-body leading-6 break-words whitespace-pre-wrap">
           {text}
         </p>
         {answered(decision.answers[index] ?? "")}
@@ -238,12 +256,16 @@ function Permission({ item, busy, send }: ControlProps) {
     item.request.kind === "permission" ? item.request.allowed : [];
   if (confirming)
     return (
-      <div role="group" aria-label="Confirm approval" className="mt-3">
-        <p className="text-body leading-5 break-words">
+      <div
+        role="group"
+        aria-label="Confirm approval"
+        className="mt-4 animate-arrive"
+      >
+        <p className="text-body leading-6 break-words">
           Approve this on <span translate="no">{item.machine.name}</span>?{" "}
           {agent} goes ahead at once, and it cannot be undone here.
         </p>
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap gap-3">
           <Button
             variant="secondary"
             autoFocus
@@ -256,7 +278,7 @@ function Permission({ item, busy, send }: ControlProps) {
             Go back
           </Button>
           <Button
-            disabled={busy}
+            pending={busy}
             onClick={() => void send({ kind: "permission", action: "approve" })}
           >
             {busy ? "Approving…" : "Approve"}
@@ -265,10 +287,10 @@ function Permission({ item, busy, send }: ControlProps) {
       </div>
     );
   return (
-    <div className="mt-3 flex flex-wrap gap-3">
+    <div className="mt-4 flex flex-wrap gap-3">
       <Button
         variant="secondary"
-        disabled={busy}
+        pending={busy}
         onClick={() => void send({ kind: "permission", action: "deny" })}
       >
         {busy ? "Denying…" : "Deny"}
@@ -315,7 +337,7 @@ function Questions({
   return (
     <form
       ref={form}
-      className="mt-3 flex flex-col gap-4"
+      className="mt-4 flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         const empty = texts.findIndex((text) => !text.trim());
@@ -335,7 +357,7 @@ function Questions({
           }}
         />
       ))}
-      <Button type="submit" disabled={busy} className="self-start">
+      <Button type="submit" pending={busy} className="self-start">
         {busy ? "Sending…" : "Send answer"}
       </Button>
     </form>
@@ -358,18 +380,18 @@ function Question({
   const parts = chosen(text, multiple);
   return (
     <fieldset className="min-w-0">
-      <legend className="max-w-full text-body leading-5 wrap-anywhere whitespace-pre-wrap">
+      <legend className="max-w-full text-lg leading-7 font-medium wrap-anywhere whitespace-pre-wrap">
         {title}
       </legend>
       {options.map(({ label, description }) => (
         <label
           key={label}
-          className="mt-2 flex min-h-8 cursor-pointer items-start gap-3 rounded-small has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          className="mt-2.5 flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border px-4 py-2.5 transition-colors hover:border-strong has-checked:border-reply has-checked:bg-input has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
         >
           <input
             type={multiple ? "checkbox" : "radio"}
             name={id}
-            className="mt-0.5 size-4 shrink-0 accent-primary"
+            className="mt-0.5 outline-none"
             checked={parts.includes(label)}
             onChange={(event) => {
               onChange(
@@ -377,15 +399,15 @@ function Question({
               );
             }}
           />
-          <span className="min-w-0 text-body leading-5 wrap-anywhere">
-            {label}
+          <span className="min-w-0 text-body leading-6 wrap-anywhere">
+            <span className="font-medium">{label}</span>
             {description && (
               <span className="block text-muted-foreground">{description}</span>
             )}
           </span>
         </label>
       ))}
-      <label htmlFor={id + "text"} className={"mt-3 block " + muted}>
+      <label htmlFor={id + "text"} className={"mt-4 block " + muted}>
         {options.length
           ? "Your answer. Choose above or write your own."
           : "Your answer"}
@@ -432,7 +454,7 @@ function Message({ item, busy, send }: ControlProps) {
           update(0, value);
         }}
       />
-      <Button type="submit" disabled={busy} className="mt-3">
+      <Button type="submit" pending={busy} className="mt-3">
         {busy ? "Sending…" : "Send message"}
       </Button>
     </form>
@@ -457,12 +479,12 @@ export function TextArea({
 } & Omit<ComponentProps<"textarea">, "onChange">): ReactNode {
   return (
     <>
-      <textarea
+      <Textarea
         id={id}
         name={id}
         rows={3}
         autoComplete="off"
-        className={field + " mt-1 block resize-y"}
+        className="mt-1.5 resize-y"
         value={value}
         maxLength={max}
         aria-invalid={invalid}
@@ -472,7 +494,10 @@ export function TextArea({
           onChange(event.currentTarget.value);
         }}
       />
-      <p id={id + "error"} className="text-body leading-5 [&:not(:empty)]:mt-1">
+      <p
+        id={id + "error"}
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-1.5"
+      >
         {invalid ? error : ""}
       </p>
     </>

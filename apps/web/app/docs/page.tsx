@@ -3,7 +3,7 @@ import { DocPage } from "./DocPage";
 
 const [introduction] = docs;
 export const metadata = {
-  title: "Docs · Matka",
+  title: "Docs",
   description: introduction?.summary,
 };
 export default function Introduction() {

@@ -5,6 +5,7 @@ import { createClient } from "@matka/trpc/client";
 import type { Api } from "@matka/client";
 import { liveUrl, trpcUrl } from "../lib/config";
 import { LiveProvider } from "./Live";
+import { PageLoading, type PageShape } from "./Skeletons";
 
 /**
  * Waits for Clerk to activate the session. Just after sign-in the page is
@@ -13,10 +14,13 @@ import { LiveProvider } from "./Live";
  */
 export function WithApi({
   live = false,
+  shape = "list",
   children,
 }: {
   /** Listens for changes while the page is open. */
   live?: boolean;
+  /** What stands there until the page can be read. */
+  shape?: PageShape;
   children: (api: Api) => ReactNode;
 }) {
   const { getToken, userId } = useAuth();
@@ -25,12 +29,7 @@ export function WithApi({
     [getToken],
   );
   const api = useMemo(() => createClient(trpcUrl, token), [token]);
-  if (!userId)
-    return (
-      <p role="status" className="text-body text-muted-foreground">
-        Loading…
-      </p>
-    );
+  if (!userId) return <PageLoading shape={shape} />;
   return live ? (
     <LiveProvider key={userId} url={liveUrl} getToken={token}>
       {children(api)}

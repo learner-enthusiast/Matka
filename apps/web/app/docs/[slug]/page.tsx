@@ -17,8 +17,8 @@ export async function generateMetadata(props: Props) {
   const doc = await pageOf(props);
   return doc
     ? {
-        title: `${doc.title} · Matka docs`,
-        description: doc.summary,
+        title: { absolute: `${doc.title} · Matka docs` },
+        description: doc.summary.replaceAll("`", ""),
         alternates: {
           canonical: pathOf(doc),
           types: { "text/markdown": `${pathOf(doc)}.md` },

@@ -19,12 +19,14 @@ import {
   setupSteps,
   type Api,
 } from "@matka/client";
-import { Button, Problem, Select } from "../ui";
+import { Input } from "@/components/ui/input";
+import { NothingYet } from "../NothingYet";
+import { done, failed, found, lost } from "../notify";
+import { RowsSkeleton } from "../Skeletons";
+import { label, muted, panel } from "../look";
+import { Button, More, PageHead, Problem, Select } from "../ui";
 import { WithApi } from "../WithApi";
 import { AccessFields, smallestGrant, type Targets } from "./Access";
-
-const muted = "text-body leading-5 text-muted-foreground";
-const panel = "rounded-panel border border-border bg-card";
 
 export function Agents() {
   return <WithApi>{(api) => <AgentsView api={api} />}</WithApi>;
@@ -38,6 +40,7 @@ type Shown = {
 
 export function AgentsView({ api }: { api: Api }) {
   const [shown, setShown] = useState<Shown>();
+  const [part] = useState(() => ({}));
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState("");
@@ -72,30 +75,39 @@ export function AgentsView({ api }: { api: Api }) {
     };
   }, [load]);
 
+  useEffect(() => {
+    if (error) lost(part, error, load);
+    else found(part);
+  }, [part, error, load]);
+  useEffect(
+    () => () => {
+      found(part, true);
+    },
+    [part],
+  );
+
   const { resource, connections = [], targets } = shown ?? {};
   const active = connections.filter(({ state }) => state === "active");
   const ended = connections.filter(({ state }) => state !== "active");
   return (
-    <div className="w-full max-w-2xl">
-      <h1 className="text-heading font-semibold tracking-tight">
-        Connected agents
-      </h1>
-      <p className={"mt-1 " + muted}>
-        Agents that can follow your sessions through MCP, and do more if you
-        allow it. Each one signs in as you and can be revoked by itself. Matka
-        knows the connection, not which conversation uses it.
-      </p>
+    <div className="w-full animate-arrive">
+      <PageHead
+        title="Connected agents"
+        lead="Agents that can follow your sessions through MCP, and do more if you allow it. Each one signs in as you and can be revoked by itself. Matka knows the connection, not which conversation uses it."
+      />
       <Problem text={error} retry={load} />
       {!shown && !error && (
-        <p role="status" className={"mt-6 " + muted}>
-          Loading connected agents…
-        </p>
+        <>
+          <p role="status" className={"mt-8 mb-3 " + muted}>
+            Loading connected agents…
+          </p>
+          <RowsSkeleton rows={3} />
+        </>
       )}
       {resource === null && (
-        <p className={`mt-6 p-6 text-body leading-5 ${panel}`}>
-          This server does not offer MCP. Its administrator can turn it on with
-          MATKA_MCP_URL.
-        </p>
+        <NothingYet title="This server does not offer MCP.">
+          Its administrator can turn it on with MATKA_MCP_URL.
+        </NothingYet>
       )}
       {resource && targets && (
         <>
@@ -114,7 +126,7 @@ export function AgentsView({ api }: { api: Api }) {
             />
           ) : (
             <Button
-              className="mt-6"
+              className="mt-8"
               onClick={() => {
                 setAdding(true);
                 setAdded("");
@@ -124,12 +136,13 @@ export function AgentsView({ api }: { api: Api }) {
             </Button>
           )}
           {!active.length && !adding && (
-            <p className={`mt-6 p-6 text-body leading-5 ${panel}`}>
-              No agent is connected.
-            </p>
+            <NothingYet title="No agent is connected.">
+              Connect one to let it follow your sessions. You decide what it may
+              see and do.
+            </NothingYet>
           )}
           {active.length > 0 && (
-            <ul className="mt-6 flex flex-col gap-3">
+            <ul className="mt-6 flex flex-col gap-4">
               {active.map((connection) => (
                 <Agent
                   key={connection.id}
@@ -142,14 +155,14 @@ export function AgentsView({ api }: { api: Api }) {
         </>
       )}
       {ended.length > 0 && (
-        <details className="mt-6">
-          <summary className="min-h-8 cursor-pointer rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <details className="more mt-6">
+          <summary className="min-h-9 rounded-small text-body font-medium text-muted-foreground hover:text-foreground">
             {String(ended.length)} earlier{" "}
             {ended.length === 1 ? "connection" : "connections"}
           </summary>
           <ul className={`mt-2 divide-y divide-border ${panel}`}>
             {ended.map(({ id, name, state, revokedAt, expiresAt }) => (
-              <li key={id} className="px-4 py-3 text-body leading-5">
+              <li key={id} className="px-5 py-4 text-body leading-6">
                 <span className="break-words" translate="no">
                   {name}
                 </span>
@@ -216,7 +229,7 @@ function NewAgent({
         ),
       );
     } catch (cause) {
-      setError(refusal(cause));
+      setError(failed("The connection was not confirmed", refusal(cause)));
       setBusy(false);
     }
   }
@@ -224,19 +237,19 @@ function NewAgent({
     <form
       aria-labelledby={title}
       noValidate
-      className={`mt-6 p-4 ${panel}`}
+      className={`mt-8 max-w-3xl animate-arrive p-5 sm:p-7 ${panel}`}
       onSubmit={(event) => {
         event.preventDefault();
         void create();
       }}
     >
-      <h2 id={title} className="text-body font-semibold">
+      <h2 id={title} className="text-heading leading-7 font-bold">
         Connect an agent
       </h2>
-      <label htmlFor={field} className={"mt-3 block " + muted}>
+      <label htmlFor={field} className={"mt-4 " + label}>
         Name
       </label>
-      <input
+      <Input
         ref={input}
         id={field}
         name="name"
@@ -246,14 +259,18 @@ function NewAgent({
         value={name}
         aria-invalid={missing}
         aria-describedby={missing ? wrong : undefined}
-        className="mt-1 block min-h-10 w-full rounded-field border border-border bg-input px-3 text-body text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="mt-1.5"
         onChange={(event) => {
           setName(event.currentTarget.value);
           setMissing(false);
         }}
       />
       {missing && (
-        <p id={wrong} role="alert" className="mt-1 text-body leading-5">
+        <p
+          id={wrong}
+          role="alert"
+          className="mt-1.5 text-body leading-6 font-medium text-fail"
+        >
           Enter a name, so that you recognize it later.
         </p>
       )}
@@ -275,14 +292,17 @@ function NewAgent({
       </div>
       <AccessFields grant={grant} targets={targets} onChange={setGrant} />
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" pending={busy}>
           {busy ? "Connecting…" : "Create connection"}
         </Button>
         <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
       </div>
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-3"
+      >
         {error}
       </p>
     </form>
@@ -336,11 +356,13 @@ function Agent({
     setBusy(true);
     setError("");
     try {
-      setNote(await change());
+      const said = await change();
+      setNote(said);
+      done(said ? `${name} has new access` : `${name} is revoked`);
       setMode("view");
       heading.current?.focus();
     } catch (cause) {
-      setError(refusal(cause));
+      setError(failed(`${name} was not changed`, refusal(cause)));
     } finally {
       setBusy(false);
       await reload();
@@ -353,14 +375,14 @@ function Agent({
   };
   const words = scopeWords(connection.scopes);
   return (
-    <li className={`p-4 ${panel}`}>
+    <li className={`p-5 sm:p-6 ${panel}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2
             ref={heading}
             tabIndex={-1}
             translate="no"
-            className="text-body font-medium break-words outline-none"
+            className="text-heading leading-7 font-bold break-words outline-none"
           >
             {name}
           </h2>
@@ -400,7 +422,7 @@ function Agent({
           </div>
         )}
       </div>
-      <p role="status" className="text-body leading-5 [&:not(:empty)]:mt-2">
+      <p role="status" className="text-body leading-6 [&:not(:empty)]:mt-2">
         {note}
       </p>
       {mode === "view" && (
@@ -411,8 +433,8 @@ function Agent({
             ))}
             {!words.length && <li>See nothing but its own connection</li>}
           </ul>
-          <details className="mt-2" open={isNew || !lastUsedAt}>
-            <summary className="min-h-8 cursor-pointer rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <details className="more mt-2" open={isNew || !lastUsedAt}>
+            <summary className="min-h-9 rounded-small text-body font-medium text-muted-foreground hover:text-foreground">
               How to connect it
             </summary>
             <Setup connection={connection} resource={resource} />
@@ -439,7 +461,7 @@ function Agent({
         >
           <AccessFields grant={grant} targets={targets} onChange={setGrant} />
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" pending={busy}>
               {busy ? "Saving…" : "Save access"}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={back}>
@@ -450,7 +472,7 @@ function Agent({
       )}
       {mode === "revoke" && (
         <div role="group" aria-label={`Confirm revoking ${name}`}>
-          <p className="mt-3 text-body leading-5 break-words">
+          <p className="mt-3 text-body leading-6 break-words">
             Revoke {name}? It loses access immediately, and messages that nobody
             read yet are withdrawn. What it did before stays done. Other agents
             stay connected.
@@ -465,7 +487,8 @@ function Agent({
               Keep connection
             </Button>
             <Button
-              disabled={busy}
+              variant="danger"
+              pending={busy}
               onClick={() =>
                 void run(async () => {
                   await api.connections.revoke.mutate(
@@ -481,7 +504,10 @@ function Agent({
           </div>
         </div>
       )}
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-3"
+      >
         {error}
       </p>
     </li>
@@ -501,12 +527,12 @@ function Setup({
       <ol className="flex flex-col gap-3">
         {setupSteps(connection, resource).map(({ say, copy }, index) => (
           <li key={say}>
-            <p className="text-body leading-5">{say}</p>
+            <p className="text-body leading-6">{say}</p>
             <pre
               tabIndex={0}
               aria-label={say}
               translate="no"
-              className="mt-1 overflow-x-auto rounded-field border border-border bg-input p-3 text-body leading-5 focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1.5 overflow-x-auto rounded-field bg-well px-4 py-3 font-mono text-[0.9375rem] leading-6"
             >
               {copy}
             </pre>
@@ -560,8 +586,8 @@ function Record({ api, version }: { api: Api; version: number }) {
     void load();
   }, [load, version]);
   return (
-    <section aria-labelledby="record" className="mt-8">
-      <h2 id="record" className="text-body font-semibold">
+    <section aria-labelledby="record" className="mt-12">
+      <h2 id="record" className="text-heading leading-7 font-bold">
         What they did
       </h2>
       <p className={"mt-1 " + muted}>
@@ -573,7 +599,7 @@ function Record({ api, version }: { api: Api; version: number }) {
           {data.items.map((entry) => (
             <li
               key={entry.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2 text-body leading-5"
+              className="flex flex-wrap items-baseline justify-between gap-x-4 px-5 py-3.5 text-body leading-6"
             >
               <p className="min-w-0 break-words">
                 <span className="font-medium" translate="no">
@@ -593,15 +619,15 @@ function Record({ api, version }: { api: Api; version: number }) {
         </ul>
       )}
       {data?.more && (
-        <Button
-          variant="secondary"
-          className="mt-3"
+        <More
+          shown={data.items.length}
+          failed={error !== ""}
           onClick={() => {
             setPages((old) => old + 1);
           }}
         >
           Show older entries
-        </Button>
+        </More>
       )}
     </section>
   );

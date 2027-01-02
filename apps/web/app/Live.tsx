@@ -20,6 +20,7 @@ import {
   type Reader,
   type Reading,
 } from "@matka/client";
+import { found, lost } from "./notify";
 
 type Listener = (signal: Signal) => void;
 type Live = {
@@ -118,20 +119,44 @@ export function useResource<T>(
     () => reader.current?.refresh() ?? Promise.resolve(),
     [],
   );
+  // One notice for the page, wherever the person has scrolled to.
+  const { error } = value;
+  const [part] = useState(() => ({}));
+  useEffect(() => {
+    if (error) lost(part, error, refresh);
+    else found(part);
+  }, [part, error, refresh]);
+  useEffect(
+    () => () => {
+      found(part, true);
+    },
+    [part],
+  );
   return { ...value, refresh };
 }
 
-const words: Record<Exclude<LiveState, "live">, string> = {
+const words: Record<LiveState, string> = {
+  live: "Live",
   connecting: "Connecting…",
   offline: "Not live. Trying to reconnect…",
   ended: "Not live. Reload the page to sign in again.",
+};
+const dots: Record<LiveState, string> = {
+  live: "bg-reply",
+  connecting: "animate-beat bg-work",
+  offline: "animate-beat bg-fail",
+  ended: "bg-fail",
 };
 /** Always present, so a change is announced and never moves the page. */
 export function LiveStatus() {
   const { state } = useLive();
   return (
-    <p role="status" className="min-h-5 text-body text-muted-foreground">
-      {state === "live" ? "Live" : words[state]}
-    </p>
+    <div className="flex min-h-8 items-center gap-2 text-body leading-5 text-muted-foreground">
+      <span
+        aria-hidden
+        className={`size-2.5 shrink-0 rounded-full ${dots[state]}`}
+      />
+      <p role="status">{words[state]}</p>
+    </div>
   );
 }

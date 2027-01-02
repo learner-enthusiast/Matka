@@ -13,9 +13,8 @@ import {
   subagentTree,
 } from "@matka/client";
 import { useResource } from "../../Live";
+import { muted } from "../../look";
 import { Problem } from "../../ui";
-
-const muted = "text-body leading-5 text-muted-foreground";
 
 /** What the session's agent said about the agents that it started. */
 export function Subagents({
@@ -39,8 +38,8 @@ export function Subagents({
   if (!data && (quiet || !error)) return null;
   const tree = data && subagentTree(data);
   return (
-    <section aria-labelledby="subagents" className="mt-8">
-      <h2 id="subagents" className="text-body font-semibold">
+    <section aria-labelledby="subagents" className="mt-12">
+      <h2 id="subagents" className="text-heading leading-7 font-bold">
         Subagents
       </h2>
       {data && (
@@ -89,7 +88,7 @@ function Level({
       className={
         top
           ? "mt-3 divide-y divide-border rounded-panel border border-border bg-card"
-          : "ml-4 border-l border-border"
+          : "ml-7 border-l-2 border-border"
       }
     >
       {nodes.map((node) => (
@@ -127,14 +126,12 @@ function One({ node }: { node: SubagentNode }) {
     ],
   ];
   return (
-    <details className="px-4 py-2 text-body leading-5">
-      <summary className="min-h-8 cursor-pointer rounded-small hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="more px-5 py-2.5 text-body leading-6">
+      <summary className="min-h-9 rounded-small font-medium">
         {subagentName(node)}
         <span
           className={
-            item.state === "working"
-              ? " text-foreground"
-              : " text-muted-foreground"
+            item.state === "working" ? " text-work" : " text-muted-foreground"
           }
         >
           {` · ${subagentStates[item.state]}`}

@@ -7,21 +7,18 @@ import {
   DEVICES_PATH,
   SESSIONS_PATH,
 } from "@matka/protocol";
-import { Mark } from "@matka/welcome";
+import { Brand, SkipLink } from "../Brand";
 import Health from "../Health";
 import { REPOSITORY } from "../../lib/site";
 import { Search } from "../docs/Search";
 import { AccountActions } from "./Login";
 import { Menu } from "./Menu";
 
-const link =
-  "inline-flex min-h-8 items-center rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
-
 const sections = [
   ["/#features", "What it does"],
+  ["/#agents", "Agents"],
   ["/docs", "Docs"],
   ["/downloads", "Downloads"],
-  ["/#agents", "Agents"],
 ] as const;
 const columns = [
   {
@@ -56,75 +53,84 @@ const columns = [
   },
 ] as const;
 
-function Brand() {
+export function Footer() {
   return (
-    <Link
-      href="/"
-      translate="no"
-      className="inline-flex min-h-10 items-center gap-2 rounded-small text-heading font-semibold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Mark className="h-6 w-6" cutout="stroke-background" />
-      Matka
-    </Link>
+    <footer className="mt-auto bg-well">
+      <div aria-hidden className="band text-border" />
+      <div className="shell grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-20">
+        <div className="col-span-full lg:col-span-1">
+          <Brand />
+          <p className="mt-3 mb-6 max-w-[38ch] leading-6 text-muted-foreground">
+            A matka is a clay pot that keeps water cool. This one keeps your
+            agents&rsquo; questions until you answer.
+          </p>
+          <Health />
+        </div>
+        {columns.map(({ title, links }) => (
+          <nav key={title} aria-label={title}>
+            <h2 className="text-body font-semibold">{title}</h2>
+            <ul className="mt-2">
+              {links.map(([href, name]) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    prefetch={false}
+                    className="inline-flex min-h-9 items-center rounded-small text-muted-foreground underline-offset-4 hover:text-foreground hover:underline pointer-coarse:min-h-11"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+    </footer>
   );
 }
 
 /** Header and footer of the public pages. */
-export function Frame({ children }: { children: ReactNode }) {
+export function Frame({
+  current,
+  children,
+}: {
+  /** The section this page belongs to. */
+  current?: "/docs" | "/downloads";
+  children: ReactNode;
+}) {
   return (
-    <div className="public min-h-dvh bg-background text-foreground">
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:p-4 focus:text-body"
-      >
-        Skip to content
-      </a>
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <SkipLink />
       <header className="sticky top-0 z-20 border-b border-border bg-background">
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-x-8 px-4 sm:px-6">
+        <div className="shell flex h-16 items-center justify-between gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           <Brand />
-          <nav aria-label="Main" className="hidden flex-1 gap-x-6 md:flex">
+          <nav aria-label="Main" className="hidden h-full lg:flex">
             {sections.map(([href, name]) => (
-              <Link key={href} href={href} className={link}>
+              <Link
+                key={href}
+                href={href}
+                aria-current={href === current ? "page" : undefined}
+                className="relative inline-flex items-center px-4 font-medium text-muted-foreground transition-colors after:absolute after:inset-x-4 after:-bottom-px after:h-[3px] after:origin-left after:scale-x-0 after:bg-ask after:transition-transform after:duration-200 hover:text-foreground aria-[current]:text-foreground aria-[current]:after:scale-x-100"
+              >
                 {name}
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center justify-end gap-1 sm:gap-2">
             <Search />
             <AccountActions />
-            <Menu links={sections} />
+            <Menu links={sections} current={current} />
           </div>
         </div>
       </header>
-      <main id="content" className="bg-background">
+      <main
+        id="content"
+        tabIndex={-1}
+        className="flex-1 bg-background outline-none"
+      >
         {children}
       </main>
-      <footer className="border-t border-border">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-          <div>
-            <Brand />
-            <p className="mt-2 mb-6 max-w-[36ch] text-body leading-5 text-muted-foreground">
-              A matka is a clay pot that keeps water cool. This one keeps your
-              agents&rsquo; questions until you answer.
-            </p>
-            <Health />
-          </div>
-          {columns.map(({ title, links }) => (
-            <nav key={title} aria-label={title}>
-              <h2 className="text-body font-medium">{title}</h2>
-              <ul className="mt-2">
-                {links.map(([href, name]) => (
-                  <li key={href}>
-                    <Link href={href} prefetch={false} className={link}>
-                      {name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

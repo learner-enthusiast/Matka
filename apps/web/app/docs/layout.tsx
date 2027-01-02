@@ -5,8 +5,8 @@ import { DocsNav } from "./Nav";
 
 export default function DocsLayout({ children }: { children: ReactNode }) {
   return (
-    <Frame>
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+    <Frame current="/docs">
+      <div className="shell lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-12">
         <DocsNav
           groups={groups.map(({ title, docs }) => ({
             title,

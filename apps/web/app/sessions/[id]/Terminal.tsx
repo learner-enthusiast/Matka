@@ -11,9 +11,10 @@ import type { SessionSummary } from "@matka/protocol";
 import { type Api, deadline, problem, sessionName } from "@matka/client";
 import { Output, type OutputLine } from "@matka/client/terminal";
 import { useLive } from "../../Live";
+import { Input } from "@/components/ui/input";
+import { done, failed } from "../../notify";
+import { label, muted } from "../../look";
 import { Button, Select } from "../../ui";
-
-const muted = "text-body leading-5 text-muted-foreground";
 
 /** What a managed run printed, for reading only. Nothing here reaches it. */
 export function Terminal({
@@ -72,7 +73,7 @@ export function Terminal({
     try {
       await step();
     } catch (cause) {
-      setError(problem(cause));
+      setError(failed("The server did not do that", problem(cause)));
     } finally {
       setBusy(false);
     }
@@ -97,8 +98,8 @@ export function Terminal({
     output.collecting = true;
   };
   return (
-    <section aria-labelledby="terminal" className="mt-8">
-      <h2 id="terminal" className="text-body font-semibold">
+    <section aria-labelledby="terminal" className="mt-12">
+      <h2 id="terminal" className="text-heading leading-7 font-bold">
         Terminal
       </h2>
       {!stream ? (
@@ -114,14 +115,14 @@ export function Terminal({
             recognizes them.
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-3">
-            <label className="min-w-40 grow text-body text-muted-foreground">
+            <label className={"min-w-40 grow " + label}>
               Show only lines with
-              <input
+              <Input
                 type="search"
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={100}
-                className="mt-1 block min-h-10 w-full rounded-field border border-border bg-input px-3 text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-1.5 font-normal"
                 value={filter}
                 onChange={(event) => {
                   setFilter(event.currentTarget.value);
@@ -171,7 +172,7 @@ export function Terminal({
             {first && (
               <Button
                 variant="secondary"
-                disabled={busy}
+                pending={busy}
                 onClick={() =>
                   void run(async () => {
                     await output.prepend(
@@ -188,7 +189,7 @@ export function Terminal({
             )}
             {confirming ? (
               <div role="group" aria-label="Confirm deleting the output">
-                <p className="text-body leading-5">
+                <p className="text-body leading-6">
                   Delete what is stored of this session&apos;s output for good?
                 </p>
                 <div className="mt-3 flex gap-3">
@@ -202,7 +203,8 @@ export function Terminal({
                     Keep it
                   </Button>
                   <Button
-                    disabled={busy}
+                    variant="danger"
+                    pending={busy}
                     onClick={() =>
                       void run(async () => {
                         await api.sessions.removeTerminal.mutate(
@@ -210,6 +212,7 @@ export function Terminal({
                           deadline(),
                         );
                         setConfirming(false);
+                        done("The stored output is deleted");
                       })
                     }
                   >
@@ -230,7 +233,10 @@ export function Terminal({
           </div>
         </>
       )}
-      <p role="alert" className="text-body [&:not(:empty)]:mt-3">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-3"
+      >
         {error}
       </p>
     </section>
@@ -257,7 +263,7 @@ function NoOutput({
         <Button
           variant="secondary"
           className="mt-3"
-          disabled={busy}
+          pending={busy}
           onClick={allow}
         >
           Allow terminal output
@@ -329,7 +335,7 @@ function Screen({
       role="region"
       aria-label={name}
       translate="no"
-      className="mt-3 h-96 overflow-auto rounded-panel border border-border bg-card p-3 font-mono text-caption leading-4 whitespace-pre focus-visible:ring-2 focus-visible:ring-ring"
+      className="mt-3 h-[28rem] max-h-[70dvh] overflow-auto rounded-panel border border-border bg-well p-4 font-mono text-[0.875rem] leading-6 whitespace-pre"
     >
       {lines.map((line) => (
         <Line key={line.key} line={line} />

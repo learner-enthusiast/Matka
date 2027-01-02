@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 export type NavGroup = {
   title: string;
@@ -11,8 +11,8 @@ export type NavGroup = {
 function Links({ groups }: { groups: readonly NavGroup[] }) {
   const path = usePathname();
   return groups.map(({ title, links }) => (
-    <div key={title} className="mb-6">
-      <h2 className="px-3 text-sm font-semibold">{title}</h2>
+    <div key={title} className="mb-7">
+      <h2 className="px-3 text-body font-semibold">{title}</h2>
       <ul className="mt-1.5">
         {links.map((link) => (
           <li key={link.href}>
@@ -20,8 +20,9 @@ function Links({ groups }: { groups: readonly NavGroup[] }) {
               href={link.href}
               aria-current={path === link.href ? "page" : undefined}
               className={cn(
-                "block rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                path === link.href && "bg-input font-medium text-ask",
+                "flex min-h-9 items-center rounded-control px-3 py-1.5 text-body leading-6 text-muted-foreground transition-colors hover:bg-card hover:text-foreground pointer-coarse:min-h-11",
+                path === link.href &&
+                  "bg-input font-medium text-foreground hover:bg-input",
               )}
             >
               {link.title}
@@ -40,18 +41,18 @@ export function DocsNav({ groups }: { groups: readonly NavGroup[] }) {
     <>
       <details
         key={path}
-        className="mt-4 rounded-lg border border-border bg-card lg:hidden"
+        className="more more-end mt-6 rounded-control border border-border bg-card lg:hidden"
       >
-        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+        <summary className="min-h-12 rounded-control px-4 font-medium">
           All guides
         </summary>
-        <nav aria-label="Guides" className="px-1 pt-2">
+        <nav aria-label="Guides" className="border-t border-border px-2 pt-4">
           <Links groups={groups} />
         </nav>
       </details>
       <nav
         aria-label="Guides"
-        className="sticky top-16 hidden max-h-[calc(100dvh-4rem)] overflow-y-auto py-10 pr-4 lg:block"
+        className="sticky top-16 hidden max-h-[calc(100dvh-4rem)] no-scrollbar -ml-3 overflow-y-auto py-12 lg:block"
       >
         <Links groups={groups} />
       </nav>

@@ -1,9 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
+import { cn } from "cn";
 import type { InterventionView } from "@matka/protocol";
 import { SOON_MS, type Api } from "@matka/client";
 import { Intervention, useAnswered } from "./Intervention";
 import { useResource } from "./Live";
+import { PotSkeleton } from "./Skeletons";
+import { muted } from "./look";
 import { Problem } from "./ui";
 
 const final = new Set(["handed_off", "uncertain", "not_delivered"]);
@@ -93,18 +96,28 @@ export function OpenQuestions({
     </li>
   );
   const count = blocking.length;
+  // Two next to each other where a page shows those of all sessions.
+  const cards = cn(
+    "mt-4 grid items-start gap-5",
+    !sessionId && "lg:grid-cols-2",
+  );
   return (
-    <section aria-labelledby="questions" className="mt-6">
-      <h2 id="questions" className="text-body font-semibold">
+    <section aria-labelledby="questions" className="mt-10">
+      <h2 id="questions" className="text-heading leading-7 font-bold">
         Needs your answer
       </h2>
-      <p role="status" className="mt-1 text-body text-muted-foreground">
+      <p role="status" className={"mt-1 " + muted}>
         {!data && !error && "Loading questions…"}
         {data &&
           (count
             ? `${String(count)} ${count === 1 ? "question is" : "questions are"} waiting.`
             : "Nothing is waiting for you.")}
       </p>
+      {!data && !error && (
+        <div className="mt-4 lg:w-1/2">
+          <PotSkeleton />
+        </div>
+      )}
       {!quiet && <Problem text={error} retry={refresh} />}
       {answered.map(
         ({ id, state }) =>
@@ -113,17 +126,15 @@ export function OpenQuestions({
           ),
       )}
       {answered.length + blocking.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-3">
-          {[...answered, ...blocking].map(card)}
-        </ul>
+        <ul className={cards}>{[...answered, ...blocking].map(card)}</ul>
       )}
       {idle.length > 0 && (
-        <details className="mt-3" open={Boolean(sessionId)}>
-          <summary className="min-h-8 cursor-pointer rounded-small text-body text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <details className="more mt-5" open={Boolean(sessionId)}>
+          <summary className="min-h-9 rounded-small text-body font-medium text-muted-foreground hover:text-foreground">
             {String(idle.length)} idle{" "}
             {idle.length === 1 ? "session" : "sessions"} can take a message
           </summary>
-          <ul className="mt-2 flex flex-col gap-3">{idle.map(card)}</ul>
+          <ul className={cards}>{idle.map(card)}</ul>
         </details>
       )}
     </section>

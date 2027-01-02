@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { cn } from "cn";
 import {
   ACTIVITY_PATH,
   DEVICE_ACTIVATE_PATH,
@@ -17,9 +18,13 @@ import {
 } from "@matka/client";
 import { LiveStatus, useResource } from "../Live";
 import { WithApi } from "../WithApi";
-import { Button, Problem, useNow } from "../ui";
-
-const muted = "text-body leading-5 text-muted-foreground";
+import { Commands } from "../Copy";
+import { NothingYet } from "../NothingYet";
+import { done, failed } from "../notify";
+import { RowsSkeleton } from "../Skeletons";
+import { muted, panel, textLink } from "../look";
+import { Button, PageHead, Problem, useNow } from "../ui";
+import { buttonVariants } from "@/components/ui/button";
 
 export function Devices() {
   return <WithApi live>{(api) => <DeviceList api={api} />}</WithApi>;
@@ -42,35 +47,45 @@ export function DeviceList({ api }: { api: Api }) {
   const now = useNow();
 
   return (
-    <section className="w-full max-w-2xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-heading font-semibold tracking-tight">Devices</h1>
-        <LiveStatus />
-      </div>
-      <p className={"mt-1 " + muted}>Machines paired with your account.</p>
+    <section className="w-full animate-arrive">
+      <PageHead
+        title="Devices"
+        lead="Machines paired with your account."
+        side={
+          <>
+            <LiveStatus />
+            <Link href={DEVICE_ACTIVATE_PATH} className={buttonVariants()}>
+              Pair a machine
+            </Link>
+          </>
+        }
+      />
       <Problem text={error} retry={refresh} />
       {!devices && !error && (
-        <p role="status" className={"mt-6 " + muted}>
-          Loading devices…
-        </p>
+        <>
+          <p role="status" className={"mt-8 mb-3 " + muted}>
+            Loading devices…
+          </p>
+          <RowsSkeleton rows={3} />
+        </>
       )}
       {devices?.length === 0 && (
-        <div className="mt-6 rounded-panel border border-border bg-card p-6">
-          <p className="text-body">No machines are paired yet.</p>
-          <p className={"mt-1 " + muted}>
-            Run matka-cli login in a terminal, then{" "}
-            <Link
-              className="text-foreground underline underline-offset-2"
-              href={DEVICE_ACTIVATE_PATH}
-            >
+        <NothingYet title="No machines are paired yet.">
+          <p>Run this in a terminal on the machine that your agents use.</p>
+          <div className="mt-5 text-left text-foreground">
+            <Commands text="matka-cli login" />
+          </div>
+          <p className="mt-5">
+            Then{" "}
+            <Link className={textLink} href={DEVICE_ACTIVATE_PATH}>
               enter its code
             </Link>
             .
           </p>
-        </div>
+        </NothingYet>
       )}
       {devices && devices.length > 0 && (
-        <ul className="mt-6 divide-y divide-border rounded-panel border border-border bg-card">
+        <ul className={cn("mt-8 divide-y divide-border", panel)}>
           {devices.map((device) => (
             <Device
               key={device.id}
@@ -104,18 +119,21 @@ function Device({
     try {
       await api.devices.revoke.mutate({ deviceId: device.id }, deadline());
       setConfirming(false);
+      done(`${device.name} is revoked`);
       await reload();
     } catch (cause) {
-      setError(problem(cause));
+      setError(failed(`${device.name} was not revoked`, problem(cause)));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <li className="p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <li className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-body font-medium break-all">{device.name}</h2>
+          <h2 className="text-heading leading-7 font-bold break-all">
+            {device.name}
+          </h2>
           <p className={muted}>
             {osName(device.os)} · CLI {device.cliVersion}
           </p>
@@ -132,7 +150,7 @@ function Device({
           </p>
           <p className={muted}>
             <Link
-              className="rounded-small underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className={textLink}
               href={`${ACTIVITY_PATH}?show=events&machine=${device.id}`}
               aria-label={`Activity of ${device.name}`}
             >
@@ -142,7 +160,7 @@ function Device({
               <>
                 {" · "}
                 <Link
-                  className="rounded-small underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className={textLink}
                   href={`${NEW_AGENT_PATH}?machine=${device.id}`}
                   aria-label={`New agent on ${device.name}`}
                 >
@@ -168,9 +186,9 @@ function Device({
         <div
           role="group"
           aria-label={`Confirm revoking ${device.name}`}
-          className="mt-3"
+          className="mt-5 animate-arrive border-t border-border pt-5"
         >
-          <p className="text-body leading-5">
+          <p className="text-body leading-6">
             Revoke {device.name}? It loses access immediately and must be paired
             again. Its history is kept.
           </p>
@@ -186,11 +204,18 @@ function Device({
             >
               Keep device
             </Button>
-            <Button disabled={busy} onClick={() => void revoke()}>
+            <Button
+              variant="danger"
+              pending={busy}
+              onClick={() => void revoke()}
+            >
               {busy ? "Revoking…" : "Revoke access"}
             </Button>
           </div>
-          <p role="alert" className="text-body [&:not(:empty)]:mt-3">
+          <p
+            role="alert"
+            className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-3"
+          >
             {error}
           </p>
         </div>

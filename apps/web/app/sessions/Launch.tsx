@@ -38,11 +38,9 @@ import {
 } from "@matka/client";
 import { TextArea } from "../Intervention";
 import { useResource } from "../Live";
+import { failed } from "../notify";
+import { label as labelLook, muted, textLink } from "../look";
 import { Button, Problem, Select, TextField } from "../ui";
-
-const muted = "text-body leading-5 text-muted-foreground";
-const link =
-  "rounded-small text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * Sends a request. Without an answer from the server it may have been stored
@@ -73,7 +71,7 @@ export function useLaunch(api: Api) {
       attempt.current = undefined;
       return launch.id;
     } catch (error) {
-      setNote(refusal(error));
+      setNote(failed("The request was not confirmed", refusal(error)));
       return undefined;
     } finally {
       sending.current = false;
@@ -164,7 +162,7 @@ export function Choices({
   return (
     <>
       <div>
-        <label htmlFor={id} className={"block " + muted}>
+        <label htmlFor={id} className={labelLook}>
           {isNeeded ? "First message" : "First message, if you want"}
         </label>
         <TextArea
@@ -186,7 +184,7 @@ export function Choices({
           />
           <p className={"mt-1 " + muted}>
             {!isTyped && wrongModel && (
-              <strong role="alert" className="text-foreground">
+              <strong role="alert" className="text-fail">
                 {wrongModel}{" "}
               </strong>
             )}
@@ -217,7 +215,10 @@ export function Choices({
           <p className={(efforts ? "mt-1 " : "") + muted}>{help}</p>
         </div>
       )}
-      <p role="alert" className="text-body leading-5 empty:hidden">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail empty:hidden"
+      >
         {wrongEffort}
       </p>
       {agent.modes.length > 0 && (
@@ -267,15 +268,15 @@ export function Receipt({
       await api.launches.cancel.mutate({ id }, deadline());
       setNote("");
     } catch (cause) {
-      setNote(refusal(cause));
+      setNote(failed("It could not be withdrawn", refusal(cause)));
     } finally {
       setBusy(false);
       await refresh();
     }
   };
   return (
-    <div className="rounded-panel border border-border bg-card p-4">
-      <p role="status" className="text-body leading-5">
+    <div className="rounded-panel border border-border bg-card p-5">
+      <p role="status" className="text-body leading-6 font-medium">
         {data ? launchWords(data) : error ? "" : "Reading the request…"}
       </p>
       <Problem text={error} retry={refresh} />
@@ -293,7 +294,10 @@ export function Receipt({
       )}
       {data?.sessionId && data.sessionId !== here && (
         <p className="mt-2 text-body">
-          <Link className={link} href={`${SESSIONS_PATH}/${data.sessionId}`}>
+          <Link
+            className={textLink}
+            href={`${SESSIONS_PATH}/${data.sessionId}`}
+          >
             Open the session
           </Link>
         </p>
@@ -302,13 +306,16 @@ export function Receipt({
         <Button
           variant="secondary"
           className="mt-3"
-          disabled={busy}
+          pending={busy}
           onClick={() => void cancel()}
         >
           Withdraw
         </Button>
       )}
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-2">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-2"
+      >
         {note}
       </p>
       {data && isLaunchOpen(data) && (
@@ -349,8 +356,8 @@ export function LaunchControls({
     void refresh();
   };
   return (
-    <section aria-labelledby="control" className="mt-8">
-      <h2 id="control" className="text-body font-semibold">
+    <section aria-labelledby="control" className="mt-12">
+      <h2 id="control" className="text-heading leading-7 font-bold">
         {resume ? "Go on with this session" : "Agent on the machine"}
       </h2>
       {last && (
@@ -396,7 +403,7 @@ function Stop({ api, session, id, sent }: ControlProps & { id: string }) {
     <div className="mt-3">
       {confirming ? (
         <div role="group" aria-label={`Confirm stopping ${name}`}>
-          <p className="text-body leading-5">
+          <p className="text-body leading-6">
             Stop {name} on <span translate="no">{machine.name}</span>? What it
             is doing right now is cut off. The conversation is kept.
           </p>
@@ -411,7 +418,7 @@ function Stop({ api, session, id, sent }: ControlProps & { id: string }) {
             >
               Let it run
             </Button>
-            <Button disabled={busy} onClick={() => void stop()}>
+            <Button variant="danger" pending={busy} onClick={() => void stop()}>
               {busy ? "Sending…" : "Stop agent"}
             </Button>
           </div>
@@ -426,7 +433,10 @@ function Stop({ api, session, id, sent }: ControlProps & { id: string }) {
           Stop {name}…
         </Button>
       )}
-      <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-2">
+      <p
+        role="alert"
+        className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-2"
+      >
         {note}
       </p>
     </div>
@@ -487,7 +497,7 @@ export function TypedSetting({
     <div
       role="group"
       aria-label={`/${asked.setting}`}
-      className="mt-3 rounded-field border border-border bg-card p-3"
+      className="mt-3 rounded-panel border border-strong bg-card p-5"
     >
       {last ? (
         <Receipt api={api} id={last} here={session.id} />
@@ -500,7 +510,7 @@ export function TypedSetting({
           sent={setLast}
         />
       ) : (
-        <p role="status" className="text-body leading-5">
+        <p role="status" className="text-body leading-6">
           {data
             ? notChangeable(session.agent)
             : error
@@ -545,7 +555,7 @@ function Resume({
   };
   return (
     <form
-      className="mt-1 grid gap-3"
+      className="mt-2 grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         void resume();
@@ -563,11 +573,11 @@ function Resume({
       </p>
       <Choices {...{ agent, choices }} isChange={using !== undefined} />
       <div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" pending={busy}>
           {busy ? "Sending…" : replaces ? "Apply" : "Resume"}
         </Button>
       </div>
-      <p role="alert" className="text-body leading-5">
+      <p role="alert" className="text-body leading-6 font-medium text-fail">
         {note}
       </p>
     </form>

@@ -1,11 +1,12 @@
 "use client";
 import ErrorPage from "./error";
 import "./style.css";
-export default function GlobalError() {
+export default function GlobalError({ retry }: { retry: () => void }) {
   return (
-    <html lang="en" className="scheme-dark bg-background text-foreground">
+    <html lang="en" className="bg-background text-foreground scheme-dark">
       <body>
-        <ErrorPage />
+        <title>Matka could not load this page</title>
+        <ErrorPage retry={retry} />
       </body>
     </html>
   );

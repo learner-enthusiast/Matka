@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ArrowLeftIcon, ArrowRightIcon, SparklesIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { docs, markdownOf, pathOf, type Doc } from "@/content";
 import { SITE } from "@/lib/site";
 import { Copy } from "../Copy";
-import { Markdown } from "./Markdown";
+import { Inline, Markdown } from "./Markdown";
 import { OnThisPage } from "./OnThisPage";
 import { idOf, sectionsOf } from "./sections";
 
 const next =
-  "flex flex-1 flex-col gap-1 rounded-xl border border-border p-4 hover:border-reply focus-visible:ring-2 focus-visible:ring-ring";
+  "flex flex-1 flex-col gap-1 rounded-panel border border-border bg-card px-5 py-4 text-lg font-semibold transition-colors hover:border-strong hover:bg-hover";
 
 export function DocPage({ doc }: { doc: Doc }) {
   const at = docs.indexOf(doc);
@@ -23,62 +23,46 @@ export function DocPage({ doc }: { doc: Doc }) {
   const question = `Read ${SITE}${source} and help me with it.`;
   return (
     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-12">
-      <article className="max-w-3xl min-w-0 py-10">
-        <h1 className="font-display text-4xl font-bold tracking-tight text-balance sm:text-5xl">
-          {doc.title}
-        </h1>
-        <p className="mt-4 text-lg leading-8 text-muted-foreground">
-          {doc.summary}
+      <article className="mx-auto w-full max-w-3xl min-w-0 py-10 lg:py-14">
+        <h1 className="wide text-4xl sm:text-5xl">{doc.title}</h1>
+        <p className="mt-4 text-lg leading-7 text-muted-foreground">
+          <Inline text={doc.summary} />
         </p>
-        <div className="mt-5 mb-8 flex flex-wrap gap-2 border-b border-border pb-6">
+        <div className="mt-7 mb-10 flex flex-wrap gap-2 border-b border-border pb-7">
           <Copy
             text={markdownOf(doc)}
             label="Copy page for AI"
             variant="outline"
           />
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <a
-                href={`https://claude.ai/new?q=${encodeURIComponent(question)}`}
-                target="_blank"
-                rel="noreferrer"
-              />
-            }
+          <a
+            href={`https://claude.ai/new?q=${encodeURIComponent(question)}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "outline" })}
           >
             <SparklesIcon data-icon="inline-start" />
             Ask Claude
-          </Button>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <a
-                href={`https://chatgpt.com/?q=${encodeURIComponent(question)}`}
-                target="_blank"
-                rel="noreferrer"
-              />
-            }
+          </a>
+          <a
+            href={`https://chatgpt.com/?q=${encodeURIComponent(question)}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "outline" })}
           >
             Ask ChatGPT
-          </Button>
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            render={<a href={source} />}
-          >
+          </a>
+          <a href={source} className={buttonVariants({ variant: "ghost" })}>
             View Markdown
-          </Button>
+          </a>
         </div>
         <Markdown text={doc.body} />
         <nav
           aria-label="More guides"
-          className="mt-14 flex flex-col gap-4 sm:flex-row"
+          className="mt-16 flex flex-col gap-4 sm:flex-row"
         >
           {before && (
             <Link href={pathOf(before)} className={next}>
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-body font-normal text-muted-foreground">
                 <ArrowLeftIcon aria-hidden="true" className="size-4" />
                 Previous
               </span>
@@ -87,7 +71,7 @@ export function DocPage({ doc }: { doc: Doc }) {
           )}
           {after && (
             <Link href={pathOf(after)} className={`${next} sm:items-end`}>
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-body font-normal text-muted-foreground">
                 Next
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
               </span>
@@ -96,7 +80,7 @@ export function DocPage({ doc }: { doc: Doc }) {
           )}
         </nav>
       </article>
-      <aside className="sticky top-16 hidden max-h-[calc(100dvh-4rem)] self-start overflow-y-auto py-12 xl:block">
+      <aside className="sticky top-16 hidden max-h-[calc(100dvh-4rem)] self-start overflow-y-auto py-16 xl:block">
         {headings.length > 1 && <OnThisPage headings={headings} />}
       </aside>
     </div>

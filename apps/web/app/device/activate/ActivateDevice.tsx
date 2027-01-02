@@ -9,6 +9,10 @@ import {
 } from "@matka/protocol";
 import { deadline, osName, problem, type Api } from "@matka/client";
 import { WithApi } from "../../WithApi";
+import { Input } from "@/components/ui/input";
+import { Commands } from "../../Copy";
+import { failed } from "../../notify";
+import { label, muted, textLink } from "../../look";
 import { Button, Panel } from "../../ui";
 
 const unavailable: Record<UnavailableStatus, string> = {
@@ -18,7 +22,7 @@ const unavailable: Record<UnavailableStatus, string> = {
   already_decided:
     "That code has already been used. Run matka-cli login again if you still need to pair.",
 };
-const note = "mt-2 text-body leading-5 text-muted-foreground";
+const note = "mt-3 " + muted;
 
 type Step =
   | { name: "enter" }
@@ -26,7 +30,7 @@ type Step =
   | { name: "done"; approved: boolean; machineName: string };
 
 export function ActivateDevice() {
-  return <WithApi>{(api) => <Activation api={api} />}</WithApi>;
+  return <WithApi shape="code">{(api) => <Activation api={api} />}</WithApi>;
 }
 
 export function Activation({ api }: { api: Api }) {
@@ -42,7 +46,7 @@ export function Activation({ api }: { api: Api }) {
     try {
       await action();
     } catch (cause) {
-      setError(problem(cause));
+      setError(failed("The server did not answer that", problem(cause)));
     } finally {
       setBusy(false);
     }
@@ -91,7 +95,10 @@ export function Activation({ api }: { api: Api }) {
   }
 
   const alert = (
-    <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-3">
+    <p
+      role="alert"
+      className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-3"
+    >
       {error}
     </p>
   );
@@ -105,7 +112,7 @@ export function Activation({ api }: { api: Api }) {
             : `${step.machineName} was not given access.`}
         </p>
         <p className="mt-4 text-body">
-          <Link className="underline underline-offset-2" href={DEVICES_PATH}>
+          <Link className={textLink} href={DEVICES_PATH}>
             View your devices
           </Link>
         </p>
@@ -121,7 +128,7 @@ export function Activation({ api }: { api: Api }) {
           able to send monitoring data to your Matka account. This does not turn
           on remote approvals.
         </p>
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body">
+        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 rounded-control bg-well px-5 py-4 text-body leading-6">
           {[
             ["Machine", request.machineName],
             ["System", osName(request.os)],
@@ -138,7 +145,7 @@ export function Activation({ api }: { api: Api }) {
         <div className="mt-6 grid grid-cols-2 gap-3">
           <Button
             variant="secondary"
-            disabled={busy}
+            pending={busy}
             onClick={() => {
               decide("deny");
             }}
@@ -146,7 +153,7 @@ export function Activation({ api }: { api: Api }) {
             Deny
           </Button>
           <Button
-            disabled={busy}
+            pending={busy}
             onClick={() => {
               decide("approve");
             }}
@@ -161,12 +168,12 @@ export function Activation({ api }: { api: Api }) {
   return (
     <Panel title="Pair a machine">
       <form onSubmit={lookup} noValidate>
-        <label htmlFor={field} className={"block " + note}>
+        <label htmlFor={field} className={"mt-5 " + label}>
           Enter the code shown by matka-cli login.
         </label>
-        <input
+        <Input
           id={field}
-          className="mt-3 min-h-10 w-full rounded-field border border-border bg-input px-3 py-2 text-center font-mono text-heading tracking-widest uppercase placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-3 h-16 text-center font-mono text-2xl font-medium tracking-[0.18em] uppercase placeholder:font-normal pointer-coarse:h-16"
           value={code}
           onChange={(event) => {
             setCode(event.target.value);
@@ -179,9 +186,18 @@ export function Activation({ api }: { api: Api }) {
           autoFocus
         />
         {alert}
-        <Button type="submit" className="mt-4 w-full" disabled={busy}>
+        <Button type="submit" size="lg" className="mt-5 w-full" pending={busy}>
           {busy ? "Checking…" : "Continue"}
         </Button>
+        <div className="mt-7 border-t border-border pt-6">
+          <p className={"mb-3 " + muted}>
+            No code yet? Run this in a terminal on that machine.{" "}
+            <Link href="/docs/install" className={textLink}>
+              How to install Matka
+            </Link>
+          </p>
+          <Commands text="matka-cli login" />
+        </div>
       </form>
     </Panel>
   );

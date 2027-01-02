@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { cn } from "cn";
 import { marked, type Token, type Tokens } from "marked";
 import { InfoIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Commands, Prompt, TwoWays } from "../Copy";
+import { textLink } from "../look";
 import { idOf } from "./sections";
 
 const is = <T extends Token>(token: Token, type: T["type"]): token is T =>
@@ -24,7 +26,10 @@ function inline(tokens: readonly Token[] = []): ReactNode {
       return (
         <code
           key={key}
-          className="rounded-sm bg-input px-1.5 py-0.5 font-mono text-[0.875em] text-foreground"
+          className={cn(
+            "rounded-sm bg-input px-1.5 py-0.5 font-mono text-[0.875em] break-words text-foreground",
+            token.text.length < 26 && "whitespace-nowrap",
+          )}
         >
           {token.text}
         </code>
@@ -32,12 +37,7 @@ function inline(tokens: readonly Token[] = []): ReactNode {
     if (is<Tokens.Link>(token, "link"))
       // Release notes come from elsewhere, so only these addresses are links.
       return /^(https:\/\/|\/(?!\/)|#)/u.test(token.href) ? (
-        <Link
-          key={key}
-          href={token.href}
-          prefetch={false}
-          className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
-        >
+        <Link key={key} href={token.href} prefetch={false} className={textLink}>
           {inline(token.tokens)}
         </Link>
       ) : (
@@ -49,27 +49,39 @@ function inline(tokens: readonly Token[] = []): ReactNode {
   });
 }
 
+/** On a phone every row becomes a small list, so nothing scrolls sideways. */
 function Table({ token }: { token: Tokens.Table }) {
+  const names = token.header.map(({ text }) => text.replaceAll("`", ""));
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-left text-sm leading-6">
-        <thead className="bg-card">
+    <div className="overflow-hidden rounded-panel border border-border">
+      <table role="table" className="w-full text-left leading-6 max-sm:block">
+        <thead className="bg-card max-sm:sr-only">
           <tr>
             {token.header.map((cell, key) => (
-              <th key={key} scope="col" className="px-4 py-2.5 font-medium">
+              <th key={key} scope="col" className="px-5 py-3 font-semibold">
                 {inline(cell.tokens)}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className="max-sm:block">
           {token.rows.map((row, key) => (
-            <tr key={key} className="border-t border-border align-top">
+            <tr
+              key={key}
+              role="row"
+              className="border-border align-top not-first:border-t max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:px-4 max-sm:py-4 sm:first:border-t"
+            >
               {row.map((cell, column) => (
                 <td
                   key={column}
-                  className={`min-w-32 px-4 py-2.5 ${column ? "text-muted-foreground" : ""}`}
+                  role="cell"
+                  className="min-w-0 break-words first:font-medium sm:px-5 sm:py-3"
                 >
+                  {column > 0 && names.length > 2 && (
+                    <span className="font-medium text-foreground sm:hidden">
+                      {names[column]}:{" "}
+                    </span>
+                  )}
                   {inline(cell.tokens)}
                 </td>
               ))}
@@ -81,9 +93,13 @@ function Table({ token }: { token: Tokens.Table }) {
   );
 }
 
+/** One line of text with code or links in it. */
+export const Inline = ({ text }: { text: string }) =>
+  inline(marked.Lexer.lexInline(text));
+
 const headings = {
-  2: "mt-8 scroll-mt-24 font-display text-2xl font-semibold tracking-tight",
-  3: "mt-4 scroll-mt-24 font-display text-lg font-semibold tracking-tight",
+  2: "wide mt-10 text-[1.625rem]",
+  3: "mt-5 text-heading leading-7 font-bold",
 };
 
 function block(token: Token, key: number): ReactNode {
@@ -125,7 +141,7 @@ function block(token: Token, key: number): ReactNode {
     return <Table key={key} token={token} />;
   if (is<Tokens.Blockquote>(token, "blockquote"))
     return (
-      <Alert key={key} className="px-4 py-3">
+      <Alert key={key}>
         <InfoIcon />
         <AlertDescription className="leading-6">
           {token.tokens.map(block)}
@@ -154,7 +170,7 @@ export function Markdown({ text }: { text: string }) {
       ? token.text
       : undefined;
   return (
-    <div className="flex flex-col gap-4 text-base leading-7 text-muted-foreground [&_h2]:text-foreground [&_h3]:text-foreground [&_th]:text-foreground [&_td:first-child]:text-foreground">
+    <div className="flex min-w-0 flex-col gap-4.5 text-[1.0625rem] leading-7 text-muted-foreground [&_h2]:text-foreground [&_h3]:text-foreground [&_th]:text-foreground [&_td:first-child]:text-foreground">
       {tokens.map((token, key) => {
         const commands = code(tokens[key + 1], false);
         const prompt = code(token, true);

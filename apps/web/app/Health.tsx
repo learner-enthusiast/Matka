@@ -27,13 +27,13 @@ export default function Health() {
     <section aria-label="Server status">
       <Button
         variant="secondary"
-        disabled={pending}
+        pending={pending}
         onClick={() => void check()}
       >
         Check server
       </Button>
       <p
-        className="text-body leading-5 text-muted-foreground [&:not(:empty)]:mt-3"
+        className="text-body leading-6 text-muted-foreground [&:not(:empty)]:mt-3"
         role="status"
       >
         {message}

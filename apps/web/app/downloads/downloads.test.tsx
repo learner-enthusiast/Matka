@@ -63,7 +63,7 @@ test("offers the newest app and lists every version, newest first", async () => 
   render(await Downloads());
   expect(
     screen
-      .getByRole("button", { name: "Download for Android" })
+      .getByRole("link", { name: "Download for Android" })
       .getAttribute("href"),
   ).toBe("https://github.com/d/matka-v0.2.0.apk");
   expect(

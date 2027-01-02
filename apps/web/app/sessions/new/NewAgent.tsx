@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { ArrowLeftIcon } from "lucide-react";
 import { SESSIONS_PATH, type LaunchTarget } from "@matka/protocol";
 import {
   agentNames,
@@ -14,15 +15,22 @@ import {
   readKept,
 } from "@matka/client";
 import { LiveStatus, useResource } from "../../Live";
-import { Button, Problem, Select, TextField } from "../../ui";
+import { Commands } from "../../Copy";
+import { NothingYet } from "../../NothingYet";
+import { FieldsSkeleton } from "../../Skeletons";
+import { back, muted, textLink } from "../../look";
+import { Button, PageHead, Problem, Select, TextField } from "../../ui";
 import { WithApi } from "../../WithApi";
 import { Choices, Receipt, useChoices, useLaunch } from "../Launch";
 
-const muted = "text-body leading-5 text-muted-foreground";
 const ID = /^[0-9a-f-]{36}$/u;
 
 export function NewAgent() {
-  return <WithApi live>{(api) => <NewAgentView api={api} />}</WithApi>;
+  return (
+    <WithApi live shape="form">
+      {(api) => <NewAgentView api={api} />}
+    </WithApi>
+  );
 }
 const readQuery = (name: string) => {
   const value = new URLSearchParams(window.location.search).get(name) ?? "";
@@ -49,66 +57,77 @@ export function NewAgentView({ api }: { api: Api }) {
     );
   };
   return (
-    <div className="w-full max-w-2xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <Link
-          href={SESSIONS_PATH}
-          className="rounded-small text-body text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
+    <div className="w-full animate-arrive">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4">
+        <Link href={SESSIONS_PATH} className={back}>
+          <ArrowLeftIcon aria-hidden className="size-4" />
           All sessions
         </Link>
         <LiveStatus />
       </div>
-      <h1 className="mt-2 text-heading font-semibold tracking-tight">
-        New agent
-      </h1>
-      {request ? (
-        <div className="mt-4">
-          <Receipt key={request} api={api} id={request} />
-          <Button
-            variant="secondary"
-            className="mt-3"
-            onClick={() => {
-              show("");
-            }}
-          >
-            Start another
-          </Button>
+      <PageHead
+        title="New agent"
+        lead="It runs on your own machine, in a folder that you allowed there."
+      />
+      <div className="grid gap-x-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0">
+          {request ? (
+            <div className="mt-8">
+              <Receipt key={request} api={api} id={request} />
+              <Button
+                variant="secondary"
+                className="mt-3"
+                onClick={() => {
+                  show("");
+                }}
+              >
+                Start another
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Problem text={error} retry={refresh} />
+              {!data && !error && (
+                <>
+                  <p role="status" className={"mt-8 " + muted}>
+                    Looking for machines…
+                  </p>
+                  <FieldsSkeleton />
+                </>
+              )}
+              {data?.items.length === 0 && <NoMachine />}
+              {data && data.items.length > 0 && (
+                <Form api={api} targets={data.items} onSent={show} />
+              )}
+            </>
+          )}
         </div>
-      ) : (
-        <>
-          <Problem text={error} retry={refresh} />
-          {!data && !error && (
-            <p role="status" className={"mt-3 " + muted}>
-              Looking for machines…
-            </p>
-          )}
-          {data?.items.length === 0 && <NoMachine />}
-          {data && data.items.length > 0 && (
-            <Form api={api} targets={data.items} onSent={show} />
-          )}
-        </>
-      )}
-      <Recent api={api} except={request} />
+        <Recent api={api} except={request} />
+      </div>
     </div>
   );
 }
 
 function NoMachine() {
   return (
-    <div className="mt-4 rounded-panel border border-border bg-card p-6">
-      <p className="text-body font-medium">
-        No connected machine allows starting agents
+    <NothingYet title="No connected machine allows starting agents">
+      <p>
+        Allow a folder on the machine. The command explains what that means and
+        asks first.
       </p>
-      <p className={"mt-1 " + muted}>
-        On the machine, run{" "}
-        <code translate="no" className="text-foreground">
-          matka-cli launch allow --folder ~/your-project
-        </code>
-        . It explains what that means and asks first. A machine that sleeps or
-        is offline is not listed.
+      <div className="mt-5 text-left text-foreground">
+        <Commands
+          text={`matka-cli launch allow --folder ~/your-project --answers
+matka-cli --detach  # if Matka does not run there yet`}
+        />
+      </div>
+      <p className="mt-5">
+        A machine that sleeps or is offline is not listed.{" "}
+        <Link href="/docs/start-agents" className={textLink}>
+          How to start agents from elsewhere
+        </Link>
       </p>
-    </div>
+    </NothingYet>
   );
 }
 
@@ -167,19 +186,19 @@ function Form({
   };
   return (
     <form
-      className="mt-4 grid gap-4"
+      className="mt-8 grid gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
       {asked && !targets.some(({ machine }) => machine.id === asked) && (
-        <p role="status" className="text-body leading-5">
+        <p role="status" className="text-body leading-6">
           The machine that you came from does not allow starting agents, or is
           not connected. Choose another one here.
         </p>
       )}
-      <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
+      <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="sr-only">What to do</legend>
         {(
           [
@@ -189,12 +208,12 @@ function Form({
         ).map(([value, label]) => (
           <label
             key={value}
-            className="flex min-h-8 cursor-pointer items-center gap-2 text-body"
+            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-border px-4 text-body font-medium transition-colors hover:border-strong has-checked:border-foreground has-checked:bg-input has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
           >
             <input
               type="radio"
               name="kind"
-              className="accent-primary"
+              className="outline-none"
               checked={kind === value}
               onChange={() => {
                 setKind(value);
@@ -250,7 +269,10 @@ function Form({
               onChange={setNative}
             />
           ) : (
-            <p role="alert" className="text-body leading-5 empty:hidden">
+            <p
+              role="alert"
+              className="text-body leading-6 font-medium text-fail empty:hidden"
+            >
               {wrongId}
             </p>
           )}
@@ -258,7 +280,7 @@ function Form({
             {keptHelp(offer, kept)} It opens the same conversation, in its own
             folder, which has to be allowed. If Matka did not follow it before,
             only what happens from now on is shown. Sessions that you see under{" "}
-            <Link className="underline underline-offset-2" href={SESSIONS_PATH}>
+            <Link className={textLink} href={SESSIONS_PATH}>
               Sessions
             </Link>{" "}
             can be resumed there.
@@ -281,10 +303,19 @@ function Form({
           : "Its permission requests can only be answered on the machine."}
       </p>
       <div>
-        <Button type="submit" disabled={busy || why !== ""}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full sm:w-auto"
+          pending={busy}
+          disabled={why !== ""}
+        >
           {busy ? "Sending…" : isStart ? `Start ${name}` : `Resume ${name}`}
         </Button>
-        <p role="alert" className="text-body leading-5 [&:not(:empty)]:mt-2">
+        <p
+          role="alert"
+          className="text-body leading-6 font-medium text-fail [&:not(:empty)]:mt-2"
+        >
           {note || why}
         </p>
       </div>
@@ -304,15 +335,15 @@ function Recent({ api, except }: { api: Api; except: string }) {
   const items = data?.items.filter(({ id }) => id !== except) ?? [];
   if (!items.length) return null;
   return (
-    <section aria-labelledby="recent" className="mt-8">
-      <h2 id="recent" className="text-body font-semibold">
+    <section aria-labelledby="recent" className="mt-12">
+      <h2 id="recent" className="text-heading leading-7 font-bold">
         Recent requests
       </h2>
       <ul className="mt-3 divide-y divide-border rounded-panel border border-border bg-card">
         {items.map((launch) => (
-          <li key={launch.id} className="px-4 py-3 text-body leading-5">
+          <li key={launch.id} className="px-5 py-4 text-body leading-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <h3 className="font-medium">
+              <h3 className="font-semibold">
                 {{ start: "Start", resume: "Resume", stop: "Stop" }[
                   launch.kind
                 ] + ` ${agentNames[launch.agent]} on `}
@@ -329,7 +360,7 @@ function Recent({ api, except }: { api: Api; except: string }) {
               {launchWords(launch)}{" "}
               {launch.sessionId && (
                 <Link
-                  className="underline underline-offset-2"
+                  className={textLink}
                   href={`${SESSIONS_PATH}/${launch.sessionId}`}
                 >
                   Open the session

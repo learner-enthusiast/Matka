@@ -71,15 +71,19 @@ export function Search() {
     <>
       <Button
         variant="outline"
-        aria-label="Search the docs"
-        className="h-10 w-10 text-muted-foreground lg:w-52 lg:justify-start"
+        aria-label="Search docs"
+        className="w-10 px-0 text-muted-foreground max-xl:border-transparent pointer-coarse:w-11 xl:w-44 xl:justify-start xl:px-3"
         onClick={() => {
           setOpen(true);
         }}
       >
         <SearchIcon data-icon="inline-start" />
-        <span className="hidden flex-1 text-left lg:inline">Search docs</span>
-        <Kbd className="hidden lg:inline-flex">/</Kbd>
+        <span className="hidden flex-1 text-left font-medium xl:inline">
+          Search docs
+        </span>
+        <Kbd aria-hidden className="hidden xl:inline-flex">
+          /
+        </Kbd>
       </Button>
       <CommandDialog
         open={open}
@@ -89,7 +93,7 @@ export function Search() {
         }}
         title="Search the docs"
         description="Type to search all guides and commands"
-        className="sm:max-w-xl"
+        className="sm:max-w-2xl"
       >
         <Command shouldFilter={false} value={value} onValueChange={setSelected}>
           <CommandInput

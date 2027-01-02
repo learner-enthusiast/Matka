@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { cn } from "cn";
 import {
   SESSIONS_PATH,
   type ActivityEntry,
@@ -18,7 +19,10 @@ import {
   sessionName,
 } from "@matka/client";
 import { LiveStatus, useResource } from "../Live";
-import { Button, Problem, Select } from "../ui";
+import { NothingYet } from "../NothingYet";
+import { RowsSkeleton } from "../Skeletons";
+import { muted, textLink } from "../look";
+import { More, PageHead, Problem, Select } from "../ui";
 import { WithApi } from "../WithApi";
 import type { View } from "./view";
 
@@ -65,12 +69,17 @@ export function ActivityView({ api, start }: { api: Api; start: View }) {
     ({ type }) => type === "devices",
   );
   return (
-    <div className="w-full max-w-2xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-heading font-semibold tracking-tight">Activity</h1>
-        <LiveStatus />
-      </div>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="w-full animate-arrive">
+      <PageHead
+        title="Activity"
+        lead={
+          view.show === "events"
+            ? "Events of all shared sessions, newest first. Matka receives what happened, not what was said."
+            : "Every question asked through Matka and what became of it."
+        }
+        side={<LiveStatus />}
+      />
+      <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
         <Select
           label="Show"
           value={view.show}
@@ -127,26 +136,25 @@ function Events({ api, machine }: { api: Api; machine: string }) {
   );
   return (
     <>
-      <p className="mt-3 text-body leading-5 text-muted-foreground">
-        Events of all shared sessions, newest first. Matka receives what
-        happened, not what was said.
-      </p>
       <Problem text={error} retry={refresh} />
       {!data && !error && (
-        <p role="status" className="mt-6 text-body text-muted-foreground">
-          Loading events…
-        </p>
+        <>
+          <p role="status" className={"mt-6 mb-3 " + muted}>
+            Loading events…
+          </p>
+          <RowsSkeleton rows={6} />
+        </>
       )}
       {data?.items.length === 0 && (
-        <p className="mt-6 rounded-panel border border-border bg-card p-6 text-body leading-5">
+        <NothingYet>
           No events yet. They appear once a session is shared.
-        </p>
+        </NothingYet>
       )}
       {data && data.items.length > 0 && (
-        <ul className="mt-3 divide-y divide-border rounded-panel border border-border bg-card">
+        <ul className="mt-6 divide-y divide-border rounded-panel border border-border bg-card">
           {data.items.map((entry) => (
-            <li key={entry.id} className="px-4 py-2 text-body leading-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <li key={entry.id} className="px-5 py-3.5 text-body leading-6">
+              <div className="flex flex-col justify-between gap-x-4 sm:flex-row sm:items-baseline">
                 <p>
                   {entry.event ? eventWords(entry.event) : "Unreadable event"}
                 </p>
@@ -163,15 +171,15 @@ function Events({ api, machine }: { api: Api; machine: string }) {
         </ul>
       )}
       {data?.more && (
-        <Button
-          variant="secondary"
-          className="mt-3"
+        <More
+          shown={data.items.length}
+          failed={error !== ""}
           onClick={() => {
             setPages((old) => old + 1);
           }}
         >
           Show older events
-        </Button>
+        </More>
       )}
     </>
   );
@@ -188,7 +196,7 @@ function Place({
   return (
     <p className="break-words text-muted-foreground">
       <Link
-        className="rounded-small underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(textLink, "font-normal text-muted-foreground")}
         href={`${SESSIONS_PATH}/${entry.sessionId}`}
       >
         {agentSessionId
@@ -214,28 +222,30 @@ function Questions({ api }: { api: Api }) {
   );
   return (
     <>
-      <p className="mt-3 text-body leading-5 text-muted-foreground">
-        Every question asked through Matka and what became of it.
-      </p>
       <Problem text={error} retry={refresh} />
       {!data && !error && (
-        <p role="status" className="mt-6 text-body text-muted-foreground">
-          Loading activity…
-        </p>
+        <>
+          <p role="status" className={"mt-6 mb-3 " + muted}>
+            Loading activity…
+          </p>
+          <RowsSkeleton rows={6} />
+        </>
       )}
       {data?.items.length === 0 && (
-        <p className="mt-6 rounded-panel border border-border bg-card p-6 text-body leading-5">
+        <NothingYet>
           Nothing yet. Questions appear here once a session has remote answers
           turned on.
-        </p>
+        </NothingYet>
       )}
       {data && data.items.length > 0 && (
         <ul className="mt-6 divide-y divide-border rounded-panel border border-border bg-card">
           {data.items.map((entry) => (
-            <li key={entry.id} className="px-4 py-3 text-body leading-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <li key={entry.id} className="px-5 py-3.5 text-body leading-6">
+              <div className="flex flex-col justify-between gap-x-4 sm:flex-row sm:items-baseline">
                 <p>
-                  <span className="font-medium">{kindWords[entry.kind]}: </span>
+                  <span className="font-semibold">
+                    {kindWords[entry.kind]}:{" "}
+                  </span>
                   {what(entry)}
                 </p>
                 <time
@@ -251,15 +261,15 @@ function Questions({ api }: { api: Api }) {
         </ul>
       )}
       {data?.more && (
-        <Button
-          variant="secondary"
-          className="mt-3"
+        <More
+          shown={data.items.length}
+          failed={error !== ""}
           onClick={() => {
             setPages((old) => old + 1);
           }}
         >
           Show older activity
-        </Button>
+        </More>
       )}
     </>
   );

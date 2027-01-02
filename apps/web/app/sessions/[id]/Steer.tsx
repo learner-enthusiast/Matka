@@ -27,11 +27,11 @@ import {
 } from "@matka/client";
 import { TextArea } from "../../Intervention";
 import { useResource } from "../../Live";
+import { failed } from "../../notify";
+import { muted } from "../../look";
 import { Button } from "../../ui";
 import { TypedSetting } from "../Launch";
 import { CommandList, Picker } from "./Commands";
-
-const muted = "text-body leading-5 text-muted-foreground";
 
 /**
  * Sends the agent a message that it did not ask for, or runs one of its own
@@ -111,8 +111,9 @@ export function Steer({
       setNote(refused ?? "");
       onSent();
     } catch (error) {
+      const text = failed("The message was not confirmed", problem(error));
       setNote(
-        `${problem(error)} ${command ? "Run it again to find out whether it was stored. It can never run twice." : "Your message is still here."}`,
+        `${text} ${command ? "Run it again to find out whether it was stored. It can never run twice." : "Your message is still here."}`,
       );
     } finally {
       setBusy(false);
@@ -121,8 +122,8 @@ export function Steer({
   // Between two messages there is a moment without a place for the next.
   const allowed = promptInputId ?? (text || note || sent);
   return (
-    <section aria-labelledby={id + "title"} className="mt-8">
-      <h2 id={id + "title"} className="text-body font-semibold">
+    <section aria-labelledby={id + "title"} className="mt-12">
+      <h2 id={id + "title"} className="text-heading leading-7 font-bold">
         Send a message
       </h2>
       <p className={"mt-1 " + muted}>
@@ -142,16 +143,13 @@ export function Steer({
       <form
         ref={form}
         hidden={!allowed || setting !== undefined}
-        className="mt-1"
+        className="mt-2"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
-        <label
-          htmlFor={id}
-          className="block text-body leading-5 text-muted-foreground"
-        >
+        <label htmlFor={id} className={"block " + muted}>
           {promptHelp(session)}
         </label>
         <TextArea
@@ -206,7 +204,8 @@ export function Steer({
               type="submit"
               className="mt-3"
               variant={word === undefined ? "primary" : "secondary"}
-              disabled={busy || (!promptInputId && !attempt.current)}
+              pending={busy}
+              disabled={!promptInputId && !attempt.current}
             >
               {busy
                 ? "Sending…"
@@ -216,7 +215,7 @@ export function Steer({
             </Button>
           </>
         )}
-        <p role="status" className="text-body leading-5 [&:not(:empty)]:mt-2">
+        <p role="status" className="text-body leading-6 [&:not(:empty)]:mt-2">
           {note}
         </p>
         {sent && <Progress key={sent} api={api} id={sent} />}
@@ -245,9 +244,9 @@ function Confirm({
     <div
       role="group"
       aria-label={`Run /${command.name}`}
-      className="mt-3 rounded-field border border-border bg-card p-3"
+      className="mt-3 animate-arrive rounded-panel border border-strong bg-card p-5"
     >
-      <p className="text-body leading-5">
+      <p className="text-body leading-6">
         Run <span className="font-mono">/{command.name}</span> in{" "}
         <span translate="no">{sessionName(session)}</span> on{" "}
         <span translate="no">{session.machine.name}</span>? {command.confirm}
@@ -258,7 +257,7 @@ function Confirm({
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={busy || problem !== ""} onClick={onRun}>
+        <Button pending={busy} disabled={problem !== ""} onClick={onRun}>
           {busy ? "Sending…" : `Run /${command.name}`}
         </Button>
         <Button variant="secondary" disabled={busy} onClick={onCancel}>
@@ -281,7 +280,7 @@ function Progress({ api, id }: { api: Api; id: string }) {
     SOON_MS,
   );
   return (
-    <p role="status" className="mt-2 text-body leading-5">
+    <p role="status" className="mt-2 text-body leading-6">
       {data
         ? stateWords(data.state, agentNames[data.agent], data.reason)
         : error || "Saved."}

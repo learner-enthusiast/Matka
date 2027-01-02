@@ -10,6 +10,7 @@ import {
   type SessionSummary,
 } from "@matka/protocol";
 import { isChange, sessionName } from "@matka/client";
+import { muted } from "../look";
 
 export type Targets = { devices: DeviceView[]; sessions: SessionSummary[] };
 export type Grant = { scopes: McpScope[]; access: McpAccess };
@@ -19,7 +20,6 @@ export const smallestGrant: Grant = {
   access: { allDevices: false, devices: [], sessionIds: [] },
 };
 
-const muted = "text-body leading-5 text-muted-foreground";
 const scopes = mcpScopeList.filter(
   (scope) => scope !== "matka:connection:read",
 );
@@ -41,14 +41,14 @@ function Choice({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-8 cursor-pointer items-start gap-3 rounded-small py-1.5 text-body leading-5 hover:bg-hover"
+      className="-mx-2 flex min-h-10 cursor-pointer items-start gap-3 rounded-control px-2 py-2 text-body leading-6 transition-colors hover:bg-hover pointer-coarse:min-h-11"
     >
       <input
         id={id}
         type={type}
         name={name}
         checked={checked}
-        className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        className="mt-0.5"
         onChange={(event) => {
           onChange(event.currentTarget.checked);
         }}
@@ -60,8 +60,8 @@ function Choice({
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="mt-4 min-w-0">
-      <legend className="text-body font-medium">{title}</legend>
+    <fieldset className="mt-7 min-w-0">
+      <legend className="mb-1 text-body font-semibold">{title}</legend>
       {children}
     </fieldset>
   );
@@ -108,13 +108,13 @@ export function AccessFields({
       <Group title="What it may do">
         {scopes.filter(isChange).map(scopeChoice)}
         {chosen.includes("matka:inputs:approve") && (
-          <p className="mt-1 text-body leading-5">
+          <p className="mt-1 text-body leading-6">
             It can then let your agents run commands without asking you. Prefer
             “{mcpScopes["matka:inputs:escalate"]}”.
           </p>
         )}
         {chosen.includes("matka:agents:start") && (
-          <p className="mt-1 text-body leading-5">
+          <p className="mt-1 text-body leading-6">
             It can then start agents without asking you, where matka-cli launch
             allows that on the machine and you also give it the sessions that
             you share there later.

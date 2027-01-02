@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 type Heading = { id: string; title: string; level: number };
 
@@ -25,16 +25,17 @@ export function OnThisPage({ headings }: { headings: readonly Heading[] }) {
   }, [headings]);
   return (
     <nav aria-label="On this page">
-      <h2 className="text-sm font-semibold">On this page</h2>
-      <ul className="mt-3 border-l border-border">
+      <h2 className="text-body font-semibold">On this page</h2>
+      <ul className="mt-3 border-l-2 border-border">
         {headings.map(({ id, title, level }) => (
           <li key={id}>
             <a
               href={`#${id}`}
               className={cn(
-                "-ml-px block border-l border-transparent py-1.5 pl-4 text-sm leading-5 text-muted-foreground hover:text-foreground",
+                "-ml-0.5 block border-l-2 border-transparent py-1.5 pl-4 text-sm leading-5 text-muted-foreground transition-colors hover:text-foreground",
                 level > 2 && "pl-7",
-                current === id && "border-reply text-reply",
+                current === id &&
+                  "border-foreground font-medium text-foreground",
               )}
             >
               {title}

@@ -1,10 +1,18 @@
 "use client";
-export default function ErrorPage() {
+import { Brand } from "./Brand";
+import Broken from "./Broken";
+
+export default function ErrorPage({ retry }: { retry: () => void }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-background p-6 text-foreground">
-      <h1 className="text-heading font-semibold">
-        Matka could not load this page.
-      </h1>
-    </main>
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="border-b border-border">
+        <div className="shell flex h-16 items-center">
+          <Brand />
+        </div>
+      </header>
+      <main className="shell grid flex-1 place-items-center">
+        <Broken retry={retry} />
+      </main>
+    </div>
   );
 }
