@@ -26,7 +26,9 @@ export const isUnreached = (error: unknown) =>
 export const isLimited = (error: unknown) =>
   errorCode(error) === "TOO_MANY_REQUESTS";
 
-export const deadline = () => ({ signal: AbortSignal.timeout(10_000) });
+export const deadline = (ms = 10_000) => ({ signal: AbortSignal.timeout(ms) });
+/** For what the sign-in provider also has to do, after the database. */
+export const PROVIDER_MS = 40_000;
 
 /** What to do about a failure depends on where it is shown. */
 export type Advice = { signedOut: string; missing: string; unreached: string };
