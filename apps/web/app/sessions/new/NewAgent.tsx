@@ -17,7 +17,7 @@ import {
 import { LiveStatus, useResource } from "../../Live";
 import { Commands } from "../../Copy";
 import { NothingYet } from "../../NothingYet";
-import { FieldsSkeleton } from "../../Skeletons";
+import { Loading } from "../../Loading";
 import { back, muted, textLink } from "../../look";
 import { Button, PageHead, Problem, Select, TextField } from "../../ui";
 import { WithApi } from "../../WithApi";
@@ -26,11 +26,7 @@ import { Choices, Receipt, useChoices, useLaunch } from "../Launch";
 const ID = /^[0-9a-f-]{36}$/u;
 
 export function NewAgent() {
-  return (
-    <WithApi live shape="form">
-      {(api) => <NewAgentView api={api} />}
-    </WithApi>
-  );
+  return <WithApi live>{(api) => <NewAgentView api={api} />}</WithApi>;
 }
 const readQuery = (name: string) => {
   const value = new URLSearchParams(window.location.search).get(name) ?? "";
@@ -87,14 +83,7 @@ export function NewAgentView({ api }: { api: Api }) {
           ) : (
             <>
               <Problem text={error} retry={refresh} />
-              {!data && !error && (
-                <>
-                  <p role="status" className={"mt-8 " + muted}>
-                    Looking for machines…
-                  </p>
-                  <FieldsSkeleton />
-                </>
-              )}
+              {!data && !error && <Loading>Looking for machines…</Loading>}
               {data?.items.length === 0 && <NoMachine />}
               {data && data.items.length > 0 && (
                 <Form api={api} targets={data.items} onSent={show} />

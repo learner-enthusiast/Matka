@@ -22,7 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NothingYet } from "../NothingYet";
 import { done, failed, found, lost } from "../notify";
-import { RowsSkeleton } from "../Skeletons";
+import { Loading } from "../Loading";
 import { label, muted, panel } from "../look";
 import { Button, More, PageHead, Problem, Select } from "../ui";
 import { WithApi } from "../WithApi";
@@ -96,14 +96,7 @@ export function AgentsView({ api }: { api: Api }) {
         lead="Agents that can follow your sessions through MCP, and do more if you allow it. Each one signs in as you and can be revoked by itself. Matka knows the connection, not which conversation uses it."
       />
       <Problem text={error} retry={load} />
-      {!shown && !error && (
-        <>
-          <p role="status" className={"mt-8 mb-3 " + muted}>
-            Loading connected agents…
-          </p>
-          <RowsSkeleton rows={3} />
-        </>
-      )}
+      {!shown && !error && <Loading>Loading connected agents…</Loading>}
       {resource === null && (
         <NothingYet title="This server does not offer MCP.">
           Its administrator can turn it on with MATKA_MCP_URL.

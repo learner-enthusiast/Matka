@@ -15,7 +15,7 @@
 @custom-variant data-selected (&[data-selected="true"]);
 
 /*
- * The painted pot. Cloth dyed with indigo, and a pot with a marigold rim.
+ * The painted pot. Charcoal from the kiln, and a pot with a marigold rim.
  *
  * One rule for color: marigold always means "your turn". It is on the main
  * action of a page, on whatever waits for an answer, and on the pot itself.
@@ -26,26 +26,44 @@
   --font-mono: "Spline Sans Mono Variable", ui-monospace, Menlo, monospace;
 
   /* Grounds, from the deepest to the highest. */
-  --color-well: #060e2b;
-  --color-background: #0d1842;
-  --color-card: #152356;
-  --color-input: #1e2e6b;
-  --color-hover: #1e2e6b;
-  --color-border: #2e4186;
+  --color-well: #0a0a0b;
+  --color-background: #121214;
+  --color-card: #1b1b1e;
+  --color-input: #27272b;
+  --color-hover: #303036;
+  --color-border: #37373d;
   /* The outline of a control, which has to be seen on any ground. */
-  --color-strong: #7488cf;
+  --color-strong: #85858f;
   --color-foreground: #fbf8f0;
-  --color-muted-foreground: #b9c5ee;
+  --color-muted-foreground: #b8b8bf;
 
   /* States of a session, and of a question. */
   --color-ask: #ffb524;
   --color-reply: #45e0b8;
-  --color-work: #82c0ff;
+  --color-work: #c4b0ff;
   --color-fail: #ff8f7d;
-  --color-rest: #b9c5ee;
+  --color-rest: #b8b8bf;
+
+  /* Water, and those who carry it. */
+  --color-water: #8fd8e4;
+  --color-clay: #d9774f;
+  --color-skin: #e5a577;
+  --color-hair: #4a2c20;
+  --color-cloth: #2a9d84;
+  --color-cream: #f6e6cf;
+  --color-ginger: #e3985a;
+  --color-blush: #ef8f7a;
+
+  /* Graphs. Checked for color blindness on a card, in this order. */
+  --color-chart-read: #1ba386;
+  --color-chart-edit: #a874e8;
+  --color-chart-run: #d4578f;
+  --color-chart-ask: #c98a00;
+  --color-chart-no: #e0604f;
+  --color-chart-none: #85858f;
 
   --color-primary: var(--color-ask);
-  --color-primary-foreground: #0d1842;
+  --color-primary-foreground: #121214;
   --color-primary-hover: #ffc651;
   --color-primary-pressed: #f0a310;
   --color-ring: #fbf8f0;
@@ -225,6 +243,152 @@
   }
   .pot[data-state="over"] {
     --rim: var(--color-strong);
+  }
+
+  /* The characters in Characters.tsx. Without movement the pot is half full. */
+  .soon {
+    animation: soon 200ms 150ms ease-out backwards;
+  }
+  .rising {
+    transform: translateY(14%);
+    animation: rising 4.2s ease-in-out infinite;
+  }
+  .ripple {
+    animation: ripple 1.6s linear infinite;
+  }
+  .stream {
+    stroke-dasharray: 26 5;
+    animation: stream 0.5s linear infinite;
+  }
+  .breathe,
+  .nod,
+  .bob,
+  .hop,
+  .blink,
+  .wag,
+  .tip {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .breathe {
+    animation: breathe 2.1s ease-in-out infinite alternate;
+  }
+  .nod {
+    animation: nod 2.1s ease-in-out infinite alternate;
+  }
+  .bob {
+    animation: bob 1.4s ease-in-out infinite alternate;
+  }
+  .hop {
+    animation: hop 0.95s infinite;
+  }
+  .blink {
+    transform-origin: 50% 50%;
+    animation: blink 3.8s infinite;
+  }
+  .wag {
+    transform-origin: 0 100%;
+    animation: wag 0.9s ease-in-out infinite alternate;
+  }
+  .tip {
+    transform-origin: 0 100%;
+    animation: tip 2.1s ease-in-out infinite alternate;
+  }
+  .snore {
+    animation: snore 2.8s ease-in-out infinite;
+  }
+  @keyframes soon {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rising {
+    from {
+      transform: translateY(52%);
+    }
+    82%,
+    90% {
+      transform: none;
+    }
+    to {
+      transform: translateY(52%);
+    }
+  }
+  @keyframes ripple {
+    to {
+      transform: translateX(-48px);
+    }
+  }
+  @keyframes stream {
+    to {
+      stroke-dashoffset: -31;
+    }
+  }
+  @keyframes breathe {
+    to {
+      transform: scale(1.02, 0.98);
+    }
+  }
+  @keyframes nod {
+    to {
+      transform: translateY(2px) rotate(2deg);
+    }
+  }
+  @keyframes bob {
+    from {
+      transform: translateY(2px) rotate(-7deg);
+    }
+    to {
+      transform: translateY(-3px) rotate(7deg);
+    }
+  }
+  @keyframes hop {
+    0%,
+    60%,
+    100% {
+      transform: scale(1.1, 0.88);
+      animation-timing-function: ease-out;
+    }
+    28% {
+      transform: translateY(-18px) scale(0.95, 1.06);
+      animation-timing-function: ease-in;
+    }
+  }
+  @keyframes blink {
+    0%,
+    94%,
+    100% {
+      transform: none;
+    }
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes wag {
+    from {
+      transform: rotate(-8deg);
+    }
+    to {
+      transform: rotate(12deg);
+    }
+  }
+  @keyframes tip {
+    to {
+      transform: rotate(2.5deg);
+    }
+  }
+  @keyframes snore {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    50% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
   }
 
   /* The painted band around a pot. */

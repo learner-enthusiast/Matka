@@ -26,7 +26,7 @@ import { LiveStatus, useResource } from "../Live";
 import { OpenQuestions } from "../Questions";
 import { label, muted, panel, textLink } from "../look";
 import { Button, More, PageHead, Problem, Select, State, useNow } from "../ui";
-import { RowsSkeleton } from "../Skeletons";
+import { Loading } from "../Loading";
 import { Pot } from "../Brand";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,11 +35,7 @@ import { Commands } from "../Copy";
 import { toneOf } from "./tone";
 
 export function Sessions() {
-  return (
-    <WithApi live shape="sessions">
-      {(api) => <SessionsView api={api} />}
-    </WithApi>
-  );
+  return <WithApi live>{(api) => <SessionsView api={api} />}</WithApi>;
 }
 export function SessionsView({ api }: { api: Api }) {
   return (
@@ -213,13 +209,13 @@ function SessionList({ api }: { api: Api }) {
       <Problem text={error} retry={refresh}>
         {data && readAt && `Shown as of ${clock(readAt)}.`}
       </Problem>
-      <p role="status" className={"mt-4 mb-3 " + muted}>
+      <p role="status" className={cn("mt-4 mb-3", muted, !data && "sr-only")}>
         {!data && !error && "Loading sessions…"}
         {data?.items.length === 0 &&
           filtered &&
           "No session matches these filters."}
       </p>
-      {!data && !error && <RowsSkeleton />}
+      {!data && !error && <Loading quiet>Loading sessions…</Loading>}
       {data?.items.length === 0 && filtered && (
         <Button
           variant="secondary"
@@ -238,7 +234,7 @@ function SessionList({ api }: { api: Api }) {
               paired={devices.data?.some(({ revokedAt }) => !revokedAt)}
             />
           ) : (
-            <RowsSkeleton />
+            <Loading>Looking for your machines…</Loading>
           )}
         </>
       )}

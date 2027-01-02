@@ -68,7 +68,7 @@ export function Levels() {
             <path d={body} className="fill-well" />
             <g clipPath={`url(#${id}${String(index)})`}>
               <path
-                className="water fill-work"
+                className="water fill-water"
                 d={`M-20 ${String(water)}c10-4 20-4 30 0s20 4 30 0 20-4 30 0 20 4 30 0 20-4 30 0v200h-150Z`}
               />
             </g>

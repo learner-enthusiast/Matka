@@ -3,6 +3,7 @@ import { CheckIcon, DownloadIcon, MinusIcon } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { INSTALL, SETUP_PROMPT } from "@/lib/site";
+import { Napping } from "./Characters";
 import { Commands, Copy, TwoWays } from "./Copy";
 import { Features } from "./home/Features";
 import { Frame } from "./home/Frame";
@@ -294,7 +295,8 @@ export default function Page() {
         </div>
       </section>
 
-      <section className="bg-ask text-background selection:bg-background selection:text-ask">
+      <section className="relative bg-ask text-background selection:bg-background selection:text-ask">
+        <Napping className="absolute right-[8%] bottom-[calc(100%-5px)] w-28 sm:w-40" />
         <div aria-hidden className="band" />
         <div className="shell flex flex-col items-center py-16 text-center sm:py-24">
           <h2 className={cn(heading, "max-w-[18ch]")}>
