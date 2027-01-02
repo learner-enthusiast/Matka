@@ -2,7 +2,7 @@ import { remoteSupport } from "@matka/protocol";
 import {
   blockPrompt,
   createNormalizer,
-  localOnly,
+  hostedOnly,
   promptMeaning,
   renaming,
   shellLine,
@@ -50,6 +50,7 @@ export const copilot: Adapter = {
   name: "Copilot CLI",
   launch: {
     ...{ word: "copilot", programs: [{ name: "copilot" }], firstWins: false },
+    host: { args: (effort) => [...effort, "--acp"], resumes: "all" },
     directory: { folder: ".copilot", variable: "COPILOT_HOME" },
     resume: (sessionId) => ["--resume", sessionId],
     prompt: (text) => ["-i", ` ${text}`],
@@ -104,9 +105,9 @@ export const copilot: Adapter = {
     "Sessions that you open with /new in a run of Matka are found, but not tracked by themselves.",
     "Which tools subagents use is not reported, nor what their own subagents do, nor that a command failed.",
     "A permission that you refuse with Esc is not reported, so the session seems to wait until its next prompt.",
-    "Nothing can be answered or sent from the dashboard.",
+    "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run copilot --answers.",
   ],
-  ...localOnly,
+  ...hostedOnly,
   controlReply: blockPrompt,
   normalize: createNormalizer(
     "copilot",

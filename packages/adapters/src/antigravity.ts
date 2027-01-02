@@ -2,7 +2,7 @@ import { remoteSupport } from "@matka/protocol";
 import { z } from "zod";
 import {
   createNormalizer,
-  localOnly,
+  hostedOnly,
   promptMeaning,
   renaming,
   shellLine,
@@ -73,6 +73,7 @@ export const antigravity: Adapter = {
   name: "Antigravity CLI",
   launch: {
     ...{ word: "agy", programs: [{ name: "agy" }], firstWins: true },
+    host: { args: (effort) => [...effort, "acp"], resumes: "all" },
     directory: { folder: ".gemini" },
     resume: (sessionId) => ["--conversation", sessionId],
     prompt: (text) => ["-i", ` ${text}`],
@@ -128,9 +129,9 @@ export const antigravity: Adapter = {
     "When a subagent reports back, that looks like another prompt.",
     "Sessions of the Antigravity app and editor and what subagents do are not reported.",
     "Sessions of its shared server (agy --server, agy agentview) are not connected to a run of Matka.",
-    "Nothing can be answered or sent from the dashboard.",
+    "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run agy --answers.",
   ],
-  ...localOnly,
+  ...hostedOnly,
   controlReply: (message) =>
     JSON.stringify({
       injectSteps: [{ errorMessage: { userMessage: message } }],

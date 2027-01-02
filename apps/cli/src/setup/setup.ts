@@ -8,6 +8,7 @@ import { StorageError } from "../local/files.ts";
 import {
   detect,
   hooksFor,
+  isInstalled,
   locations,
   skillFor,
   stateCommandFor,
@@ -235,13 +236,9 @@ export async function planSetup(
   environment: SetupEnvironment,
   only: AgentKind | undefined,
 ): Promise<Plan & { agents: AgentKind[] }> {
-  if (
-    !/\.[cm]?js$|\/matka$/u.test(environment.entry) ||
-    /\/_npx\/|\/dlx-/u.test(environment.entry) ||
-    !(await exists(environment.entry))
-  )
+  if (!isInstalled(environment) || /\/_npx\/|\/dlx-/u.test(environment.entry))
     throw new StorageError(
-      "Setup needs an installed Matka, because agents will run it later. Build the CLI and run its dist/main.js.",
+      "Setup needs an installed Matka, because agents will run it later. Install it with npm install -g matka-cli.",
     );
   const { file, manifest } = await readManifest(environment);
   const result = plan();

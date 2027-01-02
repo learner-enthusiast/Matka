@@ -10,6 +10,7 @@ import {
   type Change,
 } from "@matka/core/tracking";
 import {
+  answersWhenHosted,
   LOCAL_PROTOCOL_VERSION,
   localRequestSchema,
   MAX_REQUEST_BYTES,
@@ -347,6 +348,8 @@ function handler(parts: Parts) {
     closeGone();
     parts.launches()?.settle();
   };
+  /** Sessions whose agents ask Matka itself. Their hosts repeat it. */
+  const hosted = new Set<string>();
   const handle = async (
     request: LocalRequest,
     hold: Hold,
@@ -361,11 +364,15 @@ function handler(parts: Parts) {
           return {};
         }
         questions.seen(request.observation);
+        if (request.hosted) hosted.add(expectedKey(request.observation));
         observe(request.id, request.observation);
         await watchCommand(request.observation, request.process);
         return request.accepts
           ? { prompt: remote.next(registry, request.observation) }
           : {};
+      case "next":
+        hosted.add(expectedKey(request));
+        return { prompt: await remote.take(registry, request, hold()) };
       case "control":
         remember(request.observation, request.process);
         notePrompt(request.observation);
@@ -399,10 +406,13 @@ function handler(parts: Parts) {
         return sharing.unshare(registry, request.selector);
       }
       case "remote": {
-        const { agent } = registry.get(request.selector);
+        const session = registry.get(request.selector);
+        const { agent } = session;
         const { permission, question } = adapters[agent].capabilities.remote;
         // Nothing could ever be answered, so nobody shall wait for it.
         if (!permission && !question) throw new TrackingError("unavailable");
+        if (answersWhenHosted(agent) && !hosted.has(expectedKey(session)))
+          throw new TrackingError("not_hosted");
         return remote.enable(
           ...([registry, request.selector, request.destination] as const),
           { prompts: request.prompts, commands: request.commands },
@@ -411,7 +421,7 @@ function handler(parts: Parts) {
       case "unremote":
         return remote.disable(registry, request.selector);
       case "ask":
-        observe(request.id, request.observation);
+        if (!request.again) observe(request.id, request.observation);
         return remote.ask(registry, request.observation, request.request);
       case "await":
         return { decision: await remote.wait(request.interventionId, hold()) };

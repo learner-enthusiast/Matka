@@ -40,16 +40,23 @@ export const nativeCommandIdSchema = z.enum(["compact", "review"]);
 export type NativeCommandId = z.infer<typeof nativeCommandIdSchema>;
 
 type RemoteSupport = Readonly<Record<InterventionKind, boolean>>;
-const nothing: RemoteSupport = {
-  ...{ permission: false, question: false, reply: false, prompt: false },
+/** Only for sessions that Matka hosts. See docs/remote-answers.md. */
+const hosted: RemoteSupport = {
+  ...{ permission: true, question: false, reply: false, prompt: true },
 };
 /** What the live lab proved for each agent. Everything else is refused. */
 export const remoteSupport: Record<SessionAgent, RemoteSupport> = {
   claude_code: { permission: true, question: true, reply: false, prompt: true },
   codex: { permission: true, question: false, reply: true, prompt: true },
-  ...{ grok: nothing, cursor: nothing, copilot: nothing },
-  ...{ antigravity: nothing, gemini: nothing },
+  ...{ grok: hosted, cursor: hosted, copilot: hosted },
+  ...{ antigravity: hosted, gemini: hosted },
 };
+/**
+ * Agents that can be answered from elsewhere only where Matka itself is what
+ * they ask, because their own screen leaves no way in.
+ */
+export const answersWhenHosted = (agent: SessionAgent): boolean =>
+  remoteSupport[agent] === hosted;
 
 /** Its commands that the live lab ran in an open session of each agent. */
 export const remoteCommands: Record<SessionAgent, readonly NativeCommandId[]> =

@@ -25,6 +25,8 @@ Only these folders can be used, and their paths stay on your machine. Sessions t
 
 Open [Start an agent](/sessions/new) and choose the machine, the folder and the agent. You can give it a first message, a model and an effort, which is how hard the model thinks. Codex, Copilot CLI and Antigravity CLI need a first message.
 
+With `--answers`, Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI run without their own screen: Matka shows their messages and questions in the terminal and on your dashboard instead. Claude Code and Codex keep their own screen. [Answer from elsewhere](/docs/answer) has the details.
+
 If the machine is not connected, the request is refused at once. Nothing starts later by surprise.
 
 ## Change the model

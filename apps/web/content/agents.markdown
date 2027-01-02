@@ -4,13 +4,13 @@ Matka works with seven coding agents. How much you can do from elsewhere depends
 | --------------- | ---------------- | ------ | ------------------------------- | ------------------------ |
 | Claude Code     | `claude`         | Yes    | Yes                             | Yes                      |
 | Codex           | `codex`          | Yes    | Yes                             | Permissions and messages |
-| Grok Build      | `grok`           | Yes    | Yes                             | No                       |
-| Cursor CLI      | `cursor`         | Yes    | Yes                             | No                       |
-| Copilot CLI     | `copilot`        | Yes    | Yes                             | No                       |
-| Antigravity CLI | `agy`            | Yes    | Yes                             | No                       |
-| Gemini CLI      | `gemini`         | Yes    | Yes                             | No                       |
+| Grok Build      | `grok`           | Yes    | Yes                             | If Matka starts it       |
+| Cursor CLI      | `cursor`         | Yes    | Yes                             | If Matka starts it       |
+| Copilot CLI     | `copilot`        | Yes    | Yes                             | If Matka starts it       |
+| Antigravity CLI | `agy`            | Yes    | Yes                             | If Matka starts it       |
+| Gemini CLI      | `gemini`         | Yes    | Yes                             | If Matka starts it       |
 
-For the last five, no way was found to answer exactly the question on the screen. Matka says so instead of guessing, and shows that the agent waits for you.
+The last five ask only the program that started them. So [Matka has to start them](/docs/answer) if you want to approve, deny and send messages from elsewhere. In any other session of theirs, Matka shows that the agent waits for you.
 
 ## Good to know
 

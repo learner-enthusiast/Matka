@@ -1,5 +1,6 @@
 import { adapters } from "@matka/adapters";
 import {
+  answersWhenHosted,
   remoteCommands,
   type AgentKind,
   type RemoteStatus,
@@ -22,6 +23,13 @@ const canAnswer = (agent: AgentKind) =>
 type Also = { prompts: boolean; commands: boolean };
 const runs = (agent: AgentKind) =>
   remoteCommands[agent].map((name) => `/${name}`).join(" and ");
+const delivery = (agent: AgentKind) =>
+  answersWhenHosted(agent)
+    ? "It gets a message once its turn is over."
+    : agent === "codex"
+      ? "A message joins the turn that is running, or starts one."
+      : "Claude gets a message after its next tool or at the end of its turn. While it is idle, the message waits for up to an hour.";
+
 function terms({ agent }: SessionView, server: string, also: Also) {
   const { prompts, commands } = also;
   const { name, capabilities, waitMs } = adapters[agent];
@@ -31,7 +39,7 @@ function terms({ agent }: SessionView, server: string, also: Also) {
     `Sent to ${server} and kept there: the command, file names or address that needs permission${question ? ", the agent's questions" : ""}, and the answers. Text that looks like a password or key is hidden, but not every secret can be recognized.`,
     ...(prompts
       ? [
-          `They can also send it messages at any time, without being asked, and ${name} acts on them with the permissions that this session has. ${agent === "codex" ? "A message joins the turn that is running, or starts one." : "Claude gets a message after its next tool or at the end of its turn. While it is idle, the message waits for up to an hour."} The messages are kept on the server too.`,
+          `They can also send it messages at any time, without being asked, and ${name} acts on them with the permissions that this session has. ${delivery(agent)} The messages are kept on the server too.`,
         ]
       : []),
     ...(commands

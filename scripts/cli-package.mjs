@@ -5,6 +5,7 @@
 // Build the CLI first.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  lstatSync,
   copyFileSync,
   cpSync,
   mkdirSync,
@@ -116,7 +117,11 @@ function pack() {
 function user(name, prefix, path) {
   const home = join(work, `${name}-home`);
   mkdirSync(home);
-  const entry = join(prefix, "node_modules/matka-cli/dist/main.js");
+  // As people start it. pnpm puts a shell script there instead of a link.
+  const command = join(prefix, "node_modules/.bin/matka-cli");
+  const entry = lstatSync(command).isSymbolicLink()
+    ? command
+    : join(prefix, "node_modules/matka-cli/dist/main.js");
   return (...args) => {
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
@@ -132,7 +137,13 @@ function folder(name) {
   writeFileSync(join(prefix, "package.json"), '{"private":true}');
   return prefix;
 }
+/** Agents will run what setup finds, so it has to accept this command. */
+function setupWorks(matka) {
+  const { text } = matka("setup", "--dry-run");
+  assert.doesNotMatch(text, /needs an installed/u);
+}
 function backgroundWorks(matka) {
+  setupWorks(matka);
   const started = matka("--detach");
   assert.equal(started.status, 0, started.text);
   assert.match(matka("daemon", "status").text, /in the background/u);
@@ -157,6 +168,7 @@ function offline({ version, file }) {
   const bare = user("bare", prefix, "/nowhere");
   assert.ok(bare("--version").text.includes(version));
   assert.equal(bare("help").status, 0);
+  setupWorks(bare);
   assert.match(bare("status").text, /not running/u);
   const tmux = (process.env.PATH ?? "")
     .split(":")

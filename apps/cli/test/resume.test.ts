@@ -70,7 +70,7 @@ function record(
 test("only a full ID and known marks are accepted", () => {
   expect(parseResume(["claude", A.toUpperCase(), "--detach"])).toEqual({
     ...{ agent: "claude_code", sessionId: A, detached: true },
-    ...{ manual: false, keepOutput: false },
+    ...{ manual: false, keepOutput: false, answers: false },
   });
   for (const args of [
     [],

@@ -221,6 +221,15 @@ describe.runIf(ready)("authentication and pairing on PostgreSQL", () => {
       expect(Date.now() - Date.parse(view.device.lastSeenAt)).toBeLessThan(
         60_000,
       );
+      // It changes with each update of the CLI, and nonsense is not kept.
+      const principal = await api.auth.devices.authenticate(token);
+      for (const [said, kept] of [
+        ["9.8.7", "9.8.7"],
+        ["<b>", "9.8.7"],
+      ] as const) {
+        const { device } = await api.auth.devices.me(principal, said);
+        expect(device.cliVersion).toBe(kept);
+      }
       const days =
         (Date.parse(view.credentialExpiresAt) - Date.now()) / 86_400_000;
       expect(days).toBeCloseTo(90, 1);

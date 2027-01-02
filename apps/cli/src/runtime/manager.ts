@@ -11,8 +11,9 @@ import {
   StorageError,
 } from "../local/files.ts";
 import { endpoint } from "../local/transport.ts";
-import type { SetupEnvironment } from "../setup/agents.ts";
+import { isInstalled, type SetupEnvironment } from "../setup/agents.ts";
 import { programFor } from "../setup/programs.ts";
+import type { HostOptions } from "../host/host.ts";
 import { Runs, type Run } from "./runs.ts";
 import { LogStore, logsPath } from "../logs/store.ts";
 import {
@@ -56,12 +57,12 @@ async function privateSockets(home: string) {
   await ensurePrivateDirectory(directory);
 }
 
-function builtEntry({ entry }: SetupEnvironment) {
-  if (!entry.endsWith(".js") || !existsSync(entry))
+function builtEntry(environment: SetupEnvironment) {
+  if (!isInstalled(environment))
     throw new StorageError(
-      "Running in the background needs the built CLI. Build it, then run it with node.",
+      "Running in the background needs an installed Matka. Install it with npm install -g matka-cli.",
     );
-  return entry;
+  return environment.entry;
 }
 
 /** tmux leaves its socket behind. Removes those of runs that have ended. */
@@ -166,6 +167,8 @@ export async function startRun(
     keepOutput?: boolean;
     /** Goes on with this conversation, in the run that it had. */
     resume?: { sessionId: string; profile: string | undefined };
+    /** Matka hosts the agent, which then asks Matka and not its own screen. */
+    hosted?: Omit<HostOptions, "args">;
     /** Told of the run before anything is started. It may throw to stop. */
     planned?: (run: Run) => void;
   },
@@ -207,7 +210,12 @@ export async function startRun(
         [captureVariables.run]: run.id,
       },
       capture: keepOutput,
-      command: [node, entry, "managed", home, run.id, program, ...args],
+      command: options.hosted
+        ? [
+            ...[node, entry, "hosted", home, run.id, program],
+            JSON.stringify({ ...options.hosted, args }),
+          ]
+        : [node, entry, "managed", home, run.id, program, ...args],
     }).catch((error: unknown) => {
       runs.ended(run, null);
       throw error;

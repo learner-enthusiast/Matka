@@ -46,6 +46,13 @@ export const heartbeat = {
   silenceMs: 45_000,
 } as const;
 
+/** Which version of the CLI connects. Absent in versions before 0.2.0. */
+export const VERSION_HEADER = "matka-cli-version";
+export const cliVersionSchema = z
+  .string()
+  .max(32)
+  .regex(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/u);
+
 const v = z.literal(LINK_VERSION);
 
 /** What a machine asks for and waits for. Each is answered after its commit. */

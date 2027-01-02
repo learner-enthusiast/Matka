@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -327,7 +328,6 @@ test("doctor names a second installation, which stays unused", async () => {
 test("the installed commands run as written, even from an awkward path", async () => {
   await run("setup");
   const session = "00000000-0000-4000-8000-00000000000a";
-  const { spawnSync } = await import("node:child_process");
   const options = (event: string, body: Record<string, unknown>) => ({
     env: { HOME: home, PATH: "/usr/bin:/bin" },
     input: JSON.stringify(payload("codex", event, session, body)),
@@ -355,4 +355,16 @@ test("the built CLI refuses nothing it should do and prints plain text", async (
   const source = { ...environment(), entry: join(home, "src/main.ts") };
   const result = await execute(["setup"], { ...context, setup: source });
   expect(result.message).toContain("needs an installed Matka");
+  // What npm installs is a link with the name of the command.
+  const installed = join(home, "bin/matka-cli");
+  symlinkSync(join(import.meta.dirname, "../dist/main.js"), installed);
+  const linked = spawnSync(
+    process.execPath,
+    [installed, "setup", "--dry-run"],
+    {
+      ...{ cwd: home, encoding: "utf8", env: { HOME: home, ...env } },
+    },
+  );
+  expect(linked).toMatchObject({ status: 0, stderr: "" });
+  expect(linked.stdout).toContain("Claude Code 2.1.358");
 });

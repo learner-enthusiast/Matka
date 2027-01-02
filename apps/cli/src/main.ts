@@ -10,6 +10,10 @@ if (args[0] === "hook") {
   // Only Matka's own tmux runs this. It is not a command for people.
   const { runManaged } = await import("./runtime/launcher.ts");
   process.exitCode = await runManaged(args.slice(1)).catch(() => 1);
+} else if (args[0] === "hosted") {
+  // The same, for an agent that asks Matka instead of its own screen.
+  const { runHosted } = await import("./host/host.ts");
+  process.exitCode = await runHosted(args.slice(1)).catch(() => 1);
 } else if (args[0] === "capture") {
   // The same, for what a managed agent prints.
   const { runCapture } = await import("./logs/receiver.ts");

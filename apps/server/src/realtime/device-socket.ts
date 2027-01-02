@@ -12,6 +12,7 @@ import {
   MAX_LINK_BYTES,
   paths,
   socketCloseCodes,
+  VERSION_HEADER,
   type LinkFrame,
   type ServerFrame,
 } from "@matka/protocol";
@@ -143,7 +144,10 @@ export function attachDeviceSocket(
         // From here on a revocation is heard, and the second look finds one
         // that came just before.
         watch(principal.deviceId);
-        await devices.me(principal);
+        await devices.me(
+          principal,
+          [request.headers[VERSION_HEADER]].flat()[0],
+        );
         await devices.retireOlder(principal);
         return principal;
       };

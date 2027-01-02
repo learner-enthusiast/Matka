@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { adapters, settingArguments } from "@matka/adapters";
 import type { SessionRegistry } from "@matka/core/tracking";
 import {
+  answersWhenHosted,
   LAUNCH_VERSION,
   MAX_KEPT,
   type AgentKind,
@@ -390,19 +391,34 @@ export class Launches {
     const cwd = isStart
       ? this.folder(request.projectId, policy)
       : (resumed?.cwd ?? "");
-    const args = [
-      ...(isStart
-        ? (launch.alone ?? [])
-        : launch.resume(request.agentSessionId)),
-      ...modeArguments,
-      ...settings,
-      ...(prompt ? launch.prompt(prompt) : []),
-    ];
+    const isHosted =
+      launch.host !== undefined &&
+      (resumed?.hostedOnly ??
+        (policy.answers && (isStart || launch.host.resumes === "all")));
+    const answers = policy.answers && (isHosted || !answersWhenHosted(agent));
+    const args = isHosted
+      ? [...modeArguments, ...settings]
+      : [
+          ...(isStart
+            ? (launch.alone ?? [])
+            : launch.resume(request.agentSessionId)),
+          ...modeArguments,
+          ...settings,
+          ...(prompt ? launch.prompt(prompt) : []),
+        ];
     let planned: Run | undefined;
     try {
       const { isLive } = await startRun(agent, args, this.environment, {
         cwd,
         ...(resumed ? { resume: resumed.conversation } : {}),
+        ...(isHosted
+          ? {
+              hosted: {
+                ...(prompt ? { prompt } : {}),
+                ...(isStart ? {} : { resume: request.agentSessionId }),
+              },
+            }
+          : {}),
         planned: (run) => {
           // Links can change in the time that all the checks took.
           if (!existsSync(cwd) || realpathSync(cwd) !== cwd)
@@ -414,7 +430,7 @@ export class Launches {
             ...{ agent, run: run.id, runStarted: run.startedAt },
             chosen: isStart ? undefined : request.runId,
             project: policy.folders.find(({ path }) => path === cwd)?.id,
-            answers: policy.answers,
+            answers,
             prompt: prompt ? "waiting" : "none",
             ...{ model, effort },
           });
@@ -510,7 +526,7 @@ export class Launches {
         throw new Refusal("already_open", replaces ? "failed" : "refused");
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    return { cwd, conversation };
+    return { cwd, conversation, hostedOnly: history.hostedOnly };
   }
   /** Stops the agent that has the conversation open, if it is that very one. */
   private async replace(launchId: string, agent: AgentKind, sessionId: string) {

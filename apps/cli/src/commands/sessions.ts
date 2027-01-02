@@ -54,6 +54,8 @@ const failures: Record<ClientFailure, string> = {
   not_kept: "The output of that run is not kept, so there is nothing to send.",
   still_sending:
     "Earlier output of this session is still kept to be sent, so nothing was changed. Try again once it arrived, or delete it with logs <run> unupload.",
+  not_hosted:
+    "This agent can be answered from elsewhere only if Matka starts it, so nothing was changed. Start one with matka-cli run <agent> --answers.",
   unavailable: "This version of Matka cannot do that yet.",
 };
 

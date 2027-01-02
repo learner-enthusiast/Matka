@@ -91,7 +91,16 @@ export function launch(args: readonly string[], context: Context) {
   const options = action === "allow" ? parseAllow(rest) : undefined;
   const isKnown =
     options ?? (["status", "forbid"].includes(action ?? "") && !rest.length);
-  if (!isKnown) return refuse(`Usage: ${LAUNCH_USAGE}`);
+  if (!isKnown)
+    return refuse(
+      action === "allow" && !rest.includes("--folder")
+        ? [
+            "Name the folder in which agents may be started. This shows what you agree to:",
+            "  matka-cli launch allow --folder ~/your-project --answers",
+            "Then run it again with --yes. Without --answers, permission requests can only be answered on this machine.",
+          ].join("\n")
+        : `Usage: ${LAUNCH_USAGE}`,
+    );
   const refusal = action === "status" ? undefined : refuseInsideAgent(context);
   if (refusal) return refusal;
   return detaching(async (): Promise<Result> => {

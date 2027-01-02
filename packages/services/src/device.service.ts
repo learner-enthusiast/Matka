@@ -6,6 +6,7 @@ import {
   type Reader,
 } from "@matka/db";
 import {
+  cliVersionSchema,
   deviceTokenSchema,
   type DeviceMeResponse,
   type DeviceView,
@@ -65,8 +66,16 @@ export class DeviceService {
   }
 
   /** Records activity. Fails if access was revoked since authentication. */
-  async me(principal: DevicePrincipal): Promise<DeviceMeResponse> {
-    const seen = await models.recordDeviceActivity(this.db, principal);
+  async me(
+    principal: DevicePrincipal,
+    /** As the machine says. It changes with every update of the CLI. */
+    version?: string,
+  ): Promise<DeviceMeResponse> {
+    const seen = await models.recordDeviceActivity(
+      this.db,
+      principal,
+      cliVersionSchema.safeParse(version).data,
+    );
     if (!seen) throw new AppError("UNAUTHENTICATED");
     return {
       device: toDeviceView(seen.device),

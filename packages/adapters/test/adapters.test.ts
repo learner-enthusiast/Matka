@@ -3,6 +3,7 @@ import {
   agentKindSchema,
   observationSchema,
   remoteCommands,
+  answersWhenHosted,
   remoteSupport,
   sessionAgentSchema,
   type AgentKind,
@@ -305,10 +306,13 @@ describe.each(guests)("%s", (agent) => {
       });
   });
 
-  it("offers nothing from elsewhere and says so", () => {
-    expect(Object.values(remoteSupport[agent])).not.toContain(true);
-    expect(adapters[agent].waitMs).toBe(0);
-    expect(limitations.join(" ")).toContain("Nothing can be answered");
+  it("is answered from elsewhere only when Matka hosts it, and says so", () => {
+    expect(remoteSupport[agent]).toEqual({
+      ...{ permission: true, prompt: true, question: false, reply: false },
+    });
+    expect(answersWhenHosted(agent)).toBe(true);
+    expect(launch.host?.args([]).at(-1)).toMatch(/^(--)?(acp|stdio)$/u);
+    expect(limitations.join(" ")).toContain(`run ${launch.word} --answers`);
     expect(launch.oneAtATime).toBe(false);
     for (const { timeoutSeconds } of hooks)
       expect(timeoutSeconds).toBeLessThanOrEqual(5);

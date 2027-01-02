@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { adapters, shellLine, type Adapter } from "@matka/adapters";
@@ -24,6 +25,13 @@ export function systemEnvironment(env = process.env): SetupEnvironment {
     entry: resolve(process.argv[1] ?? ""),
   };
 }
+
+/**
+ * Whether others can run this entry later with node: the built file, or the
+ * link named after the command that npm makes to it.
+ */
+export const isInstalled = ({ entry }: Pick<SetupEnvironment, "entry">) =>
+  /\.[cm]?js$|\/matka-cli$/u.test(entry) && existsSync(entry);
 
 export function compareVersions(a: string, b: string) {
   const [left, right] = [a, b].map((text) => text.split(".").map(Number));

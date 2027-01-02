@@ -25,6 +25,8 @@ After you upgrade Matka, run `matka-cli setup` again. In Codex, review the hooks
 | Your own prompt while Matka waits | Visible the whole time                  | Appears after two minutes, or once Matka stops |
 | How long Matka waits              | 570 seconds                             | 120 seconds, or 1 hour for a message           |
 
+Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI can be approved, denied and sent messages in sessions that Matka hosts (`matka-cli run grok --answers`). They wait until somebody answers, and get a message once their turn is over. See [agent capabilities](agent-capabilities.md#other-agents).
+
 What an agent does not support stays off. Matka does not type into terminals, start a new conversation or change an approval policy instead. Starting an agent is [another request with another consent](remote-launch.md).
 
 ### What you agree to

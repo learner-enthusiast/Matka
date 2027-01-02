@@ -18,7 +18,7 @@ import { captureNotice } from "./logs.ts";
 import type { Context, Result } from "./registry.ts";
 import { daemonClient, guarded, refuseInsideAgent } from "./sessions.ts";
 
-export const RUN_USAGE = `run <${agentWords}> [--detach] [--keep-output] [agent arguments]`;
+export const RUN_USAGE = `run <${agentWords}> [--detach] [--keep-output] [--answers] [agent arguments]`;
 export const ATTACH_USAGE = "attach <run>";
 export const STOP_USAGE = "stop <run> [--yes]";
 export const DAEMON_STOP_USAGE = "daemon stop [--yes]";
@@ -77,7 +77,7 @@ export function parseRun(args: readonly string[]) {
   if (!agent) return undefined;
   const own = [...rest];
   const marks = new Set<string>();
-  while (own[0] === "--detach" || own[0] === "--keep-output")
+  while (["--detach", "--keep-output", "--answers"].includes(own[0] ?? ""))
     marks.add(own.shift() ?? "");
   // Everything after the agent is its own business, except for these marks.
   const passed = own[0] === "--" ? own.slice(1) : own;
@@ -86,6 +86,7 @@ export function parseRun(args: readonly string[]) {
     ...{ agent, args: passed },
     detached: marks.has("--detach"),
     keepOutput: marks.has("--keep-output"),
+    answers: marks.has("--answers"),
   };
 }
 
@@ -100,7 +101,12 @@ export function run(args: readonly string[], context: Context) {
   if (!options) return { code: 1, message: "Usage: " + RUN_USAGE };
   const refusal = refuseInsideAgent(context);
   if (refusal) return refusal;
-  const { agent, detached, keepOutput } = options;
+  const { agent, detached, keepOutput, answers } = options;
+  if (answers && !adapters[agent].launch.host)
+    return {
+      code: 1,
+      message: `${adapters[agent].name} needs no --answers. Start it as usual, then run matka-cli remote.`,
+    };
   if (!detached && !context.terminal)
     return {
       code: 1,
@@ -113,6 +119,7 @@ export function run(args: readonly string[], context: Context) {
     const { run: started } = await startRun(agent, options.args, environment, {
       cwd: context.cwd ?? process.cwd(),
       ...{ size: context.terminal, keepOutput },
+      ...(answers ? { hosted: { stay: !detached } } : {}),
     });
     const said = `Started ${nameOf(started)}.${keepOutput ? ` ${captureNotice}` : ""}`;
     if (detached) {

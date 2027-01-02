@@ -27,7 +27,7 @@ import type { Context, Result } from "./registry.ts";
 import { detaching, howToLeave } from "./runs.ts";
 import { daemonClient, refuseInsideAgent } from "./sessions.ts";
 
-export const RESUME_USAGE = `resume <${agentWords}> <session ID> [--detach | --manual] [--keep-output]`;
+export const RESUME_USAGE = `resume <${agentWords}> <session ID> [--detach | --manual] [--keep-output] [--answers]`;
 /** How long a run in the background may take to prove what it resumed. */
 const CONFIRM_MS = 8_000;
 const REPEAT_MS = 2_000;
@@ -37,20 +37,24 @@ export function parseResume(args: readonly string[]) {
   const agent = Object.hasOwn(agents, name) ? agents[name] : undefined;
   // Anything but a full ID would be a search or a name for the agents.
   const sessionId = z.uuid().safeParse(id).data?.toLowerCase();
-  const known = ["--detach", "--manual", "--keep-output"];
+  const known = ["--detach", "--manual", "--keep-output", "--answers"];
   const marks = new Set(flags);
-  const [detached, manual, keepOutput] = known.map((flag) => marks.has(flag));
+  const [detached, manual, keepOutput, answers] = known.map((flag) =>
+    marks.has(flag),
+  );
   if (
     !agent ||
     !sessionId ||
     marks.size !== flags.length ||
     !flags.every((flag) => known.includes(flag)) ||
-    (manual && (detached || keepOutput))
+    (manual && (detached || keepOutput || answers)) ||
+    (answers && !adapters[agent].launch.host)
   )
     return undefined;
   return {
     ...{ agent, sessionId, detached: detached ?? false },
     ...{ manual: manual ?? false, keepOutput: keepOutput ?? false },
+    answers: answers ?? false,
   };
 }
 
@@ -150,8 +154,8 @@ export function resume(args: readonly string[], context: Context) {
     );
   const refusal = refuseInsideAgent(context);
   if (refusal) return refusal;
-  const { agent, sessionId, detached, manual, keepOutput } = options;
-  const { name } = adapters[agent];
+  const { agent, sessionId, detached, manual, keepOutput, answers } = options;
+  const { name, launch } = adapters[agent];
   if (manual && context.mode === "interactive")
     return refuse(
       "--manual needs a terminal of its own. Leave Matka first, then run it there.",
@@ -166,6 +170,15 @@ export function resume(args: readonly string[], context: Context) {
     if (history.state === "missing")
       return refuse(
         `${name} has no session ${sessionId} in ${adapters[agent].launch.directory.variable ?? "its settings directory"} on this computer. Nothing was started.`,
+      );
+    const isHosted = history.hostedOnly ?? answers;
+    if (answers && !history.hostedOnly && launch.host?.resumes === "hosted")
+      return refuse(
+        `${name} can be answered from elsewhere only in sessions that began that way. Start a new one with matka-cli run ${launch.word} --answers, or resume this one without --answers. Nothing was started.`,
+      );
+    if (isHosted && manual)
+      return refuse(
+        "That session began in Matka, which has to open it. Resume it without --manual.",
       );
     const cwd = history.cwd ?? context.cwd ?? process.cwd();
     if (!existsSync(cwd))
@@ -200,7 +213,7 @@ export function resume(args: readonly string[], context: Context) {
     if (open && (manual || detached)) return isOpenHere(open.short);
     if (!open) {
       const pid = await openIn(agent, sessionId, environment);
-      const { launch, command } = adapters[agent];
+      const { command } = adapters[agent];
       // A run that is only starting is found when it is asked for below.
       if (pid !== undefined || mayBeOpen(agent, before))
         return refuse(
@@ -231,11 +244,12 @@ export function resume(args: readonly string[], context: Context) {
     }
     const { run, isLive } = await startRun(
       agent,
-      resumeArguments(agent, sessionId),
+      isHosted ? [] : resumeArguments(agent, sessionId),
       environment,
       {
         ...{ cwd, size: context.terminal, keepOutput },
         resume: { sessionId, profile },
+        ...(isHosted ? { hosted: { resume: sessionId, stay: !detached } } : {}),
       },
     );
     if (isLive && detached) return isOpenHere(run.short);

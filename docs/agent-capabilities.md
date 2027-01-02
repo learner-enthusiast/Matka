@@ -67,10 +67,13 @@ Matka finds, starts, resumes and tracks these five, and shares them with your ac
 | Started, resumed and stopped from the dashboard | Yes        | Yes                   | Yes               | Yes               | Yes        |
 | Its own commands from the dashboard             | No         | No                    | No                | No                | No         |
 | Subagents listed                                | No         | No                    | Direct ones       | No                | No         |
-| Answers and messages from the dashboard         | No         | No                    | No                | No                | No         |
+| Answers and messages from the dashboard         | If hosted  | If hosted             | If hosted         | If hosted         | If hosted  |
 | Earlier conversation imported                   | No         | No                    | No                | No                | No         |
 
-- **Why no answers.** No hook was found that waits for exactly the question on the screen. Copilot's `permissionRequest` also runs for what Copilot allows by itself, and an answer would come before its own rules. Cursor's `beforeShellExecution` runs before every command.
+- **How they are answered.** No hook was found that waits for exactly the question on the screen. Copilot's `permissionRequest` also runs for what Copilot allows by itself, and Cursor's `beforeShellExecution` runs before every command. All five also speak the [Agent Client Protocol](https://agentclientprotocol.com). Started like that, they ask the program that started them, after their own rules, and wait. `matka-cli run grok --answers` and starts from elsewhere on a machine that allows answers use it. Evidence: `evidence-hosted.json` of each agent, made by `node scripts/agent-probe/lab/hosted.ts`.
+- **What a hosted agent ignores.** Cursor, Copilot, Antigravity and Gemini drop an option for plan mode without a word, and Cursor and Antigravity also one for the model. Matka sets both in the protocol, and ends the agent if it refuses.
+- **What can be approved.** Only what the question says completely, and only once. Gemini names a command, but not in which folder of the project it runs, so Matka adds that. Cursor and Gemini were checked with separate settings, and Gemini with a scripted model.
+- **Going on.** Grok, Copilot and Antigravity also open conversations of their own interface like this. Cursor keeps hosted ones apart. For Gemini only hosted ones were checked.
 - **Why output stays here.** One terminal of these agents can show several sessions, also some that you never shared.
 - **What each one does not say** is printed by `matka-cli doctor`, from the `limitations` of its adapter.
 - **Grok Build and Cursor CLI are separate programs here**, with separate histories, although their makers present them as one product family. A session of one is unknown to the other.

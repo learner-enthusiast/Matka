@@ -1,7 +1,7 @@
 import { remoteSupport } from "@matka/protocol";
 import {
   createNormalizer,
-  localOnly,
+  hostedOnly,
   promptMeaning,
   shellLine,
   startMeaning,
@@ -15,6 +15,14 @@ export const gemini: Adapter = {
   name: "Gemini CLI",
   launch: {
     ...{ word: "gemini", programs: [{ name: "gemini" }], firstWins: true },
+    host: {
+      ...{
+        args: (effort) => [...effort, "--acp"],
+        resumes: "all",
+        titleIsCommand: true,
+      },
+      untold: "Gemini does not say in which folder of the project.",
+    },
     directory: {
       ...{ folder: ".gemini", variable: "GEMINI_CLI_HOME", movesHome: true },
     },
@@ -67,9 +75,9 @@ export const gemini: Adapter = {
     "Tools of subagents look like those of the session.",
     "Gemini does not say when you change to another session with /resume inside it. Use matka-cli resume instead.",
     "A permission that you refuse is not reported, so the session seems to wait until its next prompt.",
-    "Nothing can be answered or sent from the dashboard.",
+    "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run gemini --answers.",
   ],
-  ...localOnly,
+  ...hostedOnly,
   controlReply: (reason) => JSON.stringify({ decision: "deny", reason }),
   normalize: createNormalizer(
     "gemini",

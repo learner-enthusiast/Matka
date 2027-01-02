@@ -24,6 +24,10 @@ export const adapters: Record<AgentKind, Adapter> = {
   claude_code: claudeCode,
   ...{ codex, grok, cursor, copilot, antigravity, gemini },
 };
-export { toolIdentity, type Interaction } from "./intervention.ts";
+export {
+  describeTool,
+  toolIdentity,
+  type Interaction,
+} from "./intervention.ts";
 export { HIDDEN, makeVisible, redact } from "./redact.ts";
 export { TerminalSanitizer } from "./terminal.ts";

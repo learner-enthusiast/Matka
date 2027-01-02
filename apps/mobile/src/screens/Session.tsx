@@ -16,6 +16,7 @@ import {
 import { useRouter } from "expo-router";
 import { colors } from "@matka/design-tokens";
 import {
+  answersWhenHosted,
   remoteSupport,
   type InterventionView,
   type SessionSummary,
@@ -253,6 +254,12 @@ function Open({
             machine, run “matka-cli remote”.
           </Muted>
           <Muted>Permission requests can be approved or denied.</Muted>
+          {answersWhenHosted(session.agent) ? (
+            <Muted>
+              This works only in sessions that Matka started, with “matka-cli
+              run” and “--answers”, or from here if the machine allows answers.
+            </Muted>
+          ) : null}
           <Muted>
             {question
               ? "Its questions can be answered with your own words."
@@ -261,7 +268,9 @@ function Open({
           <Muted>
             {reply
               ? "It can be sent a message while it is idle and runs in Codex's shared local server."
-              : `${agent} offers no supported way to wake an idle session from outside.`}
+              : answersWhenHosted(session.agent)
+                ? "It gets a message once its turn is over, if messages are allowed."
+                : `${agent} offers no supported way to wake an idle session from outside.`}
           </Muted>
         </View>
       ) : null}

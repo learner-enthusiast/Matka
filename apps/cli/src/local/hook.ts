@@ -236,6 +236,8 @@ export async function handleHook(
  */
 export async function runHook(args: readonly string[]): Promise<never> {
   process.on("uncaughtException", () => process.exit(0));
+  // Its host reports everything already.
+  if (process.env["MATKA_HOSTED"]) process.exit(0);
   let limit = setTimeout(() => process.exit(0), INPUT_MS + REQUEST_MS);
   const onWait = (ms: number) => {
     clearTimeout(limit);

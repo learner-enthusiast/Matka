@@ -121,6 +121,22 @@ export type Launch = {
   savesModel?: true;
   models: ModelList;
   /**
+   * Speaks the Agent Client Protocol when it is started like this. Then it
+   * asks whoever started it, after its own rules, and waits for the answer.
+   */
+  host?: {
+    args: (effort: readonly string[]) => string[];
+    /**
+     * Which conversations it can go on with like this. Some keep those of
+     * their own interface apart.
+     */
+    resumes: "all" | "hosted";
+    /** Tells a command only as the title of its question, which is complete. */
+    titleIsCommand?: true;
+    /** What its questions leave out, for the person who answers. */
+    untold?: string;
+  };
+  /**
    * Hooks have the environment of the terminal that started the agent. False
    * where one server runs them for all terminals, so that they prove nothing
    * about the terminal.
@@ -476,9 +492,12 @@ export const startMeaning = (
 export const waitsForPermission: Meaning = {
   event: { type: "permission.requested", tool: "other" },
 };
-/** Nothing that somebody elsewhere could answer was proved for these. */
-export const localOnly = {
-  waitMs: 0,
+/**
+ * No hook of these can answer exactly what is on the screen. Where Matka hosts
+ * them it asks itself, for as long as the server keeps a question.
+ */
+export const hostedOnly = {
+  waitMs: 3_600_000,
   describe: () => undefined,
   passOn: () => undefined,
 } satisfies Partial<Adapter>;

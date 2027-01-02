@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Logger } from "@matka/logger";
-import { paths, socketCloseCodes } from "@matka/protocol";
+import { paths, socketCloseCodes, VERSION_HEADER } from "@matka/protocol";
 import {
   Signals,
   type Delivery,
@@ -34,12 +34,13 @@ async function start(
     Promise.resolve(new Set(ids)),
   );
   const signals = new Signals();
+  const me = vi.fn();
   const unused = () => Promise.reject(new Error("unused"));
   const server = createServer();
   const sockets = attachDeviceSocket(
     server,
     {
-      devices: { authenticate, stillActive, me: vi.fn(), retireOlder: vi.fn() },
+      devices: { authenticate, stillActive, me, retireOlder: vi.fn() },
       interventions: {
         deliver: (_, id) => Promise.resolve(deliver(id)),
         undelivered: () => Promise.resolve([]),
@@ -91,10 +92,18 @@ async function start(
     });
     return { socket, closed, status };
   };
-  return { sockets, signals, authenticate, stillActive, connect };
+  return { sockets, signals, authenticate, stillActive, connect, me };
 }
 const sync = (ids: string[]) => JSON.stringify({ v: 1, type: "sync", ids });
 
+it("passes on which version connects, or nothing", async () => {
+  const { connect, me } = await start();
+  const version = { [VERSION_HEADER]: "0.2.0" };
+  await connect({ headers: { authorization: "Bearer x", ...version } });
+  expect(me).toHaveBeenLastCalledWith(principal, "0.2.0");
+  await connect();
+  expect(me).toHaveBeenLastCalledWith(principal, undefined);
+});
 it("ends a connection that sends too much", async () => {
   const { connect } = await start();
   const { socket, closed } = await connect();

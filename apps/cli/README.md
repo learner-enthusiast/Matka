@@ -68,11 +68,13 @@ You can still answer in the terminal at any time.
 | --------------- | :----: | :------------------: | ------------------------ |
 | Claude Code     |   ✓    |          ✓           | ✓                        |
 | Codex           |   ✓    |          ✓           | Permissions and messages |
-| Grok Build      |   ✓    |          ✓           | –                        |
-| Cursor CLI      |   ✓    |          ✓           | –                        |
-| Copilot CLI     |   ✓    |          ✓           | –                        |
-| Antigravity CLI |   ✓    |          ✓           | –                        |
-| Gemini CLI      |   ✓    |          ✓           | –                        |
+| Grok Build      |   ✓    |          ✓           | With `--answers`         |
+| Cursor CLI      |   ✓    |          ✓           | With `--answers`         |
+| Copilot CLI     |   ✓    |          ✓           | With `--answers`         |
+| Antigravity CLI |   ✓    |          ✓           | With `--answers`         |
+| Gemini CLI      |   ✓    |          ✓           | With `--answers`         |
+
+The last five ask only the program that started them. `matka-cli run grok --answers` lets Matka start one, so you can approve, deny and send messages from your browser or phone.
 
 ## Commands
 

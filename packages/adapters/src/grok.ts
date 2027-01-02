@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   blockPrompt,
   createNormalizer,
-  localOnly,
+  hostedOnly,
   promptMeaning,
   read,
   renaming,
@@ -34,6 +34,11 @@ export const grok: Adapter = {
     // Other programs have this name too.
     programs: [{ name: "grok", target: /\/(?:agent-host|grok)-[^/]*$/u }],
     ...{ firstWins: true, shellMark: "GROK_AGENT" },
+    // Options for a level of effort belong to this command of its own.
+    host: {
+      args: (effort) => ["agent", ...effort, "stdio"],
+      resumes: "all",
+    },
     directory: { folder: ".grok", variable: "GROK_HOME" },
     resume: (sessionId) => ["--resume", sessionId],
     prompt: (text) => [` ${text}`],
@@ -77,9 +82,9 @@ export const grok: Adapter = {
     "Hooks run only after you trust the folder.",
     "After $matka start, Grok asks what to do with the stopped prompt. Choose Discard. The command matka-cli track does the same without that question.",
     "What subagents do is not reported, nor that a command failed.",
-    "Nothing can be answered or sent from the dashboard.",
+    "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run grok --answers.",
   ],
-  ...localOnly,
+  ...hostedOnly,
   controlReply: blockPrompt,
   normalize: createNormalizer(
     "grok",

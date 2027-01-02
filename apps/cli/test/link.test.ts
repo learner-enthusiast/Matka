@@ -3,12 +3,15 @@ import { once } from "node:events";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  cliVersionSchema,
   machineFrameSchema,
   socketCloseCodes,
+  VERSION_HEADER,
   type IngestRequest,
 } from "@matka/protocol";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { WebSocketServer, type WebSocket } from "ws";
+import metadata from "../package.json" with { type: "json" };
 import type { Credentials } from "../src/auth/store.ts";
 import { linkApi } from "../src/link/api.ts";
 import { accountKey } from "../src/sync/account.ts";
@@ -130,6 +133,15 @@ test("connects at once and stays, without any session or message", async () => {
   expect(server.requests).toHaveLength(1);
 });
 
+test("says which version connects, as it changes with every update", async () => {
+  const server = await gateway();
+  const link = open(server);
+  await becomes(link, "connected");
+  const [request] = server.requests;
+  expect(cliVersionSchema.parse(request?.headers[VERSION_HEADER])).toBe(
+    metadata.version,
+  );
+});
 test("tries again without a limit, more slowly, one at a time", async () => {
   const server = await gateway();
   server.refusals.push(...Array.from({ length: 6 }, () => ({ status: 503 })));

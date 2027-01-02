@@ -317,7 +317,15 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     observation: observationSchema,
     /** This hook can pass a message on to the agent. */
     accepts: z.literal(true).optional(),
+    /** Matka hosts this agent, so it can be answered from elsewhere. */
+    hosted: z.literal(true).optional(),
     process: agentProcessSchema.optional(),
+  }),
+  /** Waits a while for a message to an idle session that Matka hosts. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal("next"),
+    ...{ agent: agentKindSchema, sessionId: agentSessionIdSchema, profile },
   }),
   /** An exact command that a hook received inside the session itself. */
   z.strictObject({
@@ -373,6 +381,8 @@ export const localRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("ask"),
     observation: observationSchema,
     request: interventionRequestSchema,
+    /** The same question as before, which is not reported twice. */
+    again: z.literal(true).optional(),
   }),
   /** Held open until there is an answer or a reason to stop waiting. */
   z.strictObject({
@@ -546,6 +556,9 @@ export const localResults = {
     /** For the agent, from someone its owner allowed to send it. */
     prompt: z.strictObject({ id: z.uuid(), text: z.string() }).optional(),
   }),
+  next: z.strictObject({
+    prompt: z.strictObject({ id: z.uuid(), text: z.string() }).optional(),
+  }),
   control: change,
   sessions: z.strictObject({
     sessions: z.array(sessionViewSchema).max(MAX_LISTED_SESSIONS),
@@ -605,7 +618,14 @@ export const localErrorCodeSchema = z.enum([
   ...["unsupported_version", "invalid_request", "too_large", "internal"],
   ...["not_found", "ambiguous", "not_live", "not_tracked", "limit_reached"],
   ...["not_paired", "destination_changed", "storage_failed"],
-  ...["not_shared", "unreachable", "in_use", "not_kept", "unavailable"],
+  ...[
+    "not_shared",
+    "unreachable",
+    "in_use",
+    "not_kept",
+    "unavailable",
+    "not_hosted",
+  ],
   "still_sending",
 ] as const);
 export type LocalErrorCode = z.infer<typeof localErrorCodeSchema>;

@@ -2,7 +2,7 @@ import { remoteSupport } from "@matka/protocol";
 import { z } from "zod";
 import {
   createNormalizer,
-  localOnly,
+  hostedOnly,
   promptMeaning,
   read,
   shellLine,
@@ -28,6 +28,7 @@ export const cursor: Adapter = {
     })),
     ...{ firstWins: false, shellMark: "CURSOR_AGENT" },
     // Its own variables move conversations, but never the hooks.
+    host: { args: (effort) => [...effort, "acp"], resumes: "hosted" },
     directory: { folder: ".cursor" },
     resume: (sessionId) => ["--resume", sessionId],
     prompt: (text) => [` ${text}`],
@@ -75,9 +76,9 @@ export const cursor: Adapter = {
     "A resumed session is known only once you send it a prompt.",
     "Sessions of the Cursor desktop app and what subagents do are not reported.",
     "With --print, Cursor reports its tools and its end, but no prompts and no turns.",
-    "Nothing can be answered or sent from the dashboard.",
+    "Only sessions that Matka hosts can be answered from elsewhere. Start one with matka-cli run cursor --answers.",
   ],
-  ...localOnly,
+  ...hostedOnly,
   controlReply: (message) =>
     JSON.stringify({ continue: false, user_message: message }),
   normalize: createNormalizer(

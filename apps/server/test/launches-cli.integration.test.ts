@@ -117,7 +117,10 @@ describe.runIf((await postgresReady()) && tmux)("agents on a machine", () => {
       if (existsSync(sockets))
         for (const name of readdirSync(sockets))
           spawnSync(tmux, ["-S", join(sockets, name), "kill-server"]);
-      rmSync(one.home, { recursive: true, force: true });
+      rmSync(one.home, {
+        ...{ recursive: true, force: true },
+        ...{ maxRetries: 10, retryDelay: 100 },
+      });
     }
   }
   async function make({

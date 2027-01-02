@@ -41,7 +41,12 @@ export function profileOf(agent: AgentKind, place: Place) {
 export type History =
   | { state: "missing" }
   /** The folder that the conversation belongs to. */
-  | { state: "found"; cwd: string | undefined };
+  | {
+      state: "found";
+      cwd: string | undefined;
+      /** Only a host can go on with it, not the agent's own interface. */
+      hostedOnly?: true;
+    };
 
 const line = z.looseObject({
   cwd: z.string().optional(),
@@ -106,6 +111,8 @@ type Records = {
   elsewhere?: (place: Place) => string | undefined;
   /** Files that could hold this conversation, in that folder. */
   files: (root: string, sessionId: string) => Promise<string[]>;
+  /** Beside that folder, where hosted conversations are kept apart. */
+  hosted?: (sessionId: string) => string;
   /** The folder that this record belongs to, of those it names. */
   home: (
     folders: string[],
@@ -159,6 +166,7 @@ const records: Record<AgentKind, Records> = {
       return shared?.trim() ? join(shared, "cursor") : undefined;
     },
     files: inEach((sessionId) => join(sessionId, "meta.json")),
+    hosted: (sessionId) => join("acp-sessions", sessionId, "meta.json"),
     home: first,
     every: { depth: 3, name: /^[^/]+\/([^/]+)\/meta\.json$/u },
   },
@@ -216,8 +224,15 @@ export async function findHistory(
   sessionId: string,
   place: Place,
 ): Promise<History> {
-  const { folder, elsewhere, files, home, index } = records[agent];
-  const root = join(elsewhere?.(place) ?? directoryOf(agent, place), folder);
+  const { folder, elsewhere, files, hosted, home, index } = records[agent];
+  const base = elsewhere?.(place) ?? directoryOf(agent, place);
+  const apart = hosted && join(base, hosted(sessionId));
+  if (apart && isFile(apart))
+    return {
+      ...{ state: "found", hostedOnly: true },
+      cwd: await home(await foldersIn(apart), apart),
+    };
+  const root = join(base, folder);
   if (!existsSync(root)) return { state: "missing" };
   const [file] = (await files(root, sessionId))
     .map((name) => join(root, name))

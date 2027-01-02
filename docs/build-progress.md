@@ -316,3 +316,4 @@ Asked for by the owner on 2027-01-02.
 - `matka-cli` 0.1.0 was published by hand and does not start: packages inside it named `zod`, and npm then left an empty folder. `cli-package.mjs --online` shows this, and was not run before. 0.1.1 fixes it.
 - The published CLI pairs with the owner's server by default (`defaultServer` in `scripts/cli-package.mjs`). In the repository it is still this computer.
 - The web app opens with a public home page, animated with GSAP 3.15.1. Log in and Sign up open Clerk's dialog. Without motion, everything is shown at once.
+- **Answers for all agents (`matka-cli` 0.2.0):** Grok Build, Cursor CLI, Copilot CLI, Antigravity CLI and Gemini CLI can be approved, denied, sent messages and resumed from elsewhere when Matka hosts them over the Agent Client Protocol. Checked with all five programs in `scripts/agent-probe/lab/hosted.ts`, Gemini with a scripted model. Their own questions cannot be answered from elsewhere.

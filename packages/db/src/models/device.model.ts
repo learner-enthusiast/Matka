@@ -132,10 +132,11 @@ export async function markDeviceSeen(
 export async function recordDeviceActivity(
   db: DatabaseExecutor,
   credential: OwnedDevice & { credentialId: string },
+  cliVersion?: string,
 ): Promise<{ device: DeviceRow; credentialExpiresAt: Date } | undefined> {
   const [row] = await db
     .update(devices)
-    .set({ lastSeenAt: clock })
+    .set({ lastSeenAt: clock, ...(cliVersion ? { cliVersion } : {}) })
     .from(deviceCredentials)
     .where(
       and(

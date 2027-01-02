@@ -158,9 +158,11 @@ test("arguments after the agent are the agent's own", () => {
   expect(parseRun(["claude"])).toMatchObject({ detached: false, args: [] });
   expect(parseRun(["claude", "--detach", "-c"])).toEqual({
     ...{ ...claude, detached: true, args: ["-c"], keepOutput: false },
+    answers: false,
   });
   expect(parseRun(["claude", "--", "--detach"])).toEqual({
     ...{ ...claude, detached: false, args: ["--detach"], keepOutput: false },
+    answers: false,
   });
   expect(
     parseRun(["claude", "--keep-output", "--detach", "--keep-output", "-c"]),
@@ -168,6 +170,7 @@ test("arguments after the agent are the agent's own", () => {
     agent: "claude_code",
     detached: true,
     keepOutput: true,
+    answers: false,
     args: ["-c"],
   });
   expect(parseRun(["codex", "resume", "--detach"])).toMatchObject({

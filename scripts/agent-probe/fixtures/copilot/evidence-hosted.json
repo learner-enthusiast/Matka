@@ -1,0 +1,29 @@
+{
+  "agent": "copilot",
+  "version": "GitHub Copilot CLI 1.0.114.",
+  "real": "agent, CLI, host, daemon, model",
+  "simulated": "server",
+  "hosted": {
+    "passed": true,
+    "observations": {
+      "approve": {
+        "message": "handed_off",
+        "shown": "echo hello > yes.txt",
+        "ranBefore": false,
+        "ranAfter": true,
+        "outcome": "handed_off"
+      },
+      "deny": {
+        "message": "handed_off",
+        "shown": "echo hello > no.txt",
+        "ranBefore": false,
+        "ranAfter": false,
+        "outcome": "handed_off"
+      },
+      "resume": {
+        "resumed": true,
+        "inPlanMode": true
+      }
+    }
+  }
+}

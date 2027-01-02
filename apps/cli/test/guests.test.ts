@@ -620,8 +620,8 @@ test("remote answers are refused before anyone could wait for them", async () =>
   for (const agent of guests) {
     await send(agent, "SessionStart", A);
     await client.request("track", { selector: { agent, id: A } });
-    expect(await turnOn(agent, A)).toBe("unavailable");
-    expect(await turnOn(agent, A, true)).toBe("unavailable");
+    expect(await turnOn(agent, A)).toBe("not_hosted");
+    expect(await turnOn(agent, A, true)).toBe("not_hosted");
   }
   // Codex gets as far as the question whether this machine is paired.
   const body = payload("codex", "SessionStart", B, { source: "startup" });

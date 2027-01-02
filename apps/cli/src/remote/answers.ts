@@ -69,6 +69,9 @@ const HANDOFF_MS = 5_000;
 const REPLY_MS = 3_600_000;
 /** Messages that wait here for one session. The next one is refused. */
 const MAX_HELD = 10;
+/** How long a host waits for a message before it asks again. */
+const TAKE_MS = 20_000;
+const TAKE_AGAIN_MS = 250;
 /** How often to look whether sessions can still be sent messages. */
 const TEND_MS = 15_000;
 /** How soon to try again when an agent could not take a message. */
@@ -725,6 +728,33 @@ export class RemoteAnswers {
       // The hook just goes on without it.
       return undefined;
     }
+  }
+
+  /** The next message for an idle session that Matka hosts, or none for now. */
+  async take(
+    registry: SessionRegistry,
+    {
+      agent,
+      sessionId,
+      profile,
+    }: Pick<Observation, "agent" | "sessionId" | "profile">,
+    gone: AbortSignal,
+  ) {
+    const one = {
+      ...{ agent, sessionId, occurredAt: new Date().toISOString() },
+      ...(profile ? { profile } : {}),
+    };
+    const until = Date.now() + TAKE_MS;
+    while (
+      Date.now() < until &&
+      !gone.aborted &&
+      !this.stopping.signal.aborted
+    ) {
+      const message = this.next(registry, one);
+      if (message) return message;
+      await delay(TAKE_AGAIN_MS, undefined, { ref: false });
+    }
+    return undefined;
   }
 
   /** Until something happens in the session, or `ms` passed. */

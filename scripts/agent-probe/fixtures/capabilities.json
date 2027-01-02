@@ -235,8 +235,9 @@
           "note": "A command that fails is reported as finished."
         },
         "answer.permission": {
-          "state": "unsupported",
-          "note": "No hook was seen that waits for exactly the question on the screen, so nothing can answer it."
+          "state": "native",
+          "evidence": "fixtures/grok/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
           "state": "unsupported",
@@ -247,8 +248,9 @@
           "note": "No way to wake an idle session was proved."
         },
         "answer.prompt": {
-          "state": "unsupported",
-          "note": "Matka never types into a terminal, and no other way was proved."
+          "state": "native",
+          "evidence": "fixtures/grok/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Delivered once the turn is over."
         },
         "output": {
           "state": "native",
@@ -333,8 +335,9 @@
           "note": "postToolUseFailure"
         },
         "answer.permission": {
-          "state": "unsupported",
-          "note": "beforeShellExecution runs before every command, also before those that need no approval. Matka only sees that a command does not start. See evidence.json#asking."
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
           "state": "unsupported",
@@ -345,8 +348,9 @@
           "note": "No way to wake an idle session was proved."
         },
         "answer.prompt": {
-          "state": "unsupported",
-          "note": "Matka never types into a terminal, and no other way was proved."
+          "state": "native",
+          "evidence": "fixtures/cursor/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Delivered once the turn is over."
         },
         "output": {
           "state": "native",
@@ -431,8 +435,9 @@
           "note": "A command that fails is reported as finished."
         },
         "answer.permission": {
-          "state": "unsupported",
-          "note": "permissionRequest also runs for what Copilot allows by itself, and an answer would come before its own rules."
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
           "state": "unsupported",
@@ -443,8 +448,9 @@
           "note": "No way to wake an idle session was proved."
         },
         "answer.prompt": {
-          "state": "unsupported",
-          "note": "Matka never types into a terminal, and no other way was proved."
+          "state": "native",
+          "evidence": "fixtures/copilot/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Delivered once the turn is over."
         },
         "output": {
           "state": "native",
@@ -527,8 +533,9 @@
           "note": "The field error of PostToolUse. A command that fails is reported as finished."
         },
         "answer.permission": {
-          "state": "unsupported",
-          "note": "It says only that it asks, not what, and an answer of PreToolUse would come before its own rules."
+          "state": "native",
+          "evidence": "fixtures/agy/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
           "state": "unsupported",
@@ -539,8 +546,9 @@
           "note": "No way to wake an idle session was proved."
         },
         "answer.prompt": {
-          "state": "unsupported",
-          "note": "Matka never types into a terminal, and no other way was proved."
+          "state": "native",
+          "evidence": "fixtures/agy/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Delivered once the turn is over."
         },
         "output": {
           "state": "native",
@@ -622,8 +630,9 @@
           "note": "A command that fails is reported as finished."
         },
         "answer.permission": {
-          "state": "unsupported",
-          "note": "No hook was seen that waits for exactly the question on the screen, so nothing can answer it."
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol."
         },
         "answer.question": {
           "state": "unsupported",
@@ -634,8 +643,9 @@
           "note": "No way to wake an idle session was proved."
         },
         "answer.prompt": {
-          "state": "unsupported",
-          "note": "Matka never types into a terminal, and no other way was proved."
+          "state": "native",
+          "evidence": "fixtures/gemini/evidence-hosted.json#hosted",
+          "note": "Only in sessions that Matka hosts over the Agent Client Protocol. Delivered once the turn is over."
         },
         "output": {
           "state": "native",

@@ -99,9 +99,10 @@ describe.runIf(await postgresReady())("all agents on one machine", () => {
         ]);
         const follows = !["claude_code", "codex"].includes(agent);
         if (follows)
-          expect(Object.values(progress?.capabilities ?? {})).not.toContain(
-            true,
-          );
+          expect(progress?.capabilities).toEqual({
+            ...{ permission: true, prompt: true },
+            ...{ question: false, idleMessage: false },
+          });
       }
       // One filter, one agent.
       const { items: only } = await person.sessions.list.query({
@@ -113,7 +114,7 @@ describe.runIf(await postgresReady())("all agents on one machine", () => {
     }
   });
 
-  it("refuses remote answers for those that cannot take any", async () => {
+  it("refuses remote answers for sessions that Matka does not host", async () => {
     const own = await machine(api, server.origin, "refused");
     try {
       for (const agent of [
@@ -140,7 +141,7 @@ describe.runIf(await postgresReady())("all agents on one machine", () => {
               ...{ selector, destination: own.destination },
               ...(prompts ? { prompts } : {}),
             }),
-          ).rejects.toMatchObject({ code: "unavailable" });
+          ).rejects.toMatchObject({ code: "not_hosted" });
       }
     } finally {
       await own.stop();

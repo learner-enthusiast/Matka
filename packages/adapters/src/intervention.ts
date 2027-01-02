@@ -207,6 +207,19 @@ export function createDescriber(options: { questions: boolean }) {
   };
 }
 
+/** The same for an agent that Matka hosts, which has no hook for it. */
+export const describeTool = (
+  tool: { name: string; input: Record<string, unknown>; cwd: string },
+  details: DescribeOptions = {},
+): InterventionRequest | undefined =>
+  describePermission(
+    {
+      hook_event_name: "PermissionRequest",
+      ...{ tool_name: tool.name, tool_input: tool.input, cwd: tool.cwd },
+    },
+    details,
+  )?.request;
+
 const toolSchema = z.looseObject({
   tool_name: z.string(),
   tool_input: z.unknown(),

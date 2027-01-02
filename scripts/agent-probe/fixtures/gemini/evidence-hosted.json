@@ -1,0 +1,29 @@
+{
+  "agent": "gemini",
+  "version": "0.41.2",
+  "real": "agent, CLI, host, daemon",
+  "simulated": "server, model",
+  "hosted": {
+    "passed": true,
+    "observations": {
+      "approve": {
+        "message": "handed_off",
+        "shown": "echo hello > yes.txt\nGemini does not say in which folder of the project.",
+        "ranBefore": false,
+        "ranAfter": true,
+        "outcome": "handed_off"
+      },
+      "deny": {
+        "message": "handed_off",
+        "shown": "echo hello > no.txt\nGemini does not say in which folder of the project.",
+        "ranBefore": false,
+        "ranAfter": false,
+        "outcome": "handed_off"
+      },
+      "resume": {
+        "resumed": true,
+        "inPlanMode": true
+      }
+    }
+  }
+}

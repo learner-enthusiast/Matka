@@ -8,6 +8,7 @@ import {
   MAX_LINK_BYTES,
   paths,
   socketCloseCodes,
+  VERSION_HEADER,
   type BatchReply,
   type BatchRequest,
   type Command,
@@ -19,6 +20,7 @@ import {
   type LinkResult,
   type LinkStatus,
 } from "@matka/protocol";
+import metadata from "../../package.json" with { type: "json" };
 import { WebSocket } from "ws";
 import { ApiError } from "../auth/api.ts";
 import type { Credentials } from "../auth/store.ts";
@@ -356,7 +358,10 @@ export class DeviceLink {
     const url = new URL(paths.socket, account.server);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url, LINK_PROTOCOL, {
-      headers: { Authorization: `Bearer ${account.token}` },
+      headers: {
+        Authorization: `Bearer ${account.token}`,
+        [VERSION_HEADER]: metadata.version,
+      },
       followRedirects: false,
       handshakeTimeout: this.options.handshakeMs,
       maxPayload: MAX_LINK_BYTES,
