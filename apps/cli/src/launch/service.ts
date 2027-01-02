@@ -648,7 +648,8 @@ export class Launches {
    * The agent's own hook named the session, so it is tracked. The owner agreed
    * to share it by allowing such requests. Tried again until that worked.
    */
-  private async confirm({ id, agent, answers, chosen }: Launched, run: Run) {
+  private async confirm(one: Launched, run: Run) {
+    const { id, agent, answers, chosen } = one;
     const { registry, sharing, answers: remote } = this.deps;
     if (this.settling.has(id) || !agent || !run.session) return;
     this.settling.add(id);
@@ -691,7 +692,10 @@ export class Launches {
       if (answers && (permission || question)) {
         this.unanswerable.add(id);
         await remote.enable(registry, selector, destination, {
-          prompts: true,
+          // One that runs outside of its shared server cannot get any.
+          ...(one.kind === "start" && adapters[agent].launch.alone
+            ? {}
+            : { prompts: true }),
         });
         // Once is enough. Its owner may turn it off again.
         this.unanswerable.delete(id);

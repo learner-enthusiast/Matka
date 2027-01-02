@@ -103,7 +103,7 @@ export function Steer({
     return (
       <View className="gap-2">
         <Heading>Send a message</Heading>
-        <Muted>{promptRefused}</Muted>
+        <Muted>{promptRefused(session)}</Muted>
         <CommandList session={session} />
       </View>
     );
