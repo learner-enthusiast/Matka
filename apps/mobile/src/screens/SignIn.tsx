@@ -144,10 +144,10 @@ export function SignInScreen() {
           testID="sign-in-panel"
           className="w-full max-w-panel gap-4 rounded-panel border border-border bg-card p-6"
         >
-          <Mark />
+          <Mark size={56} />
           <Text
             accessibilityRole="header"
-            className="text-heading font-semibold text-foreground"
+            className="font-display text-heading text-foreground"
           >
             Sign in to Matka
           </Text>

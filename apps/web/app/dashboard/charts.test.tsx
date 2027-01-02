@@ -21,7 +21,7 @@ import {
   toSpeeds,
   toSteps,
   toWeek,
-} from "./data";
+} from "@matka/client";
 import { readView } from "./view";
 
 const id = (n: number) =>

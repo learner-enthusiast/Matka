@@ -1,13 +1,25 @@
 import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import ActivityIcon from "lucide-react-native/icons/activity";
+import Plus from "lucide-react-native/icons/plus";
 import { ago, deadline, moment, osName, problem } from "@matka/client";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import type { ListedDevice } from "@matka/protocol";
 import { useAccount } from "../lib/account";
 import { advice } from "../lib/api";
 import { useScreenResource } from "../lib/live";
-import { Announce, Button, Muted, Problem, useNow } from "../ui";
+import {
+  Announce,
+  Badge,
+  Button,
+  Card,
+  Muted,
+  NothingYet,
+  Problem,
+  useNow,
+} from "../ui";
+import { Loading } from "../ui/Mark";
 
 export function Devices() {
   const { api } = useAccount();
@@ -36,17 +48,15 @@ export function Devices() {
         />
       }
       ListHeaderComponent={
-        <View className="gap-3 border-b border-border p-4">
+        <View className="gap-3 p-4">
           <Muted>
             Machines paired with your account. To add one, run “matka-cli login”
             on it and approve it in the web dashboard.
           </Muted>
           <Problem text={error} retry={refresh} />
-          {!data && !error ? <Muted>Loading devices…</Muted> : null}
+          {!data && !error ? <Loading>Loading devices…</Loading> : null}
           {data?.length === 0 ? (
-            <Text className="text-body text-foreground">
-              No machines are paired yet.
-            </Text>
+            <NothingYet title="No machines are paired yet" />
           ) : null}
         </View>
       }
@@ -82,20 +92,20 @@ function Device({
     }
   }
   return (
-    <View className="gap-3 border-b border-border p-4">
-      <View accessible className="gap-1">
-        <Text className="text-body font-medium text-foreground">
+    <Card className="mx-4 mb-3 gap-3">
+      <View accessible className="gap-2">
+        <Text className="font-display text-heading text-foreground">
           {device.name}
         </Text>
         <Muted>
           {osName(device.os)}, CLI {device.cliVersion}
         </Muted>
+        {device.revokedAt ? null : (
+          <Badge tone={device.connected ? "reply" : "rest"}>
+            {device.connected ? "Connected" : "Not connected"}
+          </Badge>
+        )}
         <Muted>
-          {device.revokedAt
-            ? ""
-            : device.connected
-              ? "Connected. "
-              : "Not connected. "}
           {device.lastSeenAt
             ? `Last seen ${ago(device.lastSeenAt, now)}`
             : "Not seen yet"}
@@ -106,25 +116,36 @@ function Device({
           </Text>
         ) : null}
       </View>
-      {device.connected && !device.revokedAt ? (
+      <View className="flex-row flex-wrap gap-3">
+        {device.connected && !device.revokedAt ? (
+          <Button
+            title="New agent"
+            icon={Plus}
+            accessibilityLabel={`New agent on ${device.name}`}
+            onPress={() => {
+              router.push(`/new-agent?machine=${device.id}`);
+            }}
+          />
+        ) : null}
         <Button
-          title="New agent"
-          accessibilityLabel={`New agent on ${device.name}`}
-          className="self-start"
+          title="Activity"
+          icon={ActivityIcon}
+          accessibilityLabel={`Activity of ${device.name}`}
           onPress={() => {
-            router.push(`/new-agent?machine=${device.id}`);
+            router.push(`/activity/${device.id}`);
           }}
         />
-      ) : null}
-      <Button
-        title="Activity"
-        accessibilityLabel={`Activity of ${device.name}`}
-        className="self-start"
-        onPress={() => {
-          router.push(`/activity/${device.id}`);
-        }}
-      />
-      {device.revokedAt ? null : confirming ? (
+        {device.revokedAt || confirming ? null : (
+          <Button
+            title="Revoke"
+            accessibilityLabel={`Revoke ${device.name}`}
+            onPress={() => {
+              setConfirming(true);
+            }}
+          />
+        )}
+      </View>
+      {confirming && !device.revokedAt ? (
         <View className="gap-3">
           <Text className="text-body text-foreground">
             Revoke {device.name}? It loses access immediately and must be paired
@@ -142,7 +163,7 @@ function Device({
             />
             <Button
               title={busy ? "Revoking…" : "Revoke access"}
-              look="primary"
+              look="danger"
               busy={busy}
               className="grow"
               onPress={() => void revoke()}
@@ -150,16 +171,7 @@ function Device({
           </View>
           <Announce urgent text={error} />
         </View>
-      ) : (
-        <Button
-          title="Revoke"
-          accessibilityLabel={`Revoke ${device.name}`}
-          className="self-start"
-          onPress={() => {
-            setConfirming(true);
-          }}
-        />
-      )}
-    </View>
+      ) : null}
+    </Card>
   );
 }

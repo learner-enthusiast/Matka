@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
+import { useRouter } from "expo-router";
+import Plug from "lucide-react-native/icons/plug";
 import { clock } from "@matka/client";
 import { useAccount } from "../lib/account";
 import { useLive } from "../lib/live";
-import { Announce, Button, Heading, Muted } from "../ui";
+import { Announce, Button, Card, Heading, Muted } from "../ui";
+import { LockSetting } from "../ui/Lock";
 import { liveWords } from "../ui/LiveStatus";
 
 const Info = ({ name, children }: { name: string; children: ReactNode }) => (
@@ -29,6 +32,7 @@ export function Account({
   /** Removes everything from this phone, with or without a connection. */
   erase: () => Promise<void>;
 }) {
+  const router = useRouter();
   const { state } = useLive();
   const { questions } = useAccount();
   const [busy, setBusy] = useState(false);
@@ -46,8 +50,8 @@ export function Account({
       });
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 32 }}>
-      <View className="gap-3">
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <Card className="gap-3">
         <Info name="Signed in as">{email}</Info>
         <Button
           title={busy ? "Please wait…" : "Sign out"}
@@ -61,15 +65,31 @@ export function Account({
           }}
         />
         <Announce urgent text={error} />
-      </View>
-      <View className="gap-3">
+      </Card>
+      <Card className="gap-3">
+        <Heading>Connected agents</Heading>
+        <Muted>
+          Agents that follow or steer your sessions through MCP. See what each
+          one may do, and revoke it.
+        </Muted>
+        <Button
+          title="Show connected agents"
+          icon={Plug}
+          className="self-start"
+          onPress={() => {
+            router.push("/connections");
+          }}
+        />
+      </Card>
+      <LockSetting />
+      <Card className="gap-3">
         <Heading>Notifications</Heading>
         <Muted>
           Matka does not alert you in the background yet. Questions appear while
           the app is open.
         </Muted>
-      </View>
-      <View className="gap-3">
+      </Card>
+      <Card className="gap-3">
         <Heading>Connection</Heading>
         <Info name="Server">{origin}</Info>
         <Info name="Live updates">{liveWords[state]}</Info>
@@ -79,8 +99,8 @@ export function Account({
         <Info name="App">
           {`${Constants.expoConfig?.version ?? "Unknown version"} on ${Platform.OS} ${String(Platform.Version)}`}
         </Info>
-      </View>
-      <View className="gap-3">
+      </Card>
+      <Card className="gap-3">
         <Heading>Data on this phone</Heading>
         <Muted>
           Matka keeps only your sign-in here, encrypted. Sessions, questions and
@@ -104,7 +124,7 @@ export function Account({
               />
               <Button
                 title={busy ? "Clearing…" : "Clear this phone"}
-                look="primary"
+                look="danger"
                 busy={busy}
                 className="grow"
                 onPress={() => {
@@ -123,7 +143,7 @@ export function Account({
             }}
           />
         )}
-      </View>
+      </Card>
     </ScrollView>
   );
 }

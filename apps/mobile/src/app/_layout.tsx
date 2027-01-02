@@ -4,15 +4,22 @@ import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ClerkProvider, useAuth } from "@clerk/expo";
 import { reloadAppAsync } from "expo";
-import { colors } from "@matka/design-tokens";
+import { useFonts } from "expo-font";
+import { AnekLatin_700Bold } from "@expo-google-fonts/anek-latin/700Bold";
+import { nativeColors as colors, nativeTheme } from "@matka/design-tokens";
 import { config } from "../lib/config";
 import { tokenCache } from "../lib/token-cache";
 import { Button, Muted } from "../ui";
+import { justSignedIn } from "../ui/Lock";
 import { Mark } from "../ui/Mark";
 
 export const stackStyle = {
   headerStyle: { backgroundColor: colors.background },
   headerTintColor: colors.foreground,
+  headerTitleStyle: {
+    fontFamily: nativeTheme.fontFamily.display[0],
+    fontSize: 20,
+  },
   headerShadowVisible: false,
   contentStyle: { backgroundColor: colors.background },
 } as const;
@@ -25,10 +32,10 @@ const Notice = ({
   children: ReactNode;
 }) => (
   <View className="flex-1 items-center justify-center gap-4 bg-background p-6">
-    <Mark />
+    <Mark size={72} />
     <Text
       accessibilityRole="header"
-      className="text-center text-heading font-semibold text-foreground"
+      className="text-center font-display text-heading text-foreground"
     >
       {title}
     </Text>
@@ -37,6 +44,11 @@ const Notice = ({
 );
 
 export default function RootLayout() {
+  const [ready, failed] = useFonts({
+    [nativeTheme.fontFamily.display[0]]: AnekLatin_700Bold,
+  });
+  // A moment at most. Without the font, the phone's own is used.
+  if (!ready && !failed) return null;
   return (
     <SafeAreaProvider style={{ backgroundColor: colors.background }}>
       <StatusBar barStyle="light-content" />
@@ -64,6 +76,8 @@ const SLOW_MS = 10_000;
 function Screens() {
   const { isLoaded, isSignedIn } = useAuth();
   const [slow, setSlow] = useState(false);
+  // Runs before the account's screens are first drawn.
+  if (isLoaded && !isSignedIn) justSignedIn(true);
   useEffect(() => {
     if (isLoaded) return;
     const timer = setTimeout(() => {

@@ -12,7 +12,13 @@ export const liveWords: Record<LiveState, string> = {
 export function LiveStatus() {
   const { state } = useLive();
   return (
-    <View accessibilityLiveRegion="polite">
+    <View
+      accessibilityLiveRegion="polite"
+      className="flex-row items-center gap-2"
+    >
+      <View
+        className={`h-2 w-2 rounded-full ${state === "live" ? "bg-reply" : "bg-strong"}`}
+      />
       <Text
         maxFontSizeMultiplier={1.4}
         className="text-caption text-muted-foreground"

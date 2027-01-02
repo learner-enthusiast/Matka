@@ -31,7 +31,7 @@ import {
   toSteps,
   within,
   type Kind,
-} from "./data";
+} from "@matka/client";
 import { Answers, Card, Choice, Shares, Tile, Week } from "./parts";
 import type { View } from "./view";
 

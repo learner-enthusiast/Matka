@@ -14,7 +14,7 @@ import {
   stateWords,
 } from "@matka/client";
 import { useRouter } from "expo-router";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import {
   answersWhenHosted,
   remoteSupport,
@@ -26,6 +26,7 @@ import { sortQuestions, useAccount } from "../lib/account";
 import { useScreenResource } from "../lib/live";
 import { Timeline } from "../lib/timeline";
 import { Button, Heading, Muted, Problem, useNow } from "../ui";
+import { Loading } from "../ui/Mark";
 import { QuestionRow } from "./Inbox";
 import { LaunchControls } from "./Launch";
 import { Steer } from "./Steer";
@@ -105,7 +106,7 @@ export function SessionScreen({ id }: { id: string }) {
             }
             retry={refresh}
           />
-          {!data && !error ? <Muted>Loading session…</Muted> : null}
+          {!data && !error ? <Loading>Loading session…</Loading> : null}
           {data ? (
             <>
               <Facts session={data} />
@@ -195,7 +196,7 @@ function Facts({ session }: { session: SessionSummary }) {
     <View className="gap-3">
       <Text
         accessibilityRole="header"
-        className="text-heading font-semibold text-foreground"
+        className="font-display text-title text-foreground"
       >
         {sessionName(session)}
       </Text>
@@ -233,7 +234,7 @@ function Open({
       <Problem text={error} retry={refresh} />
       {data && !open.length ? <Muted>Nothing is waiting for you.</Muted> : null}
       {open.length ? (
-        <View className="-mx-4 border-t border-border">
+        <View className="-mx-4 mt-2">
           {open.map((item) => (
             <QuestionRow key={item.id} item={item} showSession={false} />
           ))}

@@ -4,26 +4,35 @@
     "slug": "matka",
     "platforms": ["android", "ios"],
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#17171B",
+    "backgroundColor": "#121214",
     "icon": "./assets/icon.png",
     "plugins": [
       "expo-router",
       "expo-secure-store",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Matka shows your sessions only to you."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17171B"
+          "backgroundColor": "#121214",
+          "image": "./assets/splash.png",
+          "imageWidth": 160
         }
-      ]
+      ],
+      "expo-font"
     ],
-    "version": "0.1.0",
+    "version": "0.2.0",
     "scheme": "matka",
     "orientation": "default",
     "android": {
       "package": "in.arnabsamanta.matka",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#17171B"
+        "backgroundColor": "#121214"
       },
       "allowBackup": false,
       "blockedPermissions": [

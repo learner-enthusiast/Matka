@@ -1,6 +1,8 @@
 {
   "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
   "compilerOptions": {
+    // Hermes has no toSorted or findLast, and calling them closes the app.
+    "lib": ["DOM", "ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": ["jest", "react"],

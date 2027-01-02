@@ -2,11 +2,12 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { eventWords, exactly, sessionName } from "@matka/client";
-import { colors } from "@matka/design-tokens";
+import { nativeColors as colors } from "@matka/design-tokens";
 import type { ActivityEntry } from "@matka/protocol";
 import { useAccount } from "../lib/account";
 import { useScreenResource } from "../lib/live";
 import { Button, Muted, Problem } from "../ui";
+import { Loading } from "../ui/Mark";
 
 const PAGE = 50;
 const MAX_PAGES = 4;
@@ -54,7 +55,7 @@ export function ActivityScreen({ deviceId }: { deviceId: string }) {
             happened, not what was said.
           </Muted>
           <Problem text={error} retry={refresh} />
-          {!data && !error ? <Muted>Loading events…</Muted> : null}
+          {!data && !error ? <Loading>Loading events…</Loading> : null}
           {data?.items.length === 0 ? (
             <Text className="text-body text-foreground">
               No events yet. They appear once a session is shared.
